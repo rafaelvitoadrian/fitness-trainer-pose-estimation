@@ -1,0 +1,3 @@
+<video muted src="/sample.mp4" preload="auto"></video><script type=module>
+import {readVideo} from './src/tracker.js';let v=document.querySelector('video');window.run=async()=>{while(!v.videoWidth)await new Promise(r=>setTimeout(r,100));return readVideo(v,()=>{},()=>false)}
+</script>

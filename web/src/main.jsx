@@ -1,0 +1,1371 @@
+import React, {
+  useEffect,
+  useState,
+  useMemo,
+  useRef,
+  Suspense,
+  lazy,
+} from "react";
+import { createRoot } from "react-dom/client";
+import { motion, AnimatePresence } from "motion/react";
+import {
+  Activity,
+  Video,
+  Upload,
+  ArrowUpRight,
+  ChartSpline,
+  ChevronRight,
+  ChevronDown,
+  Play,
+  Pause,
+  Maximize2,
+  ScanLine,
+  PersonStanding,
+  Layers,
+  History,
+  X,
+  Trash2,
+  Download,
+  Timer,
+  Dumbbell,
+  Bookmark,
+  SwitchCamera,
+  FileText,
+  Lightbulb,
+  RotateCcw,
+  Square,
+  Scan,
+  CircleHelp,
+} from "lucide-react";
+import { NumberInput } from "./NumberInput";
+import {
+  time,
+  degree,
+  boot,
+  analyze,
+  pos,
+  store,
+  csv,
+  speed,
+  download,
+} from "./core";
+import { createOverlay, gif, paint } from "./overlay";
+import { model, scan, readVideo } from "./tracker";
+import { Ring, Graph, Saved } from "./widgets";
+import sample from "./sample.json";
+import "./style.css";
+const Visual = lazy(() => import("./visual"));
+const uid = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
+const initial = {
+  id: "sample",
+  name: "Bicep Curl",
+  exercise: "bicep_curl",
+  frames: sample,
+  duration: 39.52,
+  ratio: 920 / 556,
+  width: 920,
+  example: true,
+};
+const fmt = (n) => n.toFixed(1).replace(".", ",");
+const root = createRoot(document.getElementById("root"));
+function Modal({ title, close, children }) {
+  const ref = useRef();
+  useEffect(() => {
+    ref.current.showModal();
+    return () => ref.current?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="inner"
+      >
+        <div className="row">
+          <h2>{title}</h2>
+          <button className="icon" aria-label="Tutup" onClick={close}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </motion.div>
+    </dialog>
+  );
+}
+function App({ rules }) {
+  const [session, change] = useState(initial),
+    [t, seekTo] = useState(1.6),
+    [playing, play] = useState(false),
+    [rate, setRate] = useState(1);
+  const [show, setShow] = useState(true),
+    [ghost, setGhost] = useState(false),
+    [panel, open] = useState(""),
+    [nav, page] = useState("Studio");
+  const [busy, progress] = useState(null),
+    [message, notify] = useState(""),
+    [name, setName] = useState(localStorage.getItem("name") || "Atlet");
+  const [draft, setDraft] = useState(initial.exercise),
+    [file, choose] = useState(null),
+    [history, reload] = useState([]),
+    [goal, target] = useState(10),
+    [sets, setSets] = useState(1),
+    [front, flip] = useState(true);
+  const [live, setLive] = useState(false),
+    [marks, mark] = useState([]),
+    [measure, measureMode] = useState(false),
+    [cm, scale] = useState(45),
+    [selected, select] = useState(null),
+    [exporting, exportMode] = useState(false);
+  const video = useRef(),
+    canvas = useRef(),
+    overlay = useRef(),
+    opts = useRef(),
+    box = useRef(),
+    run = useRef(),
+    cancel = useRef(0),
+    toast = useRef(),
+    rec = useRef(),
+    demoTimer = useRef(),
+    endAt = useRef(),
+    camera = useRef();
+  const { frames, ratio, duration, exercise, example, width } = session;
+  const src = useMemo(
+    () =>
+      example
+        ? "/sample.mp4"
+        : session.blob
+          ? URL.createObjectURL(session.blob)
+          : "",
+    [session.blob, example],
+  );
+  useEffect(
+    () => () => {
+      if (src.startsWith("blob:")) URL.revokeObjectURL(src);
+    },
+    [src],
+  );
+  const report = useMemo(
+    () => session.liveReport || analyze(exercise, ratio, frames),
+    [session],
+  );
+  const rule = rules.find((r) => r.ID === exercise),
+    reps = report.Reps,
+    count = reps.length,
+    held = rule.Mode === "hold";
+  let mean = count ? reps.reduce((n, r) => n + r.End - r.Start, 0) / count : 0;
+  const peak = pos(frames, t),
+    current = selected ?? reps.findIndex((r) => r.Start <= t && r.End >= t);
+  const active = reps[current],
+    jointAt = (r) => report.Readings[pos(frames, r.Peak)],
+    worst = [...reps].sort((a, b) => a.Score - b.Score)[0];
+  opts.current = {
+    frames,
+    report,
+    t,
+    visible: show,
+    ghost,
+    ratio,
+    marks,
+    joint: rule.Joint,
+    rule,
+  };
+  function toastMsg(msg) {
+    notify(msg);
+    clearTimeout(toast.current);
+    toast.current = setTimeout(() => notify(""), 3500);
+  }
+  function refresh() {
+    store("getAll")
+      .then((items) => reload(items.sort((a, b) => b.date - a.date)))
+      .catch(() => toastMsg("Penyimpanan lokal tidak tersedia."));
+  }
+  useEffect(() => {
+    const hide = () => {
+      if (live && document.hidden && camera.current) rec.current();
+    };
+    document.addEventListener("visibilitychange", hide);
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, [live]);
+  useEffect(() => {
+    refresh();
+    return () => {
+      stopStream();
+      clearTimeout(toast.current);
+    };
+  }, []);
+  useEffect(() => {
+    if (nav !== "Studio") return;
+    overlay.current = createOverlay(canvas.current, opts);
+    return () => overlay.current.destroy();
+  }, [nav, ratio]);
+  useEffect(() => {
+    if (nav === "Studio") overlay.current?.render();
+  }, [t, show, ghost, frames, marks, nav, ratio]);
+  useEffect(() => {
+    if (!playing || live) return;
+    let id;
+    const tick = () => {
+      const v = video.current;
+      if (!v) return;
+      let n = src
+        ? v.currentTime
+        : ((performance.now() - demoTimer.current) * rate) / 1000;
+      if (n >= duration || n >= endAt.current) {
+        pause();
+        seekTo(Math.min(n, duration));
+        endAt.current = undefined;
+        return;
+      }
+      seekTo(n);
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [playing, src, rate, duration, live]);
+  function pause() {
+    video.current?.pause();
+    play(false);
+  }
+  function seek(n) {
+    if (live) return;
+    n = Math.max(0, Math.min(duration, n));
+    seekTo(n);
+    if (video.current && src) video.current.currentTime = n;
+    demoTimer.current = performance.now() - (1000 * n) / rate;
+  }
+  function start(at = t, until) {
+    endAt.current = until;
+    seek(at >= duration - 0.08 ? 0 : at);
+    if (src) {
+      video.current.playbackRate = rate;
+      video.current.play().catch(() => play(false));
+    }
+    play(true);
+  }
+  function jump(i) {
+    pause();
+    select(i);
+    seek(reps[i].Peak);
+    box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  function dialog(s) {
+    pause();
+    open(s);
+  }
+  function reset(s) {
+    pause();
+    page("Studio");
+    open("");
+    select(null);
+    endAt.current = undefined;
+    setGhost(false);
+    mark(s.marks || []);
+    scale(s.cm || 45);
+    measureMode(false);
+    change(s);
+    seekTo(s.example ? 1.6 : 0);
+    setRate(1);
+  }
+  function stopStream() {
+    clearTimeout(run.current);
+    camera.current?.getTracks().forEach((t) => t.stop());
+    camera.current = null;
+  }
+  async function save(s = session, auto = false) {
+    try {
+      const obj = {
+        ...s,
+        marks: auto ? [] : marks,
+        cm,
+        blob: undefined,
+        date: Date.now(),
+      };
+      await store("put", s.id, obj);
+      refresh();
+      if (!auto) toastMsg("Tersimpan di riwayat perangkat");
+    } catch (e) {
+      toastMsg("Gagal menyimpan. Periksa ruang penyimpanan.");
+    }
+  }
+  function handleFile(f) {
+    if (f) {
+      choose(f);
+      setDraft(exercise);
+      dialog("Unggah video");
+    }
+  }
+  async function analyzeFile() {
+    const v = document.createElement("video"),
+      url = URL.createObjectURL(file);
+    v.muted = true;
+    v.playsInline = true;
+    const token = ++cancel.current;
+    open("");
+    progress(0);
+    try {
+      await new Promise((ok, fail) => {
+        v.onloadeddata = ok;
+        v.onerror = () =>
+          fail(Error("Format tidak didukung. Gunakan MP4 H.264."));
+        v.src = url;
+      });
+      if (
+        !v.videoHeight ||
+        v.videoWidth / v.videoHeight < 0.1 ||
+        v.videoWidth / v.videoHeight > 10
+      )
+        throw Error("Rasio video tidak didukung.");
+      if (!Number.isFinite(v.duration) || v.duration > 180 || v.duration < 0.2)
+        throw Error("Gunakan video berdurasi 0,2–180 detik.");
+      const f = await readVideo(
+        v,
+        (n) => {
+          if (token === cancel.current) progress(Math.min(0.99, n));
+        },
+        () => token !== cancel.current,
+      );
+      if (token !== cancel.current) return;
+      const s = {
+        id: uid(),
+        exercise: draft,
+        name: file.name,
+        frames: f,
+        width: v.videoWidth,
+        ratio: v.videoWidth / v.videoHeight,
+        duration: v.duration,
+        blob: file,
+      };
+      reset(s);
+      save(s, true);
+      choose(null);
+    } catch (e) {
+      if (token === cancel.current) toastMsg(e.message);
+    } finally {
+      URL.revokeObjectURL(url);
+      v.removeAttribute("src");
+      if (token === cancel.current) progress(null);
+    }
+  }
+  async function startCamera() {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toastMsg("Kamera perlu HTTPS, localhost, atau APK.");
+      return;
+    }
+    const token = ++cancel.current;
+    open("");
+    progress(0);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: front ? "user" : "environment",
+          width: { ideal: 720 },
+        },
+        audio: false,
+      });
+      if (cancel.current !== token) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      camera.current = stream;
+      await model();
+      if (cancel.current !== token) return;
+      const v = video.current;
+      v.srcObject = stream;
+      await v.play();
+      const base = {
+        id: uid(),
+        exercise: draft,
+        name: "Kamera",
+        frames: [],
+        width: v.videoWidth,
+        ratio: v.videoWidth / v.videoHeight,
+        duration: 0,
+        goal,
+        sets,
+      };
+      reset(base);
+      setLive(true);
+      progress(null);
+      const frames = [],
+        start = performance.now(),
+        chunks = [],
+        readings = [],
+        results = [];
+      if (!window.gerakStart(draft, base.ratio))
+        throw Error("Format video tidak didukung");
+      let recorder;
+      try {
+        recorder = new MediaRecorder(stream, { videoBitsPerSecond: 1800000 });
+        recorder.ondataavailable = (e) => {
+          if (e.data.size) chunks.push(e.data);
+        };
+        recorder.start();
+      } catch {}
+      let lastCount = 0,
+        set = 0,
+        release = false;
+      rec.current = () => {
+        setLive(false);
+        if (v) v.srcObject = null;
+        const final = { ...base, frames, duration: frames.at(-1)?.t || 0 };
+        const finish = (blob) => {
+          reset({ ...final, blob });
+          save(final, true);
+        };
+        if (recorder && recorder.state === "recording") {
+          recorder.onstop = () =>
+            finish(new Blob(chunks, { type: recorder.mimeType }));
+          recorder.stop();
+        } else finish();
+        stopStream();
+      };
+      function loop() {
+        if (!camera.current) return;
+        let n = (performance.now() - start) / 1000;
+        if (document.hidden || n >= 180) {
+          rec.current();
+          return;
+        }
+        try {
+          const frame = scan(v, n);
+          frames.push(frame);
+          const r = JSON.parse(window.gerakPush(JSON.stringify(frame)));
+          readings.push(...r.Readings);
+          results.push(...r.Reps);
+          r.Readings = readings;
+          r.Reps = results;
+          change({
+            ...base,
+            frames: frames.slice(),
+            duration: n,
+            liveReport: r,
+            set: Math.min(sets, set + 1),
+          });
+          seekTo(n);
+          if (r.Unit === "dtk") {
+            if (release && r.Current === 0) release = false;
+            if (!release && r.Current >= goal) {
+              set++;
+              release = true;
+            }
+          } else if (r.Reps.length - lastCount >= goal) {
+            lastCount = r.Reps.length;
+            set++;
+          }
+          if (set >= sets) {
+            rec.current();
+            return;
+          }
+          if (release)
+            toastMsg("Set selesai. Lepas posisi sebelum set berikutnya.");
+        } catch (e) {
+          toastMsg("Pelacakan terhenti. " + e.message);
+          rec.current();
+          return;
+        }
+        run.current = setTimeout(loop, 100);
+      }
+      loop();
+    } catch (e) {
+      stopStream();
+      progress(null);
+      toastMsg("Kamera tidak tersedia. Periksa izin dan coba lagi.");
+    }
+  }
+  async function exportMovie() {
+    const v = video.current;
+    if (!src || !window.MediaRecorder)
+      return toastMsg(
+        "Ekspor rekaman perlu video asli dan dukungan MediaRecorder.",
+      );
+    open("");
+    pause();
+    exportMode(true);
+    setRate(1);
+    seek(0);
+    const c = document.createElement("canvas");
+    c.width = 2 * Math.round(Math.min(width, 1280, 1280 * ratio) / 2);
+    c.height = 2 * Math.round(c.width / ratio / 2);
+    const ctx = c.getContext("2d"),
+      chunks = [];
+    let stream, recorder, id;
+    try {
+      stream = c.captureStream(24);
+      recorder = new MediaRecorder(stream, {
+        mimeType: "video/webm",
+        videoBitsPerSecond: 1600000,
+      });
+      recorder.ondataavailable = (e) => chunks.push(e.data);
+      recorder.onstop = () => {
+        cancelAnimationFrame(id);
+        stream.getTracks().forEach((t) => t.stop());
+        download(new Blob(chunks, { type: "video/webm" }), "formlab.webm");
+        exportMode(false);
+        pause();
+      };
+      recorder.start();
+      v.playbackRate = 1;
+      await v.play();
+      function paintFrame() {
+        const n = v.currentTime;
+        ctx.drawImage(v, 0, 0, c.width, c.height);
+        paint(ctx, { ...opts.current, t: n }, c.width, c.height);
+        const past = reps.filter((r) => r.End <= n),
+          last = past.at(-1);
+        ctx.fillStyle = "#131915df";
+        ctx.fillRect(10, 10, 300, 46);
+        ctx.fillStyle = "#c2fa52";
+        ctx.font = "bold 18px sans-serif";
+        ctx.fillText(
+          "Formlab   ·   " +
+            past.length +
+            " " +
+            report.Unit +
+            "   ·   " +
+            (last ? last.Score + " / 100   " + last.Grade : "N/A"),
+          24,
+          39,
+        );
+        seekTo(n);
+        if (v.ended || v.paused) recorder.stop();
+        else id = requestAnimationFrame(paintFrame);
+      }
+      paintFrame();
+    } catch {
+      stream?.getTracks().forEach((t) => t.stop());
+      exportMode(false);
+      toastMsg("Ekspor WebM tidak didukung di perangkat ini.");
+    }
+  }
+  const navItems = [
+    ["Studio", ScanLine],
+    ["Riwayat", History],
+  ];
+  const pick = (
+    <label className="pick">
+      <Dumbbell size={19} />
+      <select
+        aria-label="Jenis latihan"
+        value={exercise}
+        disabled={live}
+        onChange={(e) => {
+          reset({ ...session, id: uid(), exercise: e.target.value });
+          seek(0);
+        }}
+      >
+        {rules.map((r) => (
+          <option key={r.ID} value={r.ID}>
+            {r.Name}
+          </option>
+        ))}
+      </select>
+      <ChevronDown size={16} />
+    </label>
+  );
+  const options = (
+    <label className="field">
+      Jenis latihan
+      <select
+        value={draft}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          target(
+            rules.find((r) => r.ID === e.target.value).Mode === "hold"
+              ? 30
+              : 10,
+          );
+        }}
+      >
+        {rules.map((r) => (
+          <option key={r.ID} value={r.ID}>
+            {r.Name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const markText = [
+    "Tandai ujung pertama benda acuan",
+    "Tandai ujung kedua benda acuan",
+    "Tandai posisi awal barbel",
+    "Geser waktu, lalu tandai posisi akhir barbel",
+  ];
+  const velocity = speed(marks, width, width / ratio, cm);
+  function addMark(e) {
+    if (!measure || marks.length >= 4) return;
+    pause();
+    const b = e.currentTarget.getBoundingClientRect();
+    mark([
+      ...marks,
+      {
+        x: (e.clientX - b.left) / b.width,
+        y: (e.clientY - b.top) / b.height,
+        t,
+      },
+    ]);
+  }
+  return (
+    <>
+      <header>
+        <div className="wrap row">
+          <a
+            className="brand"
+            onClick={() => {
+              if (!live) page("Studio");
+            }}
+          >
+            <img src="/logo.svg" />
+            Formlab
+          </a>
+          <nav>
+            {navItems.map(([n, I]) => (
+              <button
+                key={n}
+                disabled={live}
+                onClick={() => {
+                  pause();
+                  page(n);
+                  refresh();
+                }}
+                className={nav === n ? "on" : ""}
+              >
+                <I />
+                {n}
+              </button>
+            ))}
+          </nav>
+          <div className="actions">
+            <button
+              disabled={live}
+              onClick={() => dialog("Panduan")}
+              className="help"
+              aria-label="Panduan"
+            >
+              <CircleHelp />
+              <span>Panduan</span>
+            </button>
+            <button
+              aria-label="Profil"
+              className="avatar"
+              disabled={live}
+              onClick={() => dialog("Profil")}
+            >
+              {name.slice(0, 2).toUpperCase()}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="wrap">
+        <input
+          hidden
+          id="upload"
+          type="file"
+          accept="video/*"
+          onChange={(e) => {
+            handleFile(e.target.files[0]);
+            e.target.value = "";
+          }}
+        />
+        {nav === "Studio" ? (
+          <>
+            <div className="heading row">
+              <div>
+                <h1>Analisis gerakan</h1>
+                <p>
+                  {live
+                    ? "Pelacakan kamera aktif"
+                    : example
+                      ? "Jelajahi contoh atau mulai sesi latihanmu sendiri."
+                      : session.name}
+                </p>
+              </div>
+              <div className="actions">
+                {live ? (
+                  <button className="dark" onClick={() => rec.current()}>
+                    <Square />
+                    Selesai
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      className="white"
+                      onClick={() => document.getElementById("upload").click()}
+                    >
+                      <Upload />
+                      Unggah video
+                    </button>
+                    <button
+                      className="green"
+                      onClick={() => {
+                        setDraft(exercise);
+                        target(held ? 30 : 10);
+                        dialog("Mulai kamera");
+                      }}
+                    >
+                      <Video />
+                      Mulai kamera
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="layout">
+              <section
+                className="player"
+                ref={box}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (!live) handleFile(e.dataTransfer.files[0]);
+                }}
+              >
+                <div className="screen">
+                  <div
+                    className="film"
+                    style={{
+                      aspectRatio: ratio,
+                      width: "min(100%, " + ratio * 62 + "vh)",
+                    }}
+                    onClick={(e) => {
+                      if (measure) addMark(e);
+                      else if (!live) playing ? pause() : start();
+                    }}
+                  >
+                    <video
+                      ref={video}
+                      preload="auto"
+                      playsInline
+                      muted
+                      src={src || undefined}
+                      onLoadedMetadata={() => {
+                        if (src && !live) video.current.currentTime = t;
+                      }}
+                    />
+                    <div className="ink" ref={canvas} />
+                  </div>
+                  <div className="hud row">
+                    <span>
+                      <i />
+                      {live
+                        ? "Kamera aktif"
+                        : example
+                          ? "Video contoh"
+                          : src
+                            ? "Video lokal"
+                            : "Putar pose"}
+                    </span>
+                    <div className="tools">
+                      <button
+                        title="Tampilkan kerangka"
+                        aria-label="Kerangka"
+                        aria-pressed={show}
+                        onClick={() => setShow(!show)}
+                      >
+                        <PersonStanding />
+                      </button>
+                      <button
+                        title="Lapisan sasaran / pembanding sesi"
+                        aria-label="Pembanding"
+                        aria-pressed={!!ghost}
+                        onClick={() => {
+                          let next = ghost === 1 ? 2 : ghost === 2 ? 0 : 1;
+                          setGhost(next);
+                          if (next)
+                            toastMsg(
+                              next === 1
+                                ? "Garis biru menunjukkan target sudut 2D selama repetisi."
+                                : "Biru = repetisi terbaik lain di sisi yang sama, jika tersedia.",
+                            );
+                        }}
+                      >
+                        <Layers />
+                      </button>
+                    </div>
+                  </div>
+                  {!!ghost && (
+                    <div className="ghost">
+                      ● {ghost === 1 ? "Target sudut" : "Pembanding sesi"}
+                    </div>
+                  )}
+                  {live && (
+                    <div className="live">
+                      Set {session.set || 1}/{sets} ·{" "}
+                      {held ? report.Current : count} /{" "}
+                      {held ? goal : goal * sets} {report.Unit} · {report.Hint}
+                    </div>
+                  )}
+                </div>
+                {!live && (
+                  <div className="transport">
+                    <div className="track">
+                      <progress max={duration || 1} value={t} />
+                      {reps.map((r, i) => (
+                        <i
+                          key={i}
+                          style={{ left: (100 * r.Peak) / duration + "%" }}
+                        />
+                      ))}
+                      <input
+                        aria-label="Waktu video"
+                        type="range"
+                        min="0"
+                        max={duration}
+                        step=".01"
+                        value={t}
+                        onChange={(e) => {
+                          select(null);
+                          endAt.current = undefined;
+                          seek(+e.target.value);
+                        }}
+                      />
+                    </div>
+                    <div className="row">
+                      <div className="actions">
+                        <button
+                          className="play"
+                          aria-label={playing ? "Jeda" : "Putar"}
+                          onClick={() => {
+                            select(null);
+                            playing ? pause() : start();
+                          }}
+                        >
+                          {playing ? (
+                            <Pause fill="currentColor" />
+                          ) : (
+                            <Play fill="currentColor" />
+                          )}
+                        </button>
+                        <span>
+                          {time(t)} <em>/ {time(duration)}</em>
+                        </span>
+                      </div>
+                      <div className="actions">
+                        <button
+                          aria-label="Kecepatan"
+                          onClick={() => {
+                            let v = rate === 1 ? 0.5 : rate === 0.5 ? 0.25 : 1;
+                            setRate(v);
+                            if (video.current) video.current.playbackRate = v;
+                            demoTimer.current =
+                              performance.now() - (t * 1000) / v;
+                          }}
+                        >
+                          {rate}×
+                        </button>
+                        <button
+                          aria-label="Ukur kecepatan barbel"
+                          title="Ukur kecepatan barbel"
+                          onClick={() => {
+                            pause();
+                            measureMode(!measure);
+                          }}
+                        >
+                          <Scan />
+                        </button>
+                        <button
+                          aria-label="Perbesar"
+                          onClick={() =>
+                            document.fullscreenElement
+                              ? document.exitFullscreen()
+                              : box.current
+                                  .requestFullscreen()
+                                  .catch(() =>
+                                    toastMsg("Layar penuh tidak didukung."),
+                                  )
+                          }
+                        >
+                          <Maximize2 />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </section>
+              <section className="card summary">
+                <div className="row">
+                  {pick}
+                  <button
+                    className="icon"
+                    title="Simpan sesi"
+                    aria-label="Simpan sesi"
+                    disabled={live}
+                    onClick={() => save()}
+                  >
+                    <Bookmark
+                      fill={
+                        history.some((s) => s.id === session.id)
+                          ? "currentColor"
+                          : "none"
+                      }
+                    />
+                  </button>
+                </div>
+                <div className="summarybody">
+                  <Ring score={report.Score} grade={report.Grade} />
+                  <div>
+                    <small>Skor teknik</small>
+                    <h2>Grade {report.Grade}</h2>
+                    <p>
+                      {count
+                        ? report.Score >= 90
+                          ? "Sangat baik"
+                          : report.Score >= 80
+                            ? "Baik"
+                            : report.Score >= 70
+                              ? "Cukup baik"
+                              : "Perlu latihan"
+                        : "Belum dinilai"}
+                    </p>
+                  </div>
+                </div>
+                <div className="numbers">
+                  {[
+                    [
+                      Activity,
+                      held ? "Waktu valid" : "Repetisi",
+                      count,
+                      held ? "dtk" : "rep",
+                    ],
+                    [Timer, "Durasi", time(duration), ""],
+                    [
+                      ChartSpline,
+                      held ? "Kontinu" : "Tempo",
+                      held ? report.Current : count ? fmt(mean) : "—",
+                      held ? "dtk" : "dtk/rep",
+                    ],
+                  ].map(([I, l, n, u]) => (
+                    <div key={l}>
+                      <small>
+                        <I />
+                        {l}
+                      </small>
+                      <strong>{n}</strong> <em>{u}</em>
+                    </div>
+                  ))}
+                </div>
+                <Graph
+                  rows={report.Readings}
+                  index={peak}
+                  seek={(x) => {
+                    if (!live) {
+                      pause();
+                      seek(x * duration);
+                    }
+                  }}
+                />
+                <button
+                  className="dark full"
+                  disabled={live}
+                  onClick={() => dialog("Laporan sesi")}
+                >
+                  <FileText />
+                  Lihat laporan
+                  <ArrowUpRight />
+                </button>
+              </section>
+            </div>
+            {measure && (
+              <section className="card measure">
+                <div className="row">
+                  <h2>Kecepatan rata-rata barbel</h2>
+                  <button
+                    aria-label="Tutup pengukuran"
+                    onClick={() => measureMode(false)}
+                  >
+                    <X />
+                  </button>
+                </div>
+                <p>
+                  Gunakan kamera diam. Pada video, tandai dua ujung benda yang
+                  panjangnya diketahui di bidang gerak barbel, lalu satu titik
+                  yang sama pada barbel di dua waktu berbeda.
+                </p>
+                <div className="row">
+                  <NumberInput
+                    value={cm}
+                    label="Panjang acuan"
+                    unit="cm"
+                    min={1}
+                    max={500}
+                    onValueChange={(v) => scale(v || 1)}
+                  />
+                  <button className="white" onClick={() => mark([])}>
+                    <RotateCcw />
+                    Ulangi
+                  </button>
+                </div>
+                <b>
+                  {markText[marks.length] ||
+                    (velocity == null
+                      ? "Periksa skala dan urutan waktu."
+                      : velocity.toFixed(2) + " m/s · estimasi perpindahan 2D")}
+                </b>
+              </section>
+            )}
+            <section className="card detail">
+              <div className="row">
+                <h2>
+                  {held ? "Detail per detik" : "Detail repetisi"}{" "}
+                  <span>{count}</span>
+                </h2>
+                <button onClick={() => csv(report, frames)} disabled={!count}>
+                  <Download />
+                  Unduh CSV
+                </button>
+              </div>
+              {!count ? (
+                <p>
+                  {report.Hint} {rule.Cue}
+                </p>
+              ) : (
+                <div className="strip">
+                  {reps.map((r, i) => (
+                    <button
+                      disabled={live}
+                      key={i}
+                      onClick={() => jump(i)}
+                      className={current === i ? "highlight" : ""}
+                    >
+                      <small>
+                        {held ? "Detik" : "Rep"}{" "}
+                        {String(i + 1).padStart(2, "0")}
+                      </small>
+                      <b>{r.Score}</b>
+                      <i style={{ width: r.Score + "%" }} />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {active && (
+                <div className="review">
+                  <div className="row">
+                    <b>
+                      {held ? "Detik" : "Rep"} {current + 1} · {active.Side} ·{" "}
+                      {active.Grade}
+                    </b>
+                    <span>
+                      {fmt(active.End - active.Start)} dtk ·{" "}
+                      {degree(active.Angle)}
+                    </span>
+                  </div>
+                  <p>
+                    {active.Cue} Pada titik puncak, sudut lutut{" "}
+                    {degree(jointAt(active)?.Knee)} dan kemiringan punggung{" "}
+                    {degree(jointAt(active)?.Back)}.
+                  </p>
+                  <div className="actions">
+                    {Object.entries(active.Parts).map(([k, v]) => (
+                      <span key={k}>
+                        {k} <b>{v}</b>
+                      </span>
+                    ))}
+                  </div>
+                  {!live && (
+                    <div className="actions">
+                      <button
+                        className="white"
+                        onClick={() => start(active.Start, active.End)}
+                      >
+                        <Play />
+                        Putar ulang
+                      </button>
+                      <button
+                        className="white"
+                        onClick={() => gif(opts.current, active)}
+                      >
+                        <Download />
+                        GIF pose
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          </>
+        ) : (
+          <>
+            <div className="row heading">
+              <h1>Riwayat latihan</h1>
+              <button className="white" onClick={() => reset(initial)}>
+                Video contoh
+              </button>
+            </div>
+            <section className="card detail">
+              <p>
+                Hanya data titik pose dan skor tersimpan di perangkat ini. Video
+                pribadi tidak disimpan di riwayat.
+              </p>
+              {!history.length && (
+                <button className="dark" onClick={() => page("Studio")}>
+                  Kembali ke Studio
+                </button>
+              )}
+              {history.map((s) => {
+                const a = analyze(s.exercise, s.ratio, s.frames);
+                return (
+                  <div key={s.id} className="item row">
+                    <button onClick={() => reset(s)}>
+                      {rules.find((r) => r.ID === s.exercise).Name} ·{" "}
+                      {a.Reps.length} {a.Unit} · {a.Grade}
+                      <small>{new Date(s.date).toLocaleString("id-ID")}</small>
+                    </button>
+                    <button
+                      aria-label="Hapus sesi"
+                      onClick={async () => {
+                        if (confirm("Hapus sesi ini dari perangkat?")) {
+                          await store("delete", s.id);
+                          refresh();
+                        }
+                      }}
+                    >
+                      <Trash2 />
+                    </button>
+                  </div>
+                );
+              })}
+            </section>
+          </>
+        )}
+      </main>
+      {panel && (
+        <Modal title={panel} close={() => open("")}>
+          {panel === "Unggah video" && (
+            <>
+              <p>{file?.name}</p>
+              {options}
+              <p>Video maksimal 3 menit. Analisis berjalan di perangkat ini.</p>
+              <button className="green full" onClick={analyzeFile}>
+                Analisis video
+                <ArrowUpRight />
+              </button>
+            </>
+          )}
+          {panel === "Mulai kamera" && (
+            <>
+              {options}
+              <div className="row fields">
+                <NumberInput
+                  label="Set"
+                  value={sets}
+                  onValueChange={(n) => setSets(n || 1)}
+                  min={1}
+                  max={10}
+                />
+                <NumberInput
+                  label={
+                    rules.find((r) => r.ID === draft).Mode === "hold"
+                      ? "Detik per set"
+                      : "Repetisi per set"
+                  }
+                  min={1}
+                  max={150}
+                  value={goal}
+                  onValueChange={(n) => target(n || 1)}
+                />
+              </div>
+              <button className="white full" onClick={() => flip(!front)}>
+                <SwitchCamera />
+                Kamera {front ? "depan" : "belakang"}
+              </button>
+              <p>
+                Pastikan seluruh tubuh terlihat. Tiap lengan curl dihitung
+                sendiri. Sesi berhenti saat target tercapai atau setelah 3
+                menit.
+              </p>
+              <button className="green full" onClick={startCamera}>
+                <Video />
+                Mulai latihan
+              </button>
+            </>
+          )}
+          {panel === "Profil" && (
+            <>
+              <label className="field">
+                Nama tampilan
+                <input
+                  value={name}
+                  maxLength={32}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <button
+                className="green full"
+                onClick={() => {
+                  localStorage.setItem("name", name.trim() || "Atlet");
+                  setName(name.trim() || "Atlet");
+                  open("");
+                }}
+              >
+                Simpan
+              </button>
+            </>
+          )}
+          {panel === "Panduan" && (
+            <>
+              <h3>Rekam dari sudut yang tepat</h3>
+              <p>
+                Letakkan kamera sejajar pinggul. Rekam dari samping untuk squat,
+                deadlift dan plank, atau dari depan untuk curl. Mulai dari
+                posisi awal. Jaga semua sendi terlihat.
+              </p>
+              <p>
+                Tekan ikon lapisan sekali untuk simulasi sudut sasaran, dua kali
+                untuk repetisi lain terbaik dari sisi yang sama, dan tiga kali
+                untuk menonaktifkannya. Garis sasaran hanya ilustrasi geometris.
+                Ikon bidik di dekat durasi membuka pengukuran barbel.
+              </p>
+              <h3>Sudut dan pose 3D</h3>
+              <Suspense fallback={<p>Memuat…</p>}>
+                <Visual p={frames[peak]?.p || []} ratio={ratio} />
+              </Suspense>
+              <p>
+                Nilai adalah estimasi dari kamera 2D. Titik 3D memakai kedalaman
+                relatif model. Hasil belum divalidasi pelatih.
+              </p>
+              <video
+                src="/panduan.mp4"
+                playsInline
+                controls
+                width="100%"
+                preload="metadata"
+              />
+            </>
+          )}
+          {panel === "Laporan sesi" && (
+            <>
+              <h3>
+                {rule.Name} · {name}
+              </h3>
+              <div className="summarybody">
+                <Ring score={report.Score} />
+                <div>
+                  <h2>Grade {report.Grade}</h2>
+                  <p>
+                    {count} {report.Unit} · {time(duration)}
+                  </p>
+                </div>
+              </div>
+              <p>
+                {report.Visible} dari {frames.length} sampel terdeteksi.{" "}
+                {held
+                  ? "Pertahankan posisi."
+                  : "Target tempo " + rule.Min + "–" + rule.Max + " dtk."}
+              </p>
+              {worst && (
+                <div className="tip">
+                  <Lightbulb />
+                  Fokus {held ? "detik" : "rep"} {reps.indexOf(worst) + 1} ·{" "}
+                  {worst.Cue}
+                </div>
+              )}
+              {velocity != null && (
+                <p>Perpindahan barbel 2D · {velocity.toFixed(2)} m/s</p>
+              )}
+              <div className="report">
+                <div className="coltitles">
+                  <span>{held ? "Detik" : "Rep"}</span>
+                  <span>Sudut</span>
+                  <span>Lutut</span>
+                  <span>Badan</span>
+                  <span>Durasi</span>
+                  <span>Skor</span>
+                </div>
+                {reps.map((r, i) => (
+                  <button
+                    key={i}
+                    onClick={() => {
+                      open("");
+                      jump(i);
+                    }}
+                  >
+                    <span>
+                      #{i + 1}{" "}
+                      {r.Side === "Tubuh" || r.Side === "Tahan" ? "" : r.Side}
+                    </span>
+                    <span>{degree(r.Angle)}</span>
+                    <span>{degree(jointAt(r)?.Knee)}</span>
+                    <span>{degree(jointAt(r)?.Back)}</span>
+                    <span>{fmt(r.End - r.Start)} dtk</span>
+                    <b>
+                      {r.Score} {r.Grade}
+                    </b>
+                    <ChevronRight />
+                  </button>
+                ))}
+              </div>
+              <p>
+                Sudut utama, lutut, dan kemiringan badan diukur pada puncak
+                gerak. Skor estimasi. N/A berarti belum ada gerakan lengkap yang
+                terukur.
+              </p>
+              <button
+                className="green full"
+                onClick={() =>
+                  window.Formlab ? window.Formlab.printReport() : window.print()
+                }
+              >
+                <FileText />
+                Cetak / simpan PDF
+              </button>
+              {src && (
+                <button className="white full" onClick={exportMovie}>
+                  <Video />
+                  Ekspor video beranotasi
+                </button>
+              )}
+            </>
+          )}
+        </Modal>
+      )}
+      {(busy !== null || exporting) && (
+        <div className="shade">
+          <div className="card">
+            <h2>
+              {exporting
+                ? "Merekam anotasi"
+                : busy
+                  ? "Menganalisis pose"
+                  : "Menyiapkan model"}
+            </h2>
+            <progress value={exporting ? t / duration : busy} />
+            <button
+              onClick={() => {
+                if (exporting) pause();
+                else {
+                  cancel.current++;
+                  stopStream();
+                  progress(null);
+                }
+              }}
+            >
+              {exporting ? "Akhiri rekaman" : "Batalkan"}
+            </button>
+          </div>
+        </div>
+      )}
+      <AnimatePresence>
+        {message && (
+          <motion.div
+            key={message}
+            className="toast"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+          >
+            {message.startsWith("Tersimpan") && <Saved />}
+            {message}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+boot()
+  .then((rules) => root.render(<App rules={rules} />))
+  .catch((e) => root.render(<p>Mesin analisis gagal dimuat. {e.message}</p>));

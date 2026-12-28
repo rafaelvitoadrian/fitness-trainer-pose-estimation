@@ -1,0 +1,56 @@
+package main
+
+import (
+	"encoding/json"
+	"gerak/internal/pose"
+	"log"
+	"mime"
+	"net/http"
+	"os"
+	"time"
+)
+
+func handler() http.Handler {
+	mime.AddExtensionType(".wasm", "application/wasm")
+	mime.AddExtensionType(".js", "text/javascript")
+	mime.AddExtensionType(".mp4", "video/mp4")
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{"status": "ok", "exercises": len(pose.Rules)})
+	})
+	mux.HandleFunc("GET /api/exercises", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(pose.Rules)
+	})
+	mux.HandleFunc("POST /api/analyze", func(w http.ResponseWriter, r *http.Request) {
+		var data pose.Request
+		r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
+		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+			http.Error(w, "JSON tidak valid", 400)
+			return
+		}
+		report, err := pose.Analyze(data)
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(report)
+	})
+	mux.Handle("GET /", http.FileServer(http.Dir("web/dist")))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Permissions-Policy", "camera=(self), microphone=()")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		mux.ServeHTTP(w, r)
+	})
+}
+func main() {
+	addr := os.Getenv("ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+	server := http.Server{Addr: addr, Handler: handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 90 * time.Second}
+	log.Fatal(server.ListenAndServe())
+}

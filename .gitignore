@@ -13,3 +13,16 @@ output/*.mp4
 output/*.webm
 *.log
 .DS_Store
+node_modules/
+web/dist/
+web/public/wasm/
+web/public/engine.wasm
+web/public/wasm_exec.js
+bin/
+*.apk
+*.jks
+*.keystore
+.gradle/
+android/local.properties
+android/app/build/
+android/build/

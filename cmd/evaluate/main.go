@@ -1,0 +1,92 @@
+// Command evaluate compares independent labels with Go analysis of timed landmarks.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"gerak/internal/pose"
+	"math"
+	"os"
+	"path/filepath"
+)
+
+type Clip struct {
+	Exercise, File string
+	Ratio          float64
+	Count          int
+	Score          *float64
+}
+type Metrics struct {
+	Clips, Missing, Pairs   int
+	Unit                    string
+	CountMAE, ExactFraction float64
+	ScoreMAE                *float64
+}
+
+func run(path string) (map[string]*Metrics, error) {
+	var clips []Clip
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if err = json.Unmarshal(data, &clips); err != nil {
+		return nil, err
+	}
+	results := map[string]*Metrics{}
+	for _, clip := range clips {
+		if clip.Count < 0 || clip.Score != nil && (*clip.Score < 0 || *clip.Score > 100) {
+			return nil, fmt.Errorf("invalid labels for %s", clip.File)
+		}
+		var frames []pose.Frame
+		raw, err := os.ReadFile(filepath.Join(filepath.Dir(path), clip.File))
+		if err != nil {
+			return nil, err
+		}
+		if err = json.Unmarshal(raw, &frames); err != nil {
+			return nil, err
+		}
+		r, err := pose.Analyze(pose.Request{Exercise: clip.Exercise, Ratio: clip.Ratio, Frames: frames})
+		if err != nil {
+			return nil, err
+		}
+		m := results[clip.Exercise]
+		if m == nil {
+			m = &Metrics{Unit: r.Unit}
+			results[clip.Exercise] = m
+		}
+		m.Clips++
+		m.CountMAE += math.Abs(float64(len(r.Reps) - clip.Count))
+		if len(r.Reps) == clip.Count {
+			m.ExactFraction++
+		}
+		if r.Score == nil {
+			m.Missing++
+		} else if clip.Score != nil {
+			if m.ScoreMAE == nil {
+				m.ScoreMAE = new(float64)
+			}
+			*m.ScoreMAE += math.Abs(float64(*r.Score) - *clip.Score)
+			m.Pairs++
+		}
+	}
+	for _, m := range results {
+		m.CountMAE /= float64(m.Clips)
+		m.ExactFraction /= float64(m.Clips)
+		if m.Pairs > 0 {
+			*m.ScoreMAE /= float64(m.Pairs)
+		}
+	}
+	return results, nil
+}
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Fprintln(os.Stderr, "go run ./cmd/evaluate labels.json")
+		os.Exit(2)
+	}
+	results, e := run(os.Args[1])
+	if e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
+	}
+	json.NewEncoder(os.Stdout).Encode(results)
+}

@@ -17,13 +17,40 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-go@v5
         with:
-          python-version: "3.11"
-          cache: pip
-      - run: pip install -r requirements.txt pytest
-      - run: RUN_VIDEO_TEST=1 python -m pytest -q
-      - run: node --check static/js/script.js && node --check static/js/video_analysis.js
+          go-version: '1.24.x'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: go test ./... && go vet ./... && node --test web/core.test.mjs
+      - run: ./build.sh
+      - name: Studio and video smoke tests
+        run: |
+          bin/gerak &
+          export URL=http://127.0.0.1:8080 CHROMIUM=$(which google-chrome)
+          node web/check.mjs
+          node web/upload-test.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: ./android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formlab-android
+          path: bin/formlab-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime
+          path: |
+            bin/gerak-*
+            web/dist
   publish:
     needs: test
     if: github.event_name != 'pull_request'
@@ -32,9 +59,11 @@ jobs:
       packages: write
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime
+          path: .
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 

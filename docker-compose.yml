@@ -1,23 +1,11 @@
 services:
-  app:
-    image: ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:latest
+  formlab:
+    image: formlab:1.0
     build: .
-    container_name: fitness-trainer-pose-estimation
     ports:
-      - "5000:5000"
-    environment:
-      HOST: "0.0.0.0"
-      PORT: "5000"
-      DB_PATH: "/app/db_data/workouts.db"
-      MAX_CONCURRENT_VIDEOS: "2"
-      VIDEO_RETENTION_HOURS: "24"
-      # Set a persistent secret key in production:
-      # SECRET_KEY: "change-me-to-a-long-random-string"
-    volumes:
-      - ./db_data:/app/db_data
-      - ./uploads:/app/uploads
-      - ./output:/app/output
-    # Uncomment on Linux hosts if you want to use Host Server Camera (/dev/video0):
-    # devices:
-    #   - /dev/video0:/dev/video0
+      - "8080:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped

@@ -1,144 +1,51 @@
+# Formlab 1.0
 
+Studio analisis gerakan berbahasa Indonesia. Server dan mesin penilaian ditulis dalam Go. Web dan Android menjalankan mesin yang sama sebagai WebAssembly. React 19 mengelola tampilan dan MediaPipe Pose Landmarker Lite membaca 33 titik tubuh. Model dan aset tersedia lokal. Aplikasi tidak mengirim video pengguna ke server.
 
-# 🏋️ Fitness Trainer with AI Pose Estimation
+## Pasang di Android
 
-An AI-powered web application that tracks your exercises using computer vision and provides real-time form feedback with scoring.
+1. Gunakan **Formlab-1.0-debug.apk** pada Android 8.0 atau yang lebih baru dengan Android System WebView terkini. Ini APK uji, belum rilis Play Store. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
+2. Buka APK dan izinkan pemasangan dari aplikasi pengunduh bila diminta. Matikan lagi izin pemasangan setelah selesai.
+3. Buka Formlab. Putar contoh, tekan salah satu repetisi, dan buka laporan. Izinkan kamera hanya ketika memakai kamera langsung. Menu unggah menggunakan pemilih berkas Android.
+4. Uji kamera depan dan belakang, video pribadi, simpan CSV, cetak PDF, lalu buka Riwayat. Nonaktifkan koneksi data untuk mengecek aset lokal. Rekaman WebM memerlukan MediaRecorder dan captureStream pada WebView. Jika kamera ditolak, aktifkan di Setelan → Aplikasi → Formlab → Izin.
 
-![Python](https://img.shields.io/badge/Python-3.11-blue.svg)
-![Flask](https://img.shields.io/badge/Flask-2.2+-green.svg)
-![MediaPipe](https://img.shields.io/badge/MediaPipe-Pose-orange.svg)
-![License](https://img.shields.io/badge/License-MIT-yellow.svg)
+APK memakai WebView yang memuat aset internal HTTPS, tanpa server eksternal. Kunci debug tidak disertakan. Build dari kunci berbeda tidak dapat memperbarui APK yang sudah terpasang. Ekspor data sebelum menghapus aplikasi. Untuk rilis, gunakan kunci produksi milik pengembang, uji perangkat fisik, lalu buat AAB bertanda tangan di Android Studio.
 
----
+## Pasang Docker dari arsip
 
-## ✨ Features
+Untuk Intel atau AMD 64-bit jalankan dua perintah berikut.
 
-### 🎥 Real-time Exercise Tracking
-- 📷 **Real-time Pose Estimation** using MediaPipe
-- 🎯 **18 Built-in Exercises** - Full body workout coverage
-- 📊 **Form Score System** (0-100) with A-F grading
-- 🔄 **Automatic Rep Counting** with state machine logic
-- 💬 **Real-time Form Feedback** - Instant correction tips
-
-### 📹 Video Analysis Mode
-- 🎬 **Upload & Analyze Videos** - Process pre-recorded workout videos
-- 🦴 **Skeleton Overlay** - See your pose detection on processed video
-- 📈 **Live Statistics Panel** - Real-time rep count, form score, and state
-- 🖥️ **Processing Terminal** - Watch analysis progress with detailed logs
-- 💾 **H.264 Video Output** - Browser-compatible processed videos with imageio-ffmpeg
-
-### 👤 User Profile System
-- 📋 **Personal Information** - Track your fitness journey
-- 🎯 **Customizable Goals** - Set weekly workout and rep targets
-- 🏅 **Achievement System** - Unlock badges for milestones
-- 📊 **Activity Charts** - Visualize your workout history
-- ❤️ **Favorite Exercises** - Track your most-used exercises
-- ⚙️ **Settings** - Dark mode, notifications, units preference
-
-### 📊 Dashboard
-- 📈 **Workout Statistics** - Total workouts, reps, streaks
-- 📉 **Weekly Activity Charts** - Visualize your progress
-- 🥧 **Exercise Distribution** - See which exercises you do most
-- 📋 **Recent Workouts** - Quick view of latest sessions
-
-### ⚙️ Extensible Architecture
-- 📝 **YAML-based Exercise Definitions** - Add new exercises without writing code!
-- 🔀 **Three Exercise Types** - Standard, Bilateral (left/right), Duration-based
-- 🎨 **Customizable Visualization** - Colors, highlighted joints per exercise
-
----
-
-## 🏗️ System Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        FRONTEND (Web UI)                             │
-│         index.html ← video stream (MJPEG) ← form feedback            │
-└────────────────────────────────┬────────────────────────────────────┘
-                                 │ HTTP/WebSocket
-┌────────────────────────────────▼────────────────────────────────────┐
-│                         BACKEND (Flask)                              │
-│                            app.py                                    │
-│   • Video capture & streaming                                        │
-│   • REST API endpoints                                               │
-│   • Session management                                               │
-└────────────────────────────────┬────────────────────────────────────┘
-                                 │
-┌────────────────────────────────▼────────────────────────────────────┐
-│                      EXERCISE ENGINE                                 │
-│  ┌────────────────┐  ┌────────────────┐  ┌────────────────┐         │
-│  │  BaseExercise  │  │    Loader      │  │     Engine     │         │
-│  │   (FSM Core)   │  │  (YAML→Obj)    │  │   (Wrapper)    │         │
-│  │                │  │                │  │                │         │
-│  │ • State Machine│  │ • Parse YAML   │  │ • process_frame│         │
-│  │ • Rep Counter  │  │ • Validate     │  │ • draw_overlay │         │
-│  │ • Form Score   │  │ • Create Obj   │  │ • draw_score   │         │
-│  │ • Feedback     │  │                │  │                │         │
-│  └────────────────┘  └────────────────┘  └────────────────┘         │
-│         ▲                                                            │
-│         │ inheritance                                                │
-│  ┌──────┴───────┐  ┌────────────────┐                               │
-│  │  Bilateral   │  │   Duration     │                               │
-│  │  Exercise    │  │   Exercise     │                               │
-│  │ (L/R sides)  │  │ (time-based)   │                               │
-│  └──────────────┘  └────────────────┘                               │
-└────────────────────────────────┬────────────────────────────────────┘
-                                 │ loads
-┌────────────────────────────────▼────────────────────────────────────┐
-│                    YAML DEFINITIONS (18 exercises)                   │
-│  squat.yaml │ push_up.yaml │ plank.yaml │ deadlift.yaml │ ...       │
-│                                                                      │
-│  Each YAML contains:                                                 │
-│  • Angle definitions (landmarks, ranges)                             │
-│  • State machine (states, transitions, conditions)                   │
-│  • Counter rules (when to count a rep)                               │
-│  • Form feedback rules (warnings, priorities)                        │
-│  • Tempo guidance (up/down/hold timing)                              │
-│  • Visualization config (colors, highlighted joints)                 │
-└─────────────────────────────────────────────────────────────────────┘
+```sh
+docker load -i formlab-linux-amd64.tar.gz
+docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 formlab:1.0-amd64
 ```
 
----
+Untuk ARM 64-bit seperti Apple Silicon gunakan berkas dan tag yang sesuai.
 
-## 📊 Form Score System
+```sh
+docker load -i formlab-linux-arm64.tar.gz
+docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 formlab:1.0-arm64
+```
 
-Squat, Push Up, Deadlift, Bicep Curl and Plank use the timestamped tracker in
-`exercises/form.py`. Their YAML `tracking` blocks control this path. The older
-state, counter and feedback blocks are retained for the legacy API. The other
-13 exercises continue to use the legacy engine and do not have the same coverage.
+Buka **http://localhost:8080**. Cek `http://localhost:8080/health`. Jalankan hanya satu varian. Kamera browser memerlukan localhost atau HTTPS tepercaya. IP LAN melalui HTTP biasanya tidak bisa memakai kamera. Server tidak menyediakan akun, TLS atau sinkronisasi. Batasi akses atau pasang reverse proxy dengan autentikasi sebelum berbagi. Docker tidak perlu akses ke kamera host.
 
-Start each dynamic exercise fully extended. Keep the required joints in view.
-The tracker learns the observed extension, requires movement of at least 25°,
-checks depth and counts only on return to extension. A missing joint or a gap
-over 0.75 seconds interrupts the affected cycle. A completed score stays in the
-session average. Videos use frame index divided by FPS, which assumes constant
-frame rate. Live tracking uses monotonic time.
+## Gunakan Studio
 
-| Exercise | Primary movement | Ready / depth threshold | Target | Tempo |
-|---|---|---|---|---|
-| Squat | Knee bend | 160° / 110° | 90° | 2–4 s |
-| Push Up | Elbow bend with horizontal body | 155° / 110° | 90° | 1.5–4 s |
-| Deadlift | Hip hinge starting upright | 160° / 110° | 85° | 2–5 s |
-| Bicep Curl | Each arm separately | 150° / 65° | 40° | 1.5–4 s |
-| Plank | Horizontal body and supported shoulders | Hip ≥150°, upper arm ≤45° from vertical | Straight line | Full seconds |
+- Pilih latihan yang sesuai sebelum merekam atau mengunggah. Mesin menilai latihan yang dipilih dan tidak mengenali jenis latihan secara otomatis. Durasi maksimal 180 detik. Untuk kompatibilitas gunakan MP4 H.264. Pengambilan sampel video dilakukan tiap 100 ms dengan waktu media. Kamera memakai jam monoton.
+- Rekam satu orang dari posisi kamera tetap setinggi pinggul. Usahakan semua sendi terlihat. Mulai dengan ekstensi penuh untuk squat, curl, push up, dan deadlift. Deadlift dimulai berdiri, turun, lalu berdiri lagi. Shoulder press dimulai dengan siku menekuk. Latihan yang dilihat dari samping perlu satu sisi tubuh yang jelas.
+- Ketuk kartu repetisi untuk menuju puncak gerak, melihat bagian skor, memutar ulang dan mengekspor GIF pose. Label sudut mengikuti sendi utama. Menu grafik memilih siku, lutut atau kemiringan badan terhadap vertikal. Punggung diwakili garis bahu–pinggul, bukan pengukuran kelengkungan tulang belakang.
+- Tombol lapisan pertama menampilkan simulasi sudut sasaran 2D sepanjang repetisi. Tekanan kedua menampilkan repetisi lain dengan skor tertinggi pada sisi yang sama, bila tersedia. Tekanan ketiga menonaktifkan lapisan. Simulasi geometris ini belum dikalibrasi oleh pelatih dan tidak menyatakan postur ideal seseorang.
+- Untuk kecepatan barbel, tekan ikon bidik dekat tombol layar penuh. Masukkan panjang benda acuan dalam cm. Tandai kedua ujungnya, lalu posisi pusat barbel saat mulai. Geser waktu dan tandai pusat yang sama saat selesai. Nilainya adalah jarak lurus terkalibrasi dibagi selisih waktu dalam m/s. Pilih benda acuan di bidang yang sama dan kamera diam. Ini pengukuran manual perpindahan 2D rata-rata, tanpa pelacakan barbel otomatis.
+- Laporan dapat dicetak atau disimpan sebagai PDF. CSV memuat waktu, sisi, sudut utama, lutut, kemiringan badan, skor, grade dan saran. Ekspor video WebM tanpa suara berjalan selama pemutaran. Tunggu hingga selesai untuk menyimpan seluruh video.
+- Video pribadi dan rekaman kamera hanya tersedia selama sesi aktif. Titik pose, metadata sesi dan penanda yang disimpan berada di IndexedDB lokal. Riwayat memutar kerangka tanpa berkas video pribadi. Profil hanya nama tampilan. Pengguna yang berbagi profil browser juga berbagi riwayat. Hapus sesi lewat ikon tempat sampah atau bersihkan data situs. Data SQLite versi Python tidak diimpor otomatis.
 
-Squat, Push Up and Deadlift use range of motion (30%), posture (25%),
-stability (15%), tempo (15%) and left/right symmetry (15%). Curls omit symmetry
-and normalize the other four weights to 100%. Both arms completing a curl
-together count as two. For plank the weights are line alignment (45%), arm
-position (25%), stability (20%) and symmetry (10%). Live plank goals require
-consecutive seconds. The session history and video total include every completed
-valid second, including those before an interruption. Plank adds zero repetitions
-to the profile.
+## Cara penilaian
 
-### Grade Scale
+Ada 18 aturan di `internal/pose/engine.go`. Squat, push up, deadlift, jumping jack, lateral raise, shoulder press, tricep dip, glute bridge, leg raise dan calf raise dihitung per siklus. Bicep curl, hammer curl, lunge, side lunge, high knees dan mountain climber dihitung per sisi. Kedua sisi yang selesai bersamaan dapat menghasilkan dua hitungan. Plank dan wall sit dihitung per detik utuh. Target kamera untuk tahan posisi memakai waktu berturut-turut, sedangkan laporan menjumlah semua detik valid.
 
-The session score is the mean of the recorded integer scores across sets,
-rounded half up. The API returns the same value for `form_score` and
-`avg_form_score`. The latest individual score is in `last_result`. Before
-the first completed movement or hold second the score is null and grade is N/A.
+Ambang visibilitas 0,5. Data hilang atau jeda lebih dari 0,75 detik memutus siklus yang terdampak. Gerakan harus melampaui ambang kedalaman dan kembali ke posisi awal dengan durasi minimum. Penghitungan menggunakan ekstensi awal yang teramati. Skor repetisi memakai rentang 30%, postur 25%, stabilitas 15%, tempo 15%, simetri 15%. Gerakan per sisi dan data satu sisi meniadakan simetri dan menormalisasi bobot. Untuk isometrik bobotnya 45%, 25%, 20%, 0%, 10%. Rerata skor unit dibulatkan satu kali untuk grade sesi.
 
-| Score | Grade |
+| Skor | Grade |
 |---|---|
 | 95–100 | A+ |
 | 90–94 | A |
@@ -148,342 +55,52 @@ the first completed movement or hold second the score is null and grade is N/A.
 | 70–74 | C |
 | 60–69 | D |
 | 0–59 | F |
+| Belum ada unit valid | N/A |
 
-These are provisional 2D heuristics. Camera angle, occlusion and body proportions
-affect the measurements. The thresholds still require independent trainer review.
+Skor ini bersifat heuristik. Sudut kamera, perspektif, pakaian dan oklusi dapat mengubah hasil. Jangan gunakan sebagai penilaian medis atau jaminan teknik aman. Belum ada validasi independen oleh pelatih untuk 18 latihan.
 
-### Testing and evaluation
+## Build dan pengujian
 
-Use Python 3.11 or 3.12. The complete test suite includes an upload, inference,
-H.264 export and download of the bundled curl video. CI runs it before publishing.
+Gunakan Go 1.24+, Node 24, npm, serta Chromium. Mesin produksi tidak membutuhkan Python. Direktori `legacy/` menyimpan aplikasi lama untuk referensi dan tidak masuk image atau APK.
 
-```bash
-python -m pip install -r requirements.txt pytest
-python -m pytest -q
-RUN_VIDEO_TEST=1 python -m pytest -q
-python video_processor.py data/dumbel-workout.mp4 bicep_curl result.json
-python evaluate.py labels.csv
+```sh
+go test -v ./...
+go vet ./...
+node --test web/core.test.mjs
+./build.sh
+docker compose up --build
 ```
 
-For independent validation, provide a CSV with header
-`exercise,result,count,score`. Each row contains the exercise ID, JSON path
-relative to the CSV, manually counted reps (valid seconds for plank) and
-an optional trainer score. Use consented clips with varied viewpoints, speeds,
-incomplete movements and interruptions. Report count error, exact match rate,
-score error and missing scores by exercise. Keep evaluation subjects separate
-from those used for tuning. The bundled video has no trainer labels.
+Dockerfile menyalin binary dan web hasil build. Untuk menjalankan tanpa Docker, gunakan `bin/gerak` dari root. Uji UI dengan server aktif di port 8080 dari terminal lain.
 
-### Sessions and deployment
-
-Browser cookies isolate workout state, profiles, history and uploaded jobs.
-Each browser uses a SQLite file beside `DB_PATH`. Keep this directory private
-and persistent. The app uses `SECRET_KEY` or generates a signing key in the
-main database. Losing the browser cookie or rotating the key breaks access to
-that browser's history. Existing shared data remains in the original database.
-For an explicitly single-user installation, set `SINGLE_USER=1` to use that
-database for profile and history. This shares those records across browsers.
-
-Use one Gunicorn worker with multiple threads as configured in
-the Dockerfile. Live sessions are held in memory and expire after 30 minutes
-of inactivity. Use browser cameras for multiple users. The optional host
-camera is a shared device. Session isolation does not provide user accounts.
-Build locally with `docker compose up --build`.
-
----
-
-## 📁 Available Exercises (18)
-
-### Upper Body
-- 💪 **Hammer Curl** - Bicep curl with neutral grip
-- 💪 **Bicep Curl** - Classic bicep exercise (bilateral)
-- 💪 **Tricep Dip** - Chair/bench dips for triceps
-- 💪 **Shoulder Press** - Overhead pressing
-- 💪 **Lateral Raise** - Side delt raises
-- 💪 **Push Up** - Classic chest exercise
-
-### Lower Body
-- 🦵 **Squat** - Bodyweight squat
-- 🦵 **Lunge** - Forward lunge (bilateral)
-- 🦵 **Side Lunge** - Lateral lunge
-- 🦵 **Deadlift** - Romanian deadlift for hamstrings
-- 🦵 **Glute Bridge** - Hip bridge for glutes
-- 🦵 **Calf Raise** - Standing calf raises
-- 🦵 **Wall Sit** - Isometric hold (duration)
-
-### Cardio / Full Body
-- 🔥 **Mountain Climber** - Dynamic core/cardio
-- 🔥 **High Knees** - Running in place
-- 🔥 **Jumping Jack** - Classic cardio move
-- 🔥 **Leg Raise** - Lying leg raises for abs
-- 🧘 **Plank** - Core hold (duration)
-
----
-
-## 🚀 Quick Start
-
-### 1. Clone & Install
-
-```bash
-git clone https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation.git
-cd fitness-trainer-pose-estimation
-
-# Create virtual environment (optional)
-python -m venv venv
-source venv/bin/activate  # Linux/Mac
-# or: venv\Scripts\activate  # Windows
-
-# Install dependencies
-pip install -r requirements.txt
+```sh
+export URL=http://127.0.0.1:8080 CHROMIUM=/usr/bin/chromium
+node web/check.mjs
+node web/upload-test.mjs
 ```
 
-### 2. Run the Application
+Build Android setelah `./build.sh` dengan JDK 21, Android SDK Platform 35 dan Build Tools 35.0.0. Set `ANDROID_HOME` ke lokasi SDK dan jalankan `./android/build.sh`. APK dihasilkan di `bin/formlab-debug.apk`. Alternatif pengembangan tersedia di direktori `android/` untuk Android Studio dengan Gradle 8.11.1. Uji lokal memakai skrip SDK langsung.
 
-```bash
-python app.py
+API opsional tersedia di `GET /health`, `GET /api/exercises`, dan `POST /api/analyze`. Endpoint terakhir menerima JSON berisi `exercise`, `ratio` (lebar/tinggi), dan `frames`. Setiap frame berisi `t` dalam detik yang selalu naik serta `p` berupa maksimal 33 titik [x,y,visibility,z] ternormalisasi. Kirim daftar kosong untuk pose hilang. Batas server 8 MiB dan 4.000 frame. Browser menjalankan analisis lokal.
+
+Untuk evaluasi pada data berlabel gunakan `go run ./cmd/evaluate labels.json`. Format contoh berikut memakai angka fiktif untuk menunjukkan skema, bukan acuan akurasi.
+
+```json
+[{"exercise":"squat","file":"squat-01.json","ratio":1.77778,"count":5,"score":82}]
 ```
 
-### 3. Open in Browser
+File relatif terhadap manifest berisi array frame seperti `web/src/sample.json`. Gunakan hitungan dan nilai pelatih independen. Ukur galat absolut rata-rata, proporsi hitungan tepat, cakupan serta jumlah pasangan skor yang valid per latihan. Pisahkan subjek uji dari subjek untuk mengatur ambang.
 
-Navigate to: **http://127.0.0.1:5000**
+## Aset dan komponen
 
----
+- affectUI Number Input Clean dari commit 3106265 untuk target dan panjang acuan. Lisensi MIT di web/AFFECT-LICENSE. Motion untuk dialog, Lottie Web untuk konfirmasi simpan, Anime.js untuk lingkaran nilai, Ola untuk kursor grafik.
+- Konva untuk lapisan pose, Shifty untuk sinkronisasi pembanding, TweenJS untuk pengaturan waktu GIF, gifenc untuk encoding GIF. Two.js untuk diagram sendi dan Lume untuk titik 3D interaktif.
+- Remotion dengan fungsi interpolasi Motion Canvas dan Manim Community menghasilkan tutorial senyap 12 detik di web/public/panduan.mp4. Sumber di tools/. Pembuatan ulang opsional memerlukan npm ci di tools, Remotion CLI, Chromium, FFmpeg dan Manim 0.19.0. Periksa ketentuan lisensi Remotion sebelum pemakaian komersial. Tidak ada proses rendering tutorial di ponsel.
+- Video contoh diolah dari legacy/data/dumbel-workout.mp4 tanpa audio. Model lokal [MediaPipe Pose Landmarker Lite](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task). Teks lisensi dependensi disertakan pada /NOTICE.txt. Tinjau hak distribusi materi contoh sebelum publikasi toko aplikasi.
 
-## ➕ Adding New Exercises
+## Prioritas lanjutan
 
-**No coding required!** Just create a YAML file:
-
-### Step 1: Create YAML in `exercises/definitions/`
-
-```yaml
-# exercises/definitions/my_new_exercise.yaml
-name: "My New Exercise"
-type: "standard"  # or "bilateral" / "duration"
-description: "Description of the exercise"
-
-# Define body angles to track
-angles:
-  primary_angle:
-    landmarks: [11, 13, 15]  # MediaPipe landmark IDs
-    range: [30, 170]         # Valid angle range
-
-# State machine definition
-states:
-  - name: "START"
-    condition:
-      angle: "primary_angle"
-      operator: ">"
-      value: 150
-    next_state: "MIDDLE"
-    feedback: "Starting position"
-    
-  - name: "MIDDLE"
-    condition:
-      angle: "primary_angle"
-      operator: "<"
-      value: 60
-    next_state: "END"
-    feedback: "Good form!"
-    
-  - name: "END"
-    condition:
-      angle: "primary_angle"
-      operator: ">"
-      value: 150
-    next_state: "START"
-    feedback: "Rep complete!"
-
-# When to count a rep
-counter:
-  increment_on: "END"
-
-# Form warnings
-feedback:
-  - name: "form_warning"
-    description: "Bad form detected"
-    angle: "primary_angle"
-    condition:
-      operator: "<"
-      value: 30
-    message: "Don't go too low!"
-    priority: 1
-
-# Tempo in seconds
-tempo:
-  up_seconds: 1.0
-  down_seconds: 2.0
-  hold_seconds: 0.5
-
-# Display settings
-visualization:
-  primary_angle: "primary_angle"
-  show_angles: ["primary_angle"]
-  highlight_landmarks: [11, 13, 15]
-  color_scheme: "green"
-```
-
-### Step 2: Test
-
-```bash
-python test_engine.py
-```
-
-### Step 3: Use
-
-Restart the app - your exercise is now available!
-
----
-
-## 📍 MediaPipe Landmarks Reference
-
-```
- 0  = NOSE                    
-11  = LEFT_SHOULDER       12 = RIGHT_SHOULDER
-13  = LEFT_ELBOW          14 = RIGHT_ELBOW
-15  = LEFT_WRIST          16 = RIGHT_WRIST
-23  = LEFT_HIP            24 = RIGHT_HIP
-25  = LEFT_KNEE           26 = RIGHT_KNEE
-27  = LEFT_ANKLE          28 = RIGHT_ANKLE
-31  = LEFT_FOOT_INDEX     32 = RIGHT_FOOT_INDEX
-```
-
----
-
-## 📂 Project Structure
-
-```
-fitness-trainer-pose-estimation/
-├── 📄 app.py                    # Flask application + video streaming
-├── 📄 video_processor.py        # Standalone video analysis with skeleton overlay
-├── 📄 main.py                   # CLI runner (standalone)
-├── 📄 requirements.txt
-│
-├── 📁 exercises/
-│   ├── 📄 base_exercise.py      # FSM engine (BaseExercise, Bilateral, Duration)
-│   ├── 📄 loader.py             # YAML loader & validator
-│   ├── 📄 engine.py             # High-level API wrapper
-│   └── 📁 definitions/          # 🎯 YAML exercise files (18 exercises)
-│       ├── squat.yaml
-│       ├── push_up.yaml
-│       ├── hammer_curl.yaml
-│       ├── bicep_curl.yaml
-│       ├── tricep_dip.yaml
-│       ├── shoulder_press.yaml
-│       ├── lateral_raise.yaml
-│       ├── lunge.yaml
-│       ├── side_lunge.yaml
-│       ├── deadlift.yaml
-│       ├── glute_bridge.yaml
-│       ├── calf_raise.yaml
-│       ├── wall_sit.yaml
-│       ├── plank.yaml
-│       ├── mountain_climber.yaml
-│       ├── high_knees.yaml
-│       ├── jumping_jack.yaml
-│       └── leg_raise.yaml
-│
-├── 📁 pose_estimation/
-│   ├── 📄 estimation.py         # MediaPipe wrapper
-│   └── 📄 angle_calculation.py  # Angle math
-│
-├── 📁 feedback/
-│   ├── 📄 indicators.py         # UI components
-│   ├── 📄 information.py        # Exercise metadata
-│   └── 📄 layout.py
-│
-├── 📁 db/
-│   └── 📄 workout_logger.py     # Workout history logging
-│
-├── 📁 templates/
-│   ├── 📄 index.html            # Home - Real-time exercise tracking
-│   ├── 📄 video_analysis.html   # Video upload & analysis page
-│   ├── 📄 dashboard.html        # Stats dashboard
-│   └── 📄 profile.html          # User profile & settings
-│
-└── 📁 static/
-    ├── 📁 css/
-    │   ├── 📄 style.css         # Global styles
-    │   ├── 📄 dashboard.css     # Dashboard page styles
-    │   ├── 📄 profile.css       # Profile page styles
-    │   └── 📄 video_analysis.css # Video analysis styles
-    ├── 📁 js/
-    │   ├── 📄 script.js         # Main page JavaScript
-    │   ├── 📄 dashboard.js      # Dashboard functionality
-    │   ├── 📄 profile.js        # Profile page functionality
-    │   └── 📄 video_analysis.js # Video analysis functionality
-    └── 📁 images/
-```
-
----
-
-## 🔌 API Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/` | GET | Home page - Real-time exercise tracking |
-| `/video_analysis` | GET | Video upload & analysis page |
-| `/dashboard` | GET | Workout statistics dashboard |
-| `/profile` | GET | User profile & settings |
-| `/video_feed` | GET | MJPEG video stream |
-| `/start_exercise` | POST | Start tracking an exercise |
-| `/stop_exercise` | POST | Stop current exercise |
-| `/get_status` | GET | Get current rep count & form score |
-| `/exercises` | GET | List all available exercises |
-| `/api/video/upload` | POST | Upload video for analysis |
-| `/api/video/status/<id>` | GET | Get video analysis status |
-| `/api/video/processed/<id>` | GET | Download processed video |
-| `/api/profile/update` | POST | Update user profile |
-
----
-
-## 🖼️ Screenshots
-
-### Home - Real-time Tracking
-Real-time pose estimation with skeleton overlay and form feedback.
-
-### Video Analysis
-Upload videos, analyze with skeleton overlay, and download processed results.
-
-### Profile
-Personal stats, achievements, goals tracking, and customizable settings.
-
----
-
-## 🛠️ Technologies
-
-- **Flask** - Web framework
-- **OpenCV** - Computer vision & video processing
-- **MediaPipe** - Google's pose estimation model
-- **imageio-ffmpeg** - H.264 video encoding for browser compatibility
-- **PyYAML** - Exercise definition parsing
-- **Chart.js** - Interactive charts for dashboard
-- **HTML/CSS/JS** - Modern responsive frontend
-
----
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/new-exercise`)
-3. Add your YAML exercise definition
-4. Run tests (`python test_engine.py`)
-5. Commit changes (`git commit -am 'Add new exercise'`)
-6. Push to branch (`git push origin feature/new-exercise`)
-7. Create Pull Request
-
----
-
-## 📜 License
-
-MIT License - see [LICENSE](LICENSE) file for details.
-
----
-
-## 🙏 Acknowledgments
-
-- [MediaPipe](https://mediapipe.dev/) by Google
-- [OpenCV](https://opencv.org/) community
-- [Flask](https://flask.palletsprojects.com/) framework
-
----
-
-**Made with ❤️ for fitness enthusiasts**
+1. Validasi video berlabel dari beragam pengguna, kondisi cahaya, sudut dan perangkat, termasuk contoh yang tidak seharusnya dihitung. Bandingkan penilaian dua pelatih.
+2. Uji perangkat Android kelas rendah dan menengah, konsumsi baterai, pemanasan, kamera depan/belakang, izin dan penyimpanan. Siapkan build rilis bertanda tangan.
+3. Pelacakan piringan barbel otomatis dengan kalibrasi, grafik kecepatan fase angkat, dan rentang ketidakpastian.
+4. Pustaka gerakan acuan berlabel pelatih, komentar berbasis waktu, laporan perkembangan dan berbagi terbatas atas persetujuan atlet.

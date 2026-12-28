@@ -1,0 +1,48 @@
+//go:build js && wasm
+
+package main
+
+import (
+	"encoding/json"
+	"gerak/internal/pose"
+	"syscall/js"
+)
+
+func main() {
+	b, _ := json.Marshal(pose.Rules)
+	js.Global().Set("gerakRules", string(b))
+	js.Global().Set("gerakAnalyze", js.FuncOf(func(_ js.Value, a []js.Value) any {
+		var r pose.Request
+		if len(a) != 1 || json.Unmarshal([]byte(a[0].String()), &r) != nil {
+			return ""
+		}
+		out, e := pose.Analyze(r)
+		if e != nil {
+			return ""
+		}
+		b, _ := json.Marshal(out)
+		return string(b)
+	}))
+	var live *pose.Session
+	js.Global().Set("gerakStart", js.FuncOf(func(_ js.Value, a []js.Value) any {
+		if len(a) != 2 {
+			return false
+		}
+		var err error
+		live, err = pose.NewSession(pose.Request{Exercise: a[0].String(), Ratio: a[1].Float()})
+		return err == nil
+	}))
+	js.Global().Set("gerakPush", js.FuncOf(func(_ js.Value, a []js.Value) any {
+		var f pose.Frame
+		if live == nil || len(a) != 1 || json.Unmarshal([]byte(a[0].String()), &f) != nil {
+			return ""
+		}
+		delta, err := live.Push(f)
+		if err != nil {
+			return ""
+		}
+		b, _ := json.Marshal(delta)
+		return string(b)
+	}))
+	select {}
+}
