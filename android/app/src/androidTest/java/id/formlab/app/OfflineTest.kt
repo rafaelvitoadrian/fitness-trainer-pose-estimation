@@ -62,6 +62,16 @@ class OfflineTest {
                 }
                 image.recycle()
             }
+            waitUntil("Visible camera setup") {
+                js("""(() => {
+                  const panel = document.querySelector('dialog[open] .inner');
+                  if(!panel || getComputedStyle(panel).opacity !== '1') return false;
+                  const r=panel.getBoundingClientRect();
+                  return r.width > 200 && r.top >= 0 && r.top < innerHeight &&
+                    document.querySelectorAll('dialog input[name=model]').length === 3;
+                })()""")=="true"
+            }
+            Thread.sleep(1000)
             screenshot("setup")
             click("Mulai latihan")
             waitUntil("CameraX feedback") {
@@ -76,6 +86,7 @@ class OfflineTest {
             waitUntil("Pose review") { js("document.body.innerText.includes('Kamera · Lite')")=="true" }
             click("Riwayat")
             waitUntil("Saved") { js("document.querySelectorAll('.item').length")=="1" }
+            screenshot("history")
         }
     }
 }

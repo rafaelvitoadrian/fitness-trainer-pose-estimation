@@ -15,7 +15,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.graphics.Color
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
@@ -168,7 +171,16 @@ class MainActivity : ComponentActivity() {
             loadUrl("$ORIGIN/")
         }
         setContent {
-            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+            val inCamera = active != null
+            SideEffect {
+                val bars = WindowCompat.getInsetsController(window,window.decorView)
+                bars.isAppearanceLightStatusBars = !inCamera
+                bars.isAppearanceLightNavigationBars = !inCamera
+                studio.importantForAccessibility = if(inCamera)
+                    android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            }
+            Box(Modifier.fillMaxSize().background(if(inCamera) Color(0xFF101815) else Color.White).safeDrawingPadding()) {
                 AndroidView(factory = { studio }, modifier = Modifier.fillMaxSize())
                 active?.let { session ->
                     BackHandler { session.stop() }

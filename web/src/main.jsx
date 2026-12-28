@@ -73,7 +73,9 @@ const fmt = (n) => n.toFixed(1).replace(".", ",");
 const root = createRoot(document.getElementById("root"));
 function Modal({ title, close, children }) {
   const ref = useRef();
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced =
+    !!window.Formlab ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   useEffect(() => {
     ref.current.showModal();
     return () => ref.current?.close();
@@ -81,6 +83,7 @@ function Modal({ title, close, children }) {
   return (
     <dialog
       ref={ref}
+      aria-label={title}
       onCancel={close}
       onClick={(e) => {
         if (e.target === ref.current) close();
@@ -200,6 +203,7 @@ function App({ rules }) {
       .catch(() => toastMsg("Penyimpanan lokal tidak tersedia."));
   }
   useEffect(() => {
+    if (window.Formlab) document.documentElement.classList.add("android");
     const hide = () => {
       if (live && document.hidden && camera.current) rec.current();
     };
@@ -712,7 +716,7 @@ function App({ rules }) {
               if (!live) page("Studio");
             }}
           >
-            <img src="/logo.svg" />
+            <img src="/logo.svg" alt="" />
             Formlab
           </a>
           <nav>

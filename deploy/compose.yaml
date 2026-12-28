@@ -18,6 +18,8 @@ services:
       - "443:443"
     environment:
       FORM_DOMAIN: ${FORM_DOMAIN:?Set FORM_DOMAIN in .env}
+      NO_PROXY: "formlab,web,localhost,127.0.0.1"
+      no_proxy: "formlab,web,localhost,127.0.0.1"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - certificates:/data

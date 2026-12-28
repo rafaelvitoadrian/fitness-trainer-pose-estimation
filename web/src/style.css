@@ -1198,3 +1198,22 @@ small.failure {
     scroll-behavior: auto !important;
   }
 }
+
+.android dialog::backdrop,
+.android .shade {
+  backdrop-filter: none;
+}
+.android dialog[open] {
+  color-scheme: light;
+  margin: auto;
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+.android .models span {
+  min-height: 48px;
+}
+.android .inner .icon,
+.android .item .icon {
+  min-width: 48px;
+  min-height: 48px;
+}

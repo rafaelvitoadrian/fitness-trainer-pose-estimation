@@ -103,12 +103,16 @@ internal fun CameraScreen(camera: CameraSession) {
             }
         }
         Surface(Modifier.fillMaxSize(),color=gym.surface) {
-            if(camera.portrait) Column {
-                feed(Modifier.weight(1f).fillMaxWidth())
-                controls(Modifier.fillMaxWidth().weight(1f,fill=false))
-            } else Row(verticalAlignment=Alignment.CenterVertically) {
-                feed(Modifier.weight(1.3f))
-                controls(Modifier.weight(1f))
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val maxPanel = maxHeight * 0.56f
+                if (camera.portrait) Column(Modifier.fillMaxSize()) {
+                    // Measure controls first, giving all remaining height to the viewfinder.
+                    feed(Modifier.weight(1f).fillMaxWidth())
+                    controls(Modifier.fillMaxWidth().heightIn(max = maxPanel))
+                } else Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    feed(Modifier.weight(1.3f).fillMaxHeight())
+                    controls(Modifier.weight(1f))
+                }
             }
         }
     }

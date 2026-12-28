@@ -7,6 +7,8 @@ import android.util.Rational
 import android.util.Size
 import androidx.activity.ComponentActivity
 import androidx.camera.core.*
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.*
 import androidx.camera.view.PreviewView
@@ -91,7 +93,9 @@ internal class CameraSession(
                 val view = Preview.Builder().setTargetRotation(rotation).build()
                 view.setSurfaceProvider(preview.surfaceProvider)
                 val stream = ImageAnalysis.Builder().setTargetRotation(rotation)
-                    .setTargetResolution(Size(640, 480))
+                    .setResolutionSelector(ResolutionSelector.Builder()
+                        .setResolutionStrategy(ResolutionStrategy(Size(640,480),
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build())
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
                 analysis = stream
                 val port = ViewPort.Builder(if(portrait) Rational(9,16) else Rational(16,9),rotation)

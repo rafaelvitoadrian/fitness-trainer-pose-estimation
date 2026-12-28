@@ -1,6 +1,6 @@
-# Formlab 1.1
+# Formlab 1.2
 
-Studio analisis gerakan berbahasa Indonesia. Server dan mesin penilaian ditulis dalam Go. Web dan Android menjalankan mesin yang sama sebagai WebAssembly. React 19 mengelola tampilan dan MediaPipe Pose Landmarker Lite membaca 33 titik tubuh. Model dan aset tersedia lokal. Aplikasi tidak mengirim video pengguna ke server.
+Studio analisis gerakan berbahasa Indonesia. Server dan mesin penilaian ditulis dalam Go. Web dan Android menjalankan mesin yang sama sebagai WebAssembly. React 19 mengelola tampilan dan MediaPipe Pose Landmarker Lite, Full atau Heavy membaca 33 titik tubuh. Model dan aset tersedia lokal. Aplikasi tidak mengirim video pengguna ke server.
 
 ## Catatan gym pribadi
 
@@ -8,27 +8,41 @@ Pilih latihan, beban tambahan, set dan target. **Riwayat** menampilkan perkemban
 
 ## Pasang di Android
 
-1. Gunakan **Formlab-1.1-debug.apk** pada Android 8.0 atau yang lebih baru dengan Android System WebView terkini. Ini APK uji, belum rilis Play Store. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
+1. Gunakan [**Formlab-1.2-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.2.0/Formlab-1.2-release.apk) pada Android 8.0 atau yang lebih baru dengan Android System WebView terkini. Ini APK uji, belum rilis Play Store. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
 2. Buka APK dan izinkan pemasangan dari aplikasi pengunduh bila diminta. Matikan lagi izin pemasangan setelah selesai.
 3. Buka Formlab. Putar contoh, tekan salah satu repetisi, dan buka laporan. Izinkan kamera hanya ketika memakai kamera langsung. Menu unggah menggunakan pemilih berkas Android.
 4. Uji kamera depan dan belakang, video pribadi, simpan CSV, cetak PDF, lalu buka Riwayat. Nonaktifkan koneksi data untuk mengecek aset lokal. Rekaman WebM memerlukan MediaRecorder dan captureStream pada WebView. Jika kamera ditolak, aktifkan di Setelan → Aplikasi → Formlab → Izin.
 
-APK memakai WebView yang memuat aset internal HTTPS, dan izin internet untuk sinkronisasi opsional. Kunci debug tidak disertakan. Build dari kunci berbeda tidak dapat memperbarui APK yang sudah terpasang. Ekspor data sebelum menghapus aplikasi. Untuk rilis, gunakan kunci produksi milik pengembang, uji perangkat fisik, lalu buat AAB bertanda tangan di Android Studio.
+Versi release menggunakan paket `id.formlab.mobile` dan bisa dipasang berdampingan dengan versi debug 1.1. Data kedua aplikasi terpisah. Hubungkan kedua versi ke server 1.2 dengan kunci yang sama jika ingin memindahkan riwayat. Perbarui server **sebelum** menyinkronkan sesi dari versi baru karena server 1.1 menolak atribut model. Nama berkas dan video asli tetap lokal.
+
+## Android dan web
+
+| Fungsi | Android | Web |
+|---|---|---|
+| Kamera langsung | Kotlin, CameraX, PreviewView dan Compose | MediaDevices dan React |
+| Pemrosesan pose | MediaPipe Android SDK pada utas latar | MediaPipe Tasks Vision pada browser |
+| Video galeri | Pemilih Android dan MediaMetadataRetriever | File API dan video HTML |
+| Penilaian | Go WebAssembly di WebView lokal | Go WebAssembly |
+| Sesi, putar ulang, laporan, pembanding, profil, riwayat, ekspor dan sinkronisasi | Studio React di WebView lokal | Studio React yang sama |
+
+Pilih model di **Mulai kamera** atau **Unggah video**. Aplikasi mengingat pilihan di perangkat. Ketiga model bisa digunakan untuk 18 gerakan. Lite paling ringan (5,8 MB), Full menengah (9,4 MB) dan Heavy paling besar (30,7 MB). Android memuat model dari APK. Browser mengambil model yang dipilih dari origin web. Performa dan skor dapat berbeda antar model, kamera dan perangkat. Penilaian identik bila titik, waktu, rasio video dan latihan yang masuk identik.
+
+Kamera Android membatasi analisis hingga sekitar sepuluh sampel per detik. Kamera depan menampilkan pratinjau seperti cermin. Video disimpan sementara tanpa audio di cache privat untuk pemutaran sesi dan dibersihkan saat sesi berikutnya atau aplikasi ditutup/dibuka kembali. Jika perangkat hanya mendukung dua aliran kamera sekaligus, pose dan nilai tetap tersedia tanpa video. Putar ulang dari riwayat menggunakan titik pose. Gunakan Studio setelah sesi untuk perbandingan, detail repetisi dan ekspor. Lihat [catatan audit dan pengujian](DESIGN.md).
 
 ## Pasang Docker dari arsip
 
 Untuk Intel atau AMD 64-bit jalankan dua perintah berikut.
 
 ```sh
-docker load -i formlab-1.1-linux-amd64.tar.gz
-docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 formlab:1.1-amd64
+docker load -i formlab-1.2-linux-amd64.tar.gz
+docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 formlab:1.2-amd64
 ```
 
 Untuk ARM 64-bit seperti Apple Silicon gunakan berkas dan tag yang sesuai.
 
 ```sh
-docker load -i formlab-1.1-linux-arm64.tar.gz
-docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 formlab:1.1-arm64
+docker load -i formlab-1.2-linux-arm64.tar.gz
+docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 formlab:1.2-arm64
 ```
 
 Buka **http://localhost:8080**. Cek `http://localhost:8080/health`. Jalankan hanya satu varian. Kamera browser memerlukan localhost atau HTTPS tepercaya. IP LAN melalui HTTP biasanya tidak bisa memakai kamera. Perintah ini menjalankan mode lokal. Untuk akses HP gunakan [konfigurasi HTTPS](deploy/README.md). Docker tidak perlu akses ke kamera host.
@@ -84,7 +98,11 @@ node web/live-test.mjs
 node web/upload-test.mjs
 ```
 
-Build Android setelah `./build.sh` dengan JDK 21, Android SDK Platform 35 dan Build Tools 35.0.0. Set `ANDROID_HOME` ke lokasi SDK dan jalankan `./android/build.sh`. APK dihasilkan di `bin/formlab-debug.apk`. Alternatif pengembangan tersedia di direktori `android/` untuk Android Studio dengan Gradle 8.11.1. Uji lokal memakai skrip SDK langsung.
+Untuk Android gunakan JDK 21, Android SDK Platform 35 dan Build Tools 35.0.0. Atur `ANDROID_HOME`. Setelah `./build.sh`, jalankan `./android/build.sh` untuk membuat APK debug, APK tes dan APK release tanpa tanda tangan di `bin/`. Gradle Wrapper memverifikasi checksum distribusinya.
+
+Untuk menandatangani release, set `FORMLAB_KEYSTORE` ke path absolut PKCS12 milik Anda, set `FORMLAB_STORE_PASS` melalui penyimpanan rahasia dan `FORMLAB_ALIAS` ke alias kunci (bawaan `formlab`). Gunakan sandi kunci sama dengan sandi PKCS12. Jalankan `./android/sign.sh`. Verifikasi tanda tangan v2/v3 sebelum membagikan `bin/formlab-release.apk`. Simpan cadangan kunci di luar Git agar pemasangan versi berikutnya dapat memperbarui paket lama. Kunci penandatanganan tidak disertakan dalam repositori atau image.
+
+Tes Android pada emulator khusus yang boleh dinonaktifkan koneksinya dapat dijalankan melalui `./android/emulator.sh` setelah build. Skrip mematikan Wi-Fi dan data seluler emulator. Untuk uji web tiap model, jalankan `MODEL=full node web/live-test.mjs`, ganti dengan `lite` dan `heavy` sesuai kebutuhan.
 
 API opsional tersedia di `GET /health`, `GET /api/exercises`, dan `POST /api/analyze`. Endpoint terakhir menerima JSON berisi `exercise`, `ratio` (lebar/tinggi), dan `frames`. Setiap frame berisi `t` dalam detik yang selalu naik serta `p` berupa maksimal 33 titik [x,y,visibility,z] ternormalisasi. Kirim daftar kosong untuk pose hilang. Batas server 8 MiB dan 4.000 frame. Browser menjalankan analisis lokal.
 
@@ -103,11 +121,11 @@ Uji sinkronisasi pada server kosong sementara yang dijalankan dengan `FORMLAB_SY
 - affectUI Number Input Clean dari commit 3106265 untuk target dan panjang acuan. Lisensi MIT di web/AFFECT-LICENSE. Motion untuk dialog, Lottie Web untuk konfirmasi simpan, Anime.js untuk lingkaran nilai, Ola untuk kursor grafik.
 - Konva untuk lapisan pose, Shifty untuk sinkronisasi pembanding, TweenJS untuk pengaturan waktu GIF, gifenc untuk encoding GIF. Two.js untuk diagram sendi dan Lume untuk titik 3D interaktif.
 - Remotion dengan fungsi interpolasi Motion Canvas dan Manim Community menghasilkan tutorial senyap 12 detik di web/public/panduan.mp4. Sumber di tools/. Pembuatan ulang opsional memerlukan npm ci di tools, Remotion CLI, Chromium, FFmpeg dan Manim 0.19.0. Periksa ketentuan lisensi Remotion sebelum pemakaian komersial. Tidak ada proses rendering tutorial di ponsel.
-- Video contoh diolah dari legacy/data/dumbel-workout.mp4 tanpa audio. Model lokal [MediaPipe Pose Landmarker Lite](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task). Teks lisensi dependensi disertakan pada /NOTICE.txt. Tinjau hak distribusi materi contoh sebelum publikasi toko aplikasi.
+- Video contoh diolah dari legacy/data/dumbel-workout.mp4 tanpa audio. Model lokal dari [Google MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker#models), varian Lite, Full dan Heavy float16 revisi 1. Verifikasi aset dengan `sha256sum -c models.sha256`. Teks lisensi dependensi disertakan pada /NOTICE.txt. Tinjau hak distribusi materi contoh sebelum publikasi toko aplikasi.
 
 ## Prioritas lanjutan
 
 1. Validasi video berlabel dari beragam pengguna, kondisi cahaya, sudut dan perangkat, termasuk contoh yang tidak seharusnya dihitung. Bandingkan penilaian dua pelatih.
-2. Uji perangkat Android kelas rendah dan menengah, konsumsi baterai, pemanasan, kamera depan/belakang, izin dan penyimpanan. Siapkan build rilis bertanda tangan.
+2. Uji perangkat Android kelas rendah dan menengah, konsumsi baterai, pemanasan, kamera depan/belakang, izin dan penyimpanan. Ukur akurasi untuk tiap model.
 3. Pelacakan piringan barbel otomatis dengan kalibrasi, grafik kecepatan fase angkat, dan rentang ketidakpastian.
 4. Pustaka gerakan acuan berlabel pelatih, komentar berbasis waktu, laporan perkembangan dan berbagi terbatas atas persetujuan atlet.
