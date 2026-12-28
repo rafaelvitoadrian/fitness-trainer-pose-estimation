@@ -1,7 +1,11 @@
 {$FORM_DOMAIN} {
-    @allowed path / /api/sessions /api/sessions/* /api/exercises /health /assets/* /wasm/* /wasm_exec.js /engine.wasm /pose.task /sample.mp4 /panduan.mp4 /NOTICE.txt /favicon.ico /logo.svg
-    handle @allowed {
+    @api path /api/sessions /api/sessions/* /api/exercises /health
+    handle @api {
         reverse_proxy formlab:8080
+    }
+    @allowed path / /assets/* /wasm/* /wasm_exec.js /engine.wasm /pose.task /pose-full.task /pose-heavy.task /sample.mp4 /panduan.mp4 /NOTICE.txt /favicon.ico /logo.svg
+    handle @allowed {
+        reverse_proxy {$FORM_WEB:formlab}:8080
     }
     handle {
         respond 404

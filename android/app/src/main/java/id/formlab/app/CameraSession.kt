@@ -1,0 +1,201 @@
+package id.formlab.app
+
+import android.annotation.SuppressLint
+import android.os.Handler
+import android.os.Looper
+import android.util.Rational
+import android.util.Size
+import androidx.activity.ComponentActivity
+import androidx.camera.core.*
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.*
+import androidx.camera.view.PreviewView
+import androidx.compose.runtime.*
+import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.atomic.AtomicBoolean
+
+internal data class LiveStats(
+    val seconds: Int = 0,
+    val count: Int = 0,
+    val set: Int = 1,
+    val score: String = "—",
+    val angle: String = "—",
+    val hint: String = "Menyiapkan kamera…",
+    val points: JSONArray = JSONArray()
+)
+
+internal class CameraSession(
+    private val host: ComponentActivity,
+    private val config: JSONObject,
+    private val worker: ExecutorService,
+    private val file: File,
+    private val send: (JSONObject, (String) -> Unit) -> Unit,
+    private val end: (Boolean, String?) -> Unit
+) {
+    val label = config.getString("label")
+    val variant = config.getString("model")
+    val front = config.getBoolean("front")
+    val hold = config.getBoolean("hold")
+    val goal = config.getInt("goal")
+    val sets = config.getInt("sets")
+    val preview = PreviewView(host).apply {
+        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        scaleType = PreviewView.ScaleType.FIT_CENTER
+    }
+    val portrait = host.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+    var stats by mutableStateOf(LiveStats())
+        private set
+    var stopping by mutableStateOf(false)
+        private set
+    private val handler = Handler(Looper.getMainLooper())
+    private val main = ContextCompat.getMainExecutor(host)
+    private val inFlight = AtomicBoolean(false)
+    private var provider: ProcessCameraProvider? = null
+    private var analysis: ImageAnalysis? = null
+    private var recording: Recording? = null
+    private var engine: PoseEngine? = null
+    private var started = false
+    private var closed = false
+    private var failure: String? = null
+    private var origin = -1L
+    private var previous = -100L
+    @Volatile private var accepting = true
+
+    fun start() {
+        if (started || stopping) return
+        started = true
+        worker.execute {
+            try {
+                val model = PoseEngine(host.applicationContext, variant)
+                engine = model
+                main.execute { if (!stopping) prepare() }
+            } catch (_: Exception) { failModel() }
+            catch (_: LinkageError) { failModel() }
+        }
+    }
+    private fun failModel() = main.execute { stop("Model gagal dimuat. Coba Lite atau perbarui aplikasi.") }
+
+    private fun prepare() {
+        val future = ProcessCameraProvider.getInstance(host)
+        future.addListener({
+            if (stopping) return@addListener
+            try {
+                val camera = future.get()
+                provider = camera
+                val lens = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                val rotation = preview.display?.rotation ?: 0
+                val view = Preview.Builder().setTargetRotation(rotation).build()
+                view.setSurfaceProvider(preview.surfaceProvider)
+                val stream = ImageAnalysis.Builder().setTargetRotation(rotation)
+                    .setTargetResolution(Size(640, 480))
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+                analysis = stream
+                val port = ViewPort.Builder(if(portrait) Rational(9,16) else Rational(16,9),rotation)
+                    .setScaleType(ViewPort.FILL_CENTER).build()
+                fun group() = UseCaseGroup.Builder().setViewPort(port).addUseCase(view).addUseCase(stream)
+                try {
+                    val recorder = Recorder.Builder().setQualitySelector(QualitySelector.fromOrderedList(
+                        listOf(Quality.HD,Quality.SD), FallbackStrategy.higherQualityOrLowerThan(Quality.SD))).build()
+                    val video = VideoCapture.withOutput(recorder)
+                    video.targetRotation = rotation
+                    camera.bindToLifecycle(host,lens,group().addUseCase(video).build())
+                    record(recorder)
+                } catch (_: Exception) {
+                    // Some older HALs only support two simultaneous streams.
+                    camera.unbindAll()
+                    camera.bindToLifecycle(host,lens,group().build())
+                    beginAnalysis()
+                }
+            } catch (_: Exception) { stop("Kamera tidak tersedia. Coba kamera lain.") }
+        }, main)
+        handler.postDelayed({ if (!stopping && !analyzing) stop("Kamera tidak merespons. Coba lagi.") }, 15000)
+    }
+
+    private var analyzing = false
+    private fun beginAnalysis() {
+        if (stopping || analyzing) return
+        analyzing = true
+        stats = stats.copy(hint="Pastikan seluruh tubuh terlihat.")
+        analysis?.setAnalyzer(worker) { image ->
+            try { analyze(image) }
+            catch (_: Exception) { main.execute { stop("Pelacakan gagal. Coba model Lite.") } }
+            finally { image.close() }
+        }
+        handler.postDelayed({ stop() },180000)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun record(recorder: Recorder) {
+        recording = recorder.prepareRecording(host, FileOutputOptions.Builder(file).build())
+            .start(main) { event ->
+                if (closed) return@start
+                when(event) {
+                    is VideoRecordEvent.Start -> beginAnalysis()
+                    is VideoRecordEvent.Finalize -> {
+                        recording = null
+                        if (stopping) complete(!event.hasError() && file.length() > 0)
+                        else beginAnalysis()
+                    }
+                }
+            }
+    }
+
+    private fun analyze(image: ImageProxy) {
+        if (!accepting) return
+        val stamp = image.imageInfo.timestamp / 1000000L
+        if (origin < 0) origin = stamp
+        val ms = stamp-origin
+        if (ms - previous < 95 || ms >= 180000 || !inFlight.compareAndSet(false,true)) return
+        previous = ms
+        val bitmap = image.upright()
+        val width = bitmap.width
+        val height = bitmap.height
+        val points = requireNotNull(engine).detect(bitmap,ms)
+        val frame = JSONObject().put("type","frame").put("id",config.getString("id"))
+            .put("width",width).put("height",height).put("t",ms/1000.0).put("p",points)
+        main.execute {
+            if (stopping) return@execute
+            send(frame) { response ->
+                inFlight.set(false)
+                if (!stopping) {
+                    try {
+                        val r=JSONObject(response)
+                        val total=r.getInt("count")
+                        stats=LiveStats((ms/1000).toInt(), if(hold) r.getInt("seconds") else total,
+                            r.getInt("currentSet"),
+                            if (r.isNull("score")) "—" else "${r.getInt("score")} · ${r.getString("grade")}",
+                            if (r.isNull("angle")) "—" else "${r.getInt("angle")}°",
+                            r.getString("hint"),points)
+                        if (r.optBoolean("done")) stop()
+                    } catch (_: Exception) { stop("Mesin analisis berhenti. Silakan ulangi sesi.") }
+                }
+            }
+        }
+    }
+
+    fun stop(message: String? = null) {
+        if (stopping) return
+        stopping = true
+        accepting = false
+        failure = message
+        handler.removeCallbacksAndMessages(null)
+        analysis?.clearAnalyzer()
+        if (!worker.isShutdown) worker.execute { engine?.close(); engine=null }
+        if (recording != null) {
+            recording?.stop()
+            handler.postDelayed({ complete(false) },5000)
+        } else complete(false)
+    }
+
+    private fun complete(video: Boolean) {
+        if (closed) return
+        closed = true
+        handler.removeCallbacksAndMessages(null)
+        provider?.unbindAll()
+        if(!host.isDestroyed) end(video,failure)
+    }
+}

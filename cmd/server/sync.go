@@ -28,6 +28,7 @@ type marker struct {
 type workout struct {
 	revision
 	pose.Request
+	Model    string   `json:"model,omitempty"`
 	Date     int64    `json:"date"`
 	Width    int      `json:"width"`
 	Duration float64  `json:"duration"`
@@ -39,6 +40,9 @@ type workout struct {
 }
 
 func (s workout) valid() bool {
+	if s.Model != "" && s.Model != "lite" && s.Model != "full" && s.Model != "heavy" {
+		return false
+	}
 	if s.Deleted || s.Date <= 0 || s.Updated < s.Date || s.Updated > 8640000000000000 ||
 		s.Duration < 0 || s.Duration > 181 || s.Width < 1 || s.Width > 32768 ||
 		s.Sets < 0 || s.Sets > 10 || s.Goal < 0 || s.Goal > 150 ||

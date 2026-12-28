@@ -1,16 +1,32 @@
 let detector;
-export async function model() {
-  if (!detector) {
+export const variants = {
+  lite: "/pose.task",
+  full: "/pose-full.task",
+  heavy: "/pose-heavy.task",
+};
+export async function model(variant = "lite") {
+  if (!Object.hasOwn(variants, variant)) throw Error("Model tidak dikenal.");
+  // Start each video with fresh tracking state and at most one active model.
+  if (detector) {
+    detector.close();
+    detector = null;
+  }
+  last = 0;
+  try {
     const { FilesetResolver, PoseLandmarker } =
       await import("@mediapipe/tasks-vision");
     const wasm = await FilesetResolver.forVisionTasks("/wasm");
     detector = await PoseLandmarker.createFromOptions(wasm, {
-      baseOptions: { modelAssetPath: "/pose.task", delegate: "CPU" },
+      baseOptions: { modelAssetPath: variants[variant], delegate: "CPU" },
       runningMode: "VIDEO",
       numPoses: 1,
       minPoseDetectionConfidence: 0.45,
       minPosePresenceConfidence: 0.5,
     });
+  } catch {
+    throw Error(
+      "Model tidak dapat dimuat. Periksa koneksi web atau coba Lite.",
+    );
   }
   return detector;
 }
@@ -23,8 +39,8 @@ export function scan(el, t) {
     ) || [];
   return { t: Math.round(t * 1000) / 1000, p };
 }
-export async function readVideo(video, progress, cancelled) {
-  await model();
+export async function readVideo(video, progress, cancelled, variant) {
+  await model(variant);
   const frames = [];
   for (let i = 0; i / 10 < video.duration; i++) {
     if (cancelled()) throw Error("Dibatalkan");

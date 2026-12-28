@@ -28,21 +28,37 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: go test ./... && go vet ./... && node --test web/core.test.mjs
       - run: ./build.sh
-      - name: Studio and video smoke tests
-        run: |
-          export FORMLAB_SYNC_KEY=$(openssl rand -hex 32) FORMLAB_SYNC_DIR=$(mktemp -d)
-          bin/gerak &
-          export URL=http://127.0.0.1:8080 CHROMIUM=$(which google-chrome)
-          node web/sync-test.mjs
-          node web/check.mjs
-          node web/live-test.mjs
-          node web/upload-test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: runtime
           path: |
             bin/gerak-*
             web/dist
+  web-tests:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime
+          path: .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web
+      - name: Studio and video smoke tests
+        run: |
+          export FORMLAB_SYNC_KEY=$(openssl rand -hex 32) FORMLAB_SYNC_DIR=$(mktemp -d)
+          chmod +x bin/gerak-amd64
+          bin/gerak-amd64 &
+          export URL=http://127.0.0.1:8080 CHROMIUM=$(which google-chrome)
+          node web/sync-test.mjs
+          node web/check.mjs
+          for model in lite full heavy; do MODEL=$model node web/live-test.mjs; done
+          node web/upload-test.mjs
   android:
     needs: test
     runs-on: ubuntu-latest
@@ -65,9 +81,38 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: formlab-android
-          path: bin/formlab-debug.apk
+          path: |
+            bin/formlab-debug.apk
+            bin/formlab-test.apk
+            bin/formlab-unsigned.apk
+      - name: Enable hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 12
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
+          script: ./android/emulator.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator
+          path: emulator/
+          if-no-files-found: ignore
   publish:
-    needs: test
+    needs: [test, web-tests]
+    strategy:
+      matrix:
+        include:
+          - {target: combined, tag: latest}
+          - {target: server, tag: server}
+          - {target: web, tag: web}
     if: github.event_name != 'pull_request'
     permissions:
       contents: read
@@ -102,10 +147,12 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          target: ${{ matrix.target }}
           platforms: linux/amd64,linux/arm64
           push: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
           tags: |
-            ${{ steps.meta.outputs.image }}:latest
-            ${{ steps.meta.outputs.image }}:${{ github.sha }}
+            ${{ steps.meta.outputs.image }}:${{ matrix.tag }}
+            ${{ steps.meta.outputs.image }}:${{ matrix.tag }}-${{ github.sha }}
+            ${{ matrix.target == 'combined' && format('{0}:{1}', steps.meta.outputs.image, github.sha) || '' }}

@@ -1,15 +1,92 @@
-import test from 'node:test'
-import assert from 'node:assert/strict'
-import {speed,pos,degree} from './src/core.js'
-test('perpindahan yang dikalibrasi pada bidang gambar',()=>{
- const points=[{x:0,y:0},{x:0,y:1},{x:0,y:0,t:1},{x:1,y:0,t:3}]
- assert.equal(speed(points,1000,500,100),1)
- assert.equal(speed(points.slice(0,3),1000,500,100),null)
- points[3].t=1
- assert.equal(speed(points,1000,500,100),null)
-})
-test('cari sampel berdasarkan waktu dan abaikan sudut hilang',()=>{
- assert.equal(pos([{t:0},{t:.22},{t:.62}],.45),1)
- assert.equal(degree(-1),'—')
- assert.equal(degree(0),'0°')
-})
+import test from "node:test";
+import assert from "node:assert/strict";
+import { speed, pos, degree } from "./src/core.js";
+test("perpindahan yang dikalibrasi pada bidang gambar", () => {
+  const points = [
+    { x: 0, y: 0 },
+    { x: 0, y: 1 },
+    { x: 0, y: 0, t: 1 },
+    { x: 1, y: 0, t: 3 },
+  ];
+  assert.equal(speed(points, 1000, 500, 100), 1);
+  assert.equal(speed(points.slice(0, 3), 1000, 500, 100), null);
+  points[3].t = 1;
+  assert.equal(speed(points, 1000, 500, 100), null);
+});
+test("cari sampel berdasarkan waktu dan abaikan sudut hilang", () => {
+  assert.equal(pos([{ t: 0 }, { t: 0.22 }, { t: 0.62 }], 0.45), 1);
+  assert.equal(degree(-1), "—");
+  assert.equal(degree(0), "0°");
+});
+
+import { counter, captureNative, galleryNative } from "./src/capture.js";
+test("Target lintas set dan jeda untuk latihan tahan", () => {
+  const reps = counter(3, 2);
+  assert.equal(reps({ Unit: "rep" }, 4).currentSet, 2);
+  assert.equal(reps({ Unit: "rep" }, 6).done, true);
+  const hold = counter(20, 2);
+  const update = (Current) => hold({ Unit: "dtk", Current }, Current);
+  assert.equal(update(20).waiting, true);
+  assert.equal(update(41).done, false);
+  assert.equal(update(0).waiting, false);
+  assert.equal(update(20).done, true);
+});
+test("CameraX dan galeri mengirim data pose ke Studio", async () => {
+  const cfg = {
+    id: "1-2-3-4",
+    exercise: "squat",
+    model: "heavy",
+    kg: 20,
+    goal: 1,
+    sets: 1,
+  };
+  let session;
+  global.window = {
+    Formlab: {
+      camera: (json) => assert.deepEqual(JSON.parse(json), cfg),
+      gallery: (id, model, size) => {
+        assert.equal(model, "full");
+        assert.equal(size, 2);
+        window.formlabGallery({
+          id,
+          type: "frames",
+          frames: [
+            { t: 0, p: [] },
+            { t: 0.1, p: [] },
+          ],
+        });
+        window.formlabGallery({ id, type: "end" });
+      },
+    },
+    gerakStart: (id, ratio) => id === "squat" && ratio === 0.5,
+    gerakPush: () =>
+      JSON.stringify({
+        Readings: [{ Valid: true, Angle: 105 }],
+        Reps: [{}],
+        Unit: "rep",
+        Score: 88,
+        Grade: "B+",
+      }),
+  };
+  try {
+    captureNative(cfg, (s) => (session = s), assert.fail);
+    assert.equal(window.formlabCapture({ type: "frame", id: "other" }), null);
+    const feedback = window.formlabCapture({
+      type: "frame",
+      id: cfg.id,
+      t: 0,
+      p: [],
+      width: 360,
+      height: 720,
+    });
+    assert.equal(feedback.done, true);
+    assert.equal(feedback.angle, 105);
+    window.formlabCapture({ id: cfg.id, type: "end", video: true });
+    assert.equal(session.model, "heavy");
+    assert.equal(session.playback, "/recording/1-2-3-4.mp4");
+    assert.equal(session.frames.length, 1);
+    assert.equal((await galleryNative("full", 0.2, () => {})).length, 2);
+  } finally {
+    delete global.window;
+  }
+});

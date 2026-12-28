@@ -32,7 +32,8 @@ func TestPersonalLog(t *testing.T) {
 	request("PUT", path, record, "", 401)
 	request("PUT", path, strings.Replace(record, "squat", "unknown", 1), secret, 400)
 	request("PUT", path, strings.Replace(record, `"kg":15`, `"blob":"video"`, 1), secret, 400)
-	request("PUT", path, record, secret, 204)
+	request("PUT", path, strings.Replace(record, `"kg":15`, `"model":"invalid"`, 1), secret, 400)
+	request("PUT", path, strings.Replace(record, `"kg":15`, `"kg":15,"model":"heavy"`, 1), secret, 204)
 	request("PUT", path, record, secret, 204)
 	h = handler()
 	if strings.Contains(request("GET", base, "", secret, 200), "frames") {

@@ -1,6 +1,6 @@
 services:
   formlab:
-    image: formlab:1.1
+    image: formlab:1.2
     build: .
     ports:
       - "127.0.0.1:8080:8080"

@@ -1101,3 +1101,100 @@ small.failure {
     margin: 17px 0;
   }
 }
+
+.models {
+  border: 0;
+  margin: 0 0 18px;
+  padding: 0;
+  min-width: 0;
+}
+.models legend {
+  font-weight: 700;
+  margin-bottom: 7px;
+  padding: 0;
+}
+.models div {
+  display: flex;
+  border-radius: 14px;
+  background: #eff1ec;
+  padding: 4px;
+  gap: 4px;
+}
+.models label {
+  position: relative;
+  flex: 1;
+  cursor: pointer;
+}
+.models input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.models span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  border-radius: 11px;
+}
+.models :checked + span {
+  background: #15241f;
+  color: var(--lime);
+}
+.models :focus-visible + span,
+:focus-visible {
+  outline: 3px solid #508118;
+  outline-offset: 2px;
+}
+.models small {
+  display: block;
+  margin-top: 7px;
+  color: #47534a;
+  line-height: 1.5;
+}
+.inner .field {
+  margin: 14px 0;
+}
+.inner .full {
+  min-height: 48px;
+  height: auto;
+  padding-block: 12px;
+}
+.inner .field select {
+  min-height: 48px;
+}
+.live,
+.numbers,
+.transport {
+  font-variant-numeric: tabular-nums;
+}
+@media (pointer: coarse), (max-width: 780px) {
+  .inner {
+    padding: 18px;
+  }
+  .inner .icon,
+  .item .icon,
+  .tools button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .inner p {
+    margin: 10px 0;
+  }
+  .inner .field input,
+  .inner .field select {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

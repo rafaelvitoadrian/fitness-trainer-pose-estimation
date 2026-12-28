@@ -52,7 +52,8 @@ import {
   download,
 } from "./core";
 import { createOverlay, gif, paint } from "./overlay";
-import { model, scan, readVideo } from "./tracker";
+import { counter, captureNative, galleryNative } from "./capture";
+import { model, scan, readVideo, variants } from "./tracker";
 import { Ring, Graph, Saved } from "./widgets";
 import sample from "./sample.json";
 import "./style.css";
@@ -72,6 +73,7 @@ const fmt = (n) => n.toFixed(1).replace(".", ",");
 const root = createRoot(document.getElementById("root"));
 function Modal({ title, close, children }) {
   const ref = useRef();
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   useEffect(() => {
     ref.current.showModal();
     return () => ref.current?.close();
@@ -85,7 +87,8 @@ function Modal({ title, close, children }) {
       }}
     >
       <motion.div
-        initial={{ opacity: 0, y: 10 }}
+        initial={reduced ? false : { opacity: 0, y: 8 }}
+        transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
         animate={{ opacity: 1, y: 0 }}
         className="inner"
       >
@@ -102,6 +105,10 @@ function Modal({ title, close, children }) {
 }
 function App({ rules }) {
   const sync = useRef();
+  const [variant, setVariant] = useState(() => {
+    const v = localStorage.getItem("formlab-model");
+    return Object.hasOwn(variants, v) ? v : "lite";
+  });
   const [status, setStatus] = useState({});
   const [kg, weigh] = useState(0);
   const [session, change] = useState(initial),
@@ -146,8 +153,8 @@ function App({ rules }) {
         ? "/sample.mp4"
         : session.blob
           ? URL.createObjectURL(session.blob)
-          : "",
-    [session.blob, example],
+          : session.playback || "",
+    [session.blob, example, session.playback],
   );
   useEffect(
     () => () => {
@@ -295,6 +302,7 @@ function App({ rules }) {
         marks: auto ? [] : marks,
         cm,
         blob: undefined,
+        playback: undefined,
         date: s.date || Date.now(),
         updated: Date.now(),
       };
@@ -337,17 +345,18 @@ function App({ rules }) {
         throw Error("Rasio video tidak didukung.");
       if (!Number.isFinite(v.duration) || v.duration > 180 || v.duration < 0.2)
         throw Error("Gunakan video berdurasi 0,2–180 detik.");
-      const f = await readVideo(
-        v,
-        (n) => {
-          if (token === cancel.current) progress(Math.min(0.99, n));
-        },
-        () => token !== cancel.current,
-      );
+      const update = (n) => {
+        if (token === cancel.current) progress(Math.min(0.99, n));
+      };
+      if (token !== cancel.current) return;
+      const f = window.Formlab?.gallery
+        ? await galleryNative(variant, v.duration, update)
+        : await readVideo(v, update, () => token !== cancel.current, variant);
       if (token !== cancel.current) return;
       const s = {
         id: uid(),
         exercise: draft,
+        model: variant,
         kg,
         name: file.name,
         frames: f,
@@ -368,6 +377,28 @@ function App({ rules }) {
     }
   }
   async function startCamera() {
+    if (window.Formlab?.camera) {
+      open("");
+      captureNative(
+        {
+          id: uid(),
+          exercise: draft,
+          label: rules.find((r) => r.ID === draft).Name,
+          hold: rules.find((r) => r.ID === draft).Mode === "hold",
+          kg,
+          sets,
+          goal,
+          front,
+          model: variant,
+        },
+        (s) => {
+          reset(s);
+          save(s, true);
+        },
+        toastMsg,
+      );
+      return;
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
       toastMsg("Kamera perlu HTTPS, localhost, atau APK.");
       return;
@@ -388,7 +419,7 @@ function App({ rules }) {
         return;
       }
       camera.current = stream;
-      await model();
+      await model(variant);
       if (cancel.current !== token) return;
       const v = video.current;
       v.srcObject = stream;
@@ -396,6 +427,7 @@ function App({ rules }) {
       const base = {
         id: uid(),
         exercise: draft,
+        model: variant,
         kg,
         name: "Kamera",
         frames: [],
@@ -423,9 +455,7 @@ function App({ rules }) {
         };
         recorder.start();
       } catch {}
-      let lastCount = 0,
-        set = 0,
-        release = false;
+      const step = counter(goal, sets);
       rec.current = () => {
         setLive(false);
         if (v) v.srcObject = null;
@@ -456,30 +486,20 @@ function App({ rules }) {
           results.push(...r.Reps);
           r.Readings = readings;
           r.Reps = results;
+          const state = step(r, results.length);
+          r.Hint = state.hint;
           change({
             ...base,
             frames: frames.slice(),
             duration: n,
             liveReport: r,
-            set: Math.min(sets, set + 1),
+            set: state.currentSet,
           });
           seekTo(n);
-          if (r.Unit === "dtk") {
-            if (release && r.Current === 0) release = false;
-            if (!release && r.Current >= goal) {
-              set++;
-              release = true;
-            }
-          } else if (r.Reps.length - lastCount >= goal) {
-            lastCount = r.Reps.length;
-            set++;
-          }
-          if (set >= sets) {
+          if (state.done) {
             rec.current();
             return;
           }
-          if (release)
-            toastMsg("Set selesai. Lepas posisi sebelum set berikutnya.");
         } catch (e) {
           toastMsg("Pelacakan terhenti. " + e.message);
           rec.current();
@@ -491,7 +511,11 @@ function App({ rules }) {
     } catch (e) {
       stopStream();
       progress(null);
-      toastMsg("Kamera tidak tersedia. Periksa izin dan coba lagi.");
+      toastMsg(
+        e.message?.startsWith("Model ")
+          ? e.message
+          : "Kamera tidak tersedia. Periksa izin dan coba lagi.",
+      );
     }
   }
   async function exportMovie() {
@@ -606,6 +630,39 @@ function App({ rules }) {
           ))}
         </select>
       </label>
+      <fieldset className="models">
+        <legend>Model pose</legend>
+        <div>
+          {Object.keys(variants).map((v) => (
+            <label key={v}>
+              <input
+                type="radio"
+                name="model"
+                value={v}
+                checked={variant === v}
+                onChange={() => {
+                  setVariant(v);
+                  localStorage.setItem("formlab-model", v);
+                }}
+              />
+              <span>{v[0].toUpperCase() + v.slice(1)}</span>
+            </label>
+          ))}
+        </div>
+        <small>
+          {
+            {
+              lite: "Paling ringan untuk kamera langsung",
+              full: "Seimbang untuk latihan harian",
+              heavy: "Perlu lebih banyak daya dan memori",
+            }[variant]
+          }{" "}
+          ·{" "}
+          {window.Formlab
+            ? "Tersedia offline"
+            : { lite: "5,8 MB", full: "9,4 MB", heavy: "30,7 MB" }[variant]}
+        </small>
+      </fieldset>
       <NumberInput
         label="Beban tambahan"
         value={kg}
@@ -718,7 +775,12 @@ function App({ rules }) {
                     ? "Pelacakan kamera aktif"
                     : example
                       ? "Jelajahi contoh atau mulai sesi latihanmu sendiri."
-                      : session.name}
+                      : session.name +
+                        (session.model
+                          ? " · " +
+                            session.model[0].toUpperCase() +
+                            session.model.slice(1)
+                          : "")}
                 </p>
               </div>
               <div className="actions">
@@ -1178,9 +1240,11 @@ function App({ rules }) {
                 Kamera {front ? "depan" : "belakang"}
               </button>
               <p>
-                Pastikan seluruh tubuh terlihat. Tiap lengan curl dihitung
-                sendiri. Sesi berhenti saat target tercapai atau setelah 3
-                menit.
+                Pastikan seluruh tubuh terlihat.{" "}
+                {rules.find((r) => r.ID === draft).Mode === "arms"
+                  ? "Tiap lengan dihitung sendiri. "
+                  : ""}
+                Sesi berhenti saat target tercapai atau setelah 3 menit.
               </p>
               <button className="green full" onClick={startCamera}>
                 <Video />
@@ -1353,6 +1417,7 @@ function App({ rules }) {
                 if (exporting) pause();
                 else {
                   cancel.current++;
+                  window.Formlab?.cancelGallery?.();
                   stopStream();
                   progress(null);
                 }

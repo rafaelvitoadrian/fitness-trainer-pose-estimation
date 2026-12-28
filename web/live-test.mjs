@@ -24,6 +24,10 @@ try {
   const click = (name) =>
     p.getByRole("button", { name, exact: true }).first().click();
   await click("Mulai kamera");
+  const variant = process.env.MODEL || "lite";
+  await p.locator("input[name=model][value=" + variant + "]").check();
+  await p.waitForTimeout(220);
+  await p.screenshot({ path: "/tmp/formlab-" + variant + ".png" });
   await click("Mulai latihan");
   await p.locator(".live").waitFor({ timeout: 30000 });
   await p.waitForFunction(

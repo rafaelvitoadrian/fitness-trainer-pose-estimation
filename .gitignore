@@ -29,3 +29,5 @@ android/build/
 
 .env
 sync-data/
+android/.kotlin/
+*.p12
