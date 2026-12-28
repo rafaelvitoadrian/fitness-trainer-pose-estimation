@@ -28,28 +28,95 @@ export function analyze(exercise, ratio, frames) {
   if (!output) throw Error("Data gerakan tidak valid.");
   return JSON.parse(output);
 }
+// Keep compact history entries separate from pose arrays. A background
+// sync should not load or score months of camera data on a phone.
+function summary(s) {
+  if (s.deleted) return { id: s.id, deleted: true };
+  const a = analyze(s.exercise, s.ratio, s.frames);
+  const { id, date, updated, example, exercise, kg, sets, goal } = s;
+  return {
+    id,
+    date,
+    updated,
+    example,
+    exercise,
+    kg,
+    sets,
+    goal,
+    count: a.Reps.length,
+    unit: a.Unit,
+    grade: a.Grade,
+    score: a.Score,
+  };
+}
+
 export function store(op, id, value) {
   return new Promise((resolve, reject) => {
-    const db = indexedDB.open("formlab-v1", 1);
-    db.onupgradeneeded = () => db.result.createObjectStore("sessions");
+    const db = indexedDB.open("formlab-v1", 2);
+    db.onupgradeneeded = (event) => {
+      const index = db.result.createObjectStore("history");
+      if (event.oldVersion === 0) {
+        db.result.createObjectStore("sessions");
+        return;
+      }
+      // Migrate existing 1.0 workouts one at a time.
+      const cursor = db.transaction.objectStore("sessions").openCursor();
+      cursor.onsuccess = () => {
+        const row = cursor.result;
+        if (!row) return;
+        index.put(summary(row.value), row.key);
+        row.continue();
+      };
+    };
     db.onerror = () => reject(db.error);
     db.onsuccess = () => {
-      let tx = db.result.transaction(
-        "sessions",
-        op === "getAll" ? "readonly" : "readwrite",
+      const tx = db.result.transaction(
+        ["sessions", "history"],
+        op === "getAll" || op === "get" ? "readonly" : "readwrite",
       );
-      let table = tx.objectStore("sessions");
-      let req =
-        op === "put"
-          ? table.put(value, id)
-          : op === "delete"
-            ? table.delete(id)
-            : table.getAll();
+      const sessions = tx.objectStore("sessions"),
+        index = tx.objectStore("history");
+      let req;
+      if (op === "getAll") req = index.getAll();
+      else if (op === "get") req = sessions.get(id);
+      else if (op === "delete") {
+        req = sessions.delete(id);
+        index.delete(id);
+      } else {
+        req = index.get(id);
+        req.onsuccess = () => {
+          const current = req.result;
+          if (op === "put") {
+            if (current?.deleted) {
+              tx.abort();
+              return;
+            }
+            value = {
+              ...value,
+              date: current?.date || value.date,
+              updated: Math.max(
+                value.updated,
+                (current?.updated || current?.date || 0) + 1,
+              ),
+            };
+          } else if (
+            !value.deleted &&
+            (current?.deleted ||
+              (current?.updated || current?.date) >= value.updated)
+          )
+            return;
+          index.put(summary(value), id);
+          sessions.put(value, id);
+        };
+      }
       tx.oncomplete = () => {
         resolve(req.result);
         db.result.close();
       };
-      tx.onabort = () => reject(tx.error);
+      tx.onabort = () => {
+        db.result.close();
+        reject(tx.error);
+      };
     };
   });
 }

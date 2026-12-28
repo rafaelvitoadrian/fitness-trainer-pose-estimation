@@ -1,0 +1,30 @@
+name: formlab
+services:
+  formlab:
+    image: ${FORMLAB_IMAGE:-ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:latest}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      FORMLAB_SYNC_KEY: ${FORMLAB_SYNC_KEY:?Set FORMLAB_SYNC_KEY in .env}
+    volumes:
+      - workouts:/data
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      FORM_DOMAIN: ${FORM_DOMAIN:?Set FORM_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - config:/config
+    depends_on:
+      - formlab
+volumes:
+  workouts:
+  certificates:
+  config:

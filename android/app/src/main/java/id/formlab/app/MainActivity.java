@@ -78,7 +78,12 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Reports(),"Formlab");
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return true;}
-            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){return local(req);}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
+                Uri url=req.getUrl();
+                if(!req.isForMainFrame() && "https".equals(url.getScheme()) && url.getPath()!=null
+                    && url.getPath().matches("/api/sessions(/[0-9-]+)?") && !url.toString().startsWith(ORIGIN+"/")) return null;
+                return local(req);
+            }
         });
         web.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> callback,FileChooserParams params){

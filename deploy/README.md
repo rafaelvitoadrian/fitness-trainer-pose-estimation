@@ -1,0 +1,39 @@
+# Sinkronisasi Formlab 1.1
+
+## Pakai hanya di HP
+
+Pasang APK uji di Android 8+ dengan Android System WebView terbaru. Pilih **Mulai kamera**, gerakan, beban tambahan (0 untuk latihan tanpa beban), set dan target. Izinkan kamera. Ketuk **Selesai** untuk menyimpan lebih awal. Gunakan **Unggah video** untuk menganalisis rekaman pribadi hingga tiga menit langsung di HP. Analisis tetap bekerja dalam mode pesawat. Riwayat memutar ulang kerangka. Simpan ekspor video sebelum meninggalkan sesi bila ingin menyimpan video beranotasi.
+
+## Hubungkan web dan Android
+
+Satu server ditujukan untuk satu orang beserta perangkatnya. Langkah ini opsional. Siapkan server dengan Docker Compose, OpenSSL, DNS domain sendiri yang mengarah ke server serta port TCP 80 dan 443 terbuka untuk Caddy. Jalankan dari direktori yang berisi `compose.yaml` dan `Caddyfile`. Ganti nama domain di bawah. Gunakan nama tanpa https atau garis miring. Skrip membuat kunci acak sekali pada instalasi baru.
+
+```sh
+umask 077
+if [ ! -e .env ]; then
+  printf 'FORM_DOMAIN=gym.contoh.id\nFORMLAB_SYNC_KEY=%s\n' "$(openssl rand -hex 32)" > .env
+fi
+docker compose up -d
+docker compose ps
+```
+
+- Compose menarik image Linux AMD64 atau ARM64 dari GHCR. Jika akses registry terbatas, jalankan `docker load -i formlab-1.1-linux-amd64.tar.gz` lalu tambahkan baris `FORMLAB_IMAGE=formlab:1.1-amd64` ke `.env` sebelum memulai. Untuk ARM64 ganti kedua `amd64` dengan `arm64`. Caddy memerlukan internet untuk mengambil sertifikat.
+- Buka `https://gym.contoh.id/health` menggunakan domain Anda hingga muncul status ok. Jika gagal cek DNS, firewall dan `docker compose logs https`. Lalu buka alamat utama dari browser, pilih **Riwayat → Sinkronisasi**. Masukkan nilai setelah `FORMLAB_SYNC_KEY=` dari file `.env` di server pribadi. Pilih **Hubungkan dan gabungkan**.
+- Buka menu yang sama di APK. Isi alamat lengkap seperti `https://gym.contoh.id` dan kunci yang sama. Jangan gunakan localhost pada HP untuk menunjuk komputer. Periksa alamat sebelum menyetujui pengiriman. Kunci memberi akses baca dan hapus seluruh riwayat. Jangan bagikan atau masukkan kunci ke Git.
+- Mulai sesi pribadi di HP. Buka **Riwayat** di web dan cek jumlah, beban dan skor. Sesi contoh dikecualikan. Ketuk sesi untuk memutar pose. Ringkasan tujuh hari menghitung sesi pribadi, repetisi, detik tahan dan rerata skor sesi yang memiliki nilai.
+- Sinkronisasi berjalan saat dibuka, setelah menyimpan atau menghapus, ketika kembali online, dan setiap menit saat aplikasi terlihat. Tombol **Sinkronkan sekarang** memulai ulang secara manual. Tanpa sinyal, perubahan menunggu di perangkat. Tunggu status **Tersinkron** sebelum menghapus data aplikasi atau memutus koneksi.
+- Server menyimpan titik tubuh, pengukuran, waktu, jenis latihan, target dan beban dalam volume Docker `workouts`. Skor dihitung pada perangkat dari pose yang sama. Rekaman asli, nama file, profil, serta ekspor tetap di masing-masing perangkat. Data pose pribadi bersifat sensitif. Sambungan memakai HTTPS. Berkas server dan penyimpanan lokal tidak memiliki enkripsi tambahan dari aplikasi. Lindungi akses server dan perangkat. Kunci disimpan di localStorage. Jangan gunakan browser bersama.
+- Aktifkan waktu otomatis pada perangkat. Untuk penyuntingan sesi yang sama, waktu simpan terbaru berlaku. Penghapusan mengalahkan perubahan lama dan menyisakan ID untuk mencegah sesi muncul kembali. **Putuskan koneksi** menghapus kunci lokal dan mempertahankan data. Menghubungkan ke server lain akan menggabungkan seluruh sesi pribadi yang tersedia.
+- Cadangkan volume dan `.env` dengan aman. Hindari `docker compose down -v` yang menghapus volume. Untuk mengganti kunci ubah `.env`, jalankan `docker compose up -d` lalu hubungkan ulang tiap perangkat. Jalankan satu proses server per volume.
+
+## Menjalankan Go langsung
+
+Dari root repositori setelah `./build.sh`, jalankan perintah berikut untuk pengujian lokal. Variabel direktori dan kunci minimal 32 karakter harus tersedia agar API aktif.
+
+```sh
+export FORMLAB_SYNC_KEY="$(openssl rand -hex 32)"
+export FORMLAB_SYNC_DIR="$PWD/sync-data"
+ADDR=127.0.0.1:8080 bin/gerak
+```
+
+Akses web dari komputer itu melalui `http://localhost:8080`. APK memerlukan HTTPS tepercaya. Endpoint `GET /api/sessions` memberikan indeks. Gunakan `GET`, `PUT` atau `DELETE` pada `/api/sessions/{id}` dengan header `Authorization: Bearer <kunci>`. Batas 8 MiB per sesi. Server menolak bidang tambahan, termasuk video. Perangkat membaca indeks terlebih dahulu dan hanya bertukar sesi berbeda.

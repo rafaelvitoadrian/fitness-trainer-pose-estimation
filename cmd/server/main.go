@@ -15,6 +15,11 @@ func handler() http.Handler {
 	mime.AddExtensionType(".js", "text/javascript")
 	mime.AddExtensionType(".mp4", "video/mp4")
 	mux := http.NewServeMux()
+	journalAPI := &journal{dir: os.Getenv("FORMLAB_SYNC_DIR"), key: os.Getenv("FORMLAB_SYNC_KEY")}
+	for _, method := range []string{"GET", "PUT", "DELETE", "OPTIONS"} {
+		mux.Handle(method+" /api/sessions", journalAPI)
+		mux.Handle(method+" /api/sessions/{id}", journalAPI)
+	}
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{"status": "ok", "exercises": len(pose.Rules)})

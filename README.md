@@ -1,33 +1,37 @@
-# Formlab 1.0
+# Formlab 1.1
 
 Studio analisis gerakan berbahasa Indonesia. Server dan mesin penilaian ditulis dalam Go. Web dan Android menjalankan mesin yang sama sebagai WebAssembly. React 19 mengelola tampilan dan MediaPipe Pose Landmarker Lite membaca 33 titik tubuh. Model dan aset tersedia lokal. Aplikasi tidak mengirim video pengguna ke server.
 
+## Catatan gym pribadi
+
+Pilih latihan, beban tambahan, set dan target. **Riwayat** menampilkan perkembangan tujuh hari dan filter per gerakan. Android dapat digunakan sepenuhnya offline. Untuk memakai riwayat yang sama di web dan HP, ikuti [panduan sinkronisasi dengan Docker dan HTTPS](deploy/README.md). Kirim hanya data pose dan rincian sesi pribadi ke server yang Anda kelola. Sinkronisasi nonaktif secara bawaan. Setiap server memakai satu kunci pribadi untuk semua perangkat pemiliknya.
+
 ## Pasang di Android
 
-1. Gunakan **Formlab-1.0-debug.apk** pada Android 8.0 atau yang lebih baru dengan Android System WebView terkini. Ini APK uji, belum rilis Play Store. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
+1. Gunakan **Formlab-1.1-debug.apk** pada Android 8.0 atau yang lebih baru dengan Android System WebView terkini. Ini APK uji, belum rilis Play Store. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
 2. Buka APK dan izinkan pemasangan dari aplikasi pengunduh bila diminta. Matikan lagi izin pemasangan setelah selesai.
 3. Buka Formlab. Putar contoh, tekan salah satu repetisi, dan buka laporan. Izinkan kamera hanya ketika memakai kamera langsung. Menu unggah menggunakan pemilih berkas Android.
 4. Uji kamera depan dan belakang, video pribadi, simpan CSV, cetak PDF, lalu buka Riwayat. Nonaktifkan koneksi data untuk mengecek aset lokal. Rekaman WebM memerlukan MediaRecorder dan captureStream pada WebView. Jika kamera ditolak, aktifkan di Setelan → Aplikasi → Formlab → Izin.
 
-APK memakai WebView yang memuat aset internal HTTPS, tanpa server eksternal. Kunci debug tidak disertakan. Build dari kunci berbeda tidak dapat memperbarui APK yang sudah terpasang. Ekspor data sebelum menghapus aplikasi. Untuk rilis, gunakan kunci produksi milik pengembang, uji perangkat fisik, lalu buat AAB bertanda tangan di Android Studio.
+APK memakai WebView yang memuat aset internal HTTPS, dan izin internet untuk sinkronisasi opsional. Kunci debug tidak disertakan. Build dari kunci berbeda tidak dapat memperbarui APK yang sudah terpasang. Ekspor data sebelum menghapus aplikasi. Untuk rilis, gunakan kunci produksi milik pengembang, uji perangkat fisik, lalu buat AAB bertanda tangan di Android Studio.
 
 ## Pasang Docker dari arsip
 
 Untuk Intel atau AMD 64-bit jalankan dua perintah berikut.
 
 ```sh
-docker load -i formlab-linux-amd64.tar.gz
-docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 formlab:1.0-amd64
+docker load -i formlab-1.1-linux-amd64.tar.gz
+docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 formlab:1.1-amd64
 ```
 
 Untuk ARM 64-bit seperti Apple Silicon gunakan berkas dan tag yang sesuai.
 
 ```sh
-docker load -i formlab-linux-arm64.tar.gz
-docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 formlab:1.0-arm64
+docker load -i formlab-1.1-linux-arm64.tar.gz
+docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 formlab:1.1-arm64
 ```
 
-Buka **http://localhost:8080**. Cek `http://localhost:8080/health`. Jalankan hanya satu varian. Kamera browser memerlukan localhost atau HTTPS tepercaya. IP LAN melalui HTTP biasanya tidak bisa memakai kamera. Server tidak menyediakan akun, TLS atau sinkronisasi. Batasi akses atau pasang reverse proxy dengan autentikasi sebelum berbagi. Docker tidak perlu akses ke kamera host.
+Buka **http://localhost:8080**. Cek `http://localhost:8080/health`. Jalankan hanya satu varian. Kamera browser memerlukan localhost atau HTTPS tepercaya. IP LAN melalui HTTP biasanya tidak bisa memakai kamera. Perintah ini menjalankan mode lokal. Untuk akses HP gunakan [konfigurasi HTTPS](deploy/README.md). Docker tidak perlu akses ke kamera host.
 
 ## Gunakan Studio
 
@@ -90,6 +94,8 @@ Untuk evaluasi pada data berlabel gunakan `go run ./cmd/evaluate labels.json`. F
 ```
 
 File relatif terhadap manifest berisi array frame seperti `web/src/sample.json`. Gunakan hitungan dan nilai pelatih independen. Ukur galat absolut rata-rata, proporsi hitungan tepat, cakupan serta jumlah pasangan skor yang valid per latihan. Pisahkan subjek uji dari subjek untuk mengatur ambang.
+
+Uji sinkronisasi pada server kosong sementara yang dijalankan dengan `FORMLAB_SYNC_DIR` dan `FORMLAB_SYNC_KEY`. Jalankan `node web/sync-test.mjs` dengan URL server loopback dan kunci uji yang sama. Tes menggunakan OpenSSL dan Chromium untuk menyimulasikan origin WebView, migrasi IndexedDB 1.0, transfer dua arah, pemutaran dan penghapusan offline. Uji fisik perangkat Android tetap diperlukan.
 
 ## Aset dan komponen
 

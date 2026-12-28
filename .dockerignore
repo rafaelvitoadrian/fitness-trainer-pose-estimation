@@ -7,3 +7,8 @@ bin/*
 web/*
 !web/dist/
 !web/dist/**
+
+!deploy/
+deploy/*
+!deploy/empty/
+!deploy/empty/.keep

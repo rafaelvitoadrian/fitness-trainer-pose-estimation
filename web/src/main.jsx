@@ -24,7 +24,7 @@ import {
   Layers,
   History,
   X,
-  Trash2,
+  Cloud,
   Download,
   Timer,
   Dumbbell,
@@ -37,6 +37,8 @@ import {
   Scan,
   CircleHelp,
 } from "lucide-react";
+import { Journal, SyncForm } from "./Journal";
+import { startSync } from "./sync";
 import { NumberInput } from "./NumberInput";
 import {
   time,
@@ -99,6 +101,9 @@ function Modal({ title, close, children }) {
   );
 }
 function App({ rules }) {
+  const sync = useRef();
+  const [status, setStatus] = useState({});
+  const [kg, weigh] = useState(0);
   const [session, change] = useState(initial),
     [t, seekTo] = useState(1.6),
     [playing, play] = useState(false),
@@ -182,7 +187,9 @@ function App({ rules }) {
   }
   function refresh() {
     store("getAll")
-      .then((items) => reload(items.sort((a, b) => b.date - a.date)))
+      .then((items) =>
+        reload(items.filter((s) => !s.deleted).sort((a, b) => b.date - a.date)),
+      )
       .catch(() => toastMsg("Penyimpanan lokal tidak tersedia."));
   }
   useEffect(() => {
@@ -194,7 +201,9 @@ function App({ rules }) {
   }, [live]);
   useEffect(() => {
     refresh();
+    sync.current = startSync(refresh, setStatus);
     return () => {
+      sync.current.dispose();
       stopStream();
       clearTimeout(toast.current);
     };
@@ -284,9 +293,11 @@ function App({ rules }) {
         marks: auto ? [] : marks,
         cm,
         blob: undefined,
-        date: Date.now(),
+        date: s.date || Date.now(),
+        updated: Date.now(),
       };
       await store("put", s.id, obj);
+      sync.current.run();
       refresh();
       if (!auto) toastMsg("Tersimpan di riwayat perangkat");
     } catch (e) {
@@ -295,6 +306,7 @@ function App({ rules }) {
   }
   function handleFile(f) {
     if (f) {
+      weigh(0);
       choose(f);
       setDraft(exercise);
       dialog("Unggah video");
@@ -334,6 +346,7 @@ function App({ rules }) {
       const s = {
         id: uid(),
         exercise: draft,
+        kg,
         name: file.name,
         frames: f,
         width: v.videoWidth,
@@ -381,6 +394,7 @@ function App({ rules }) {
       const base = {
         id: uid(),
         exercise: draft,
+        kg,
         name: "Kamera",
         frames: [],
         width: v.videoWidth,
@@ -569,27 +583,46 @@ function App({ rules }) {
     </label>
   );
   const options = (
-    <label className="field">
-      Jenis latihan
-      <select
-        value={draft}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          target(
-            rules.find((r) => r.ID === e.target.value).Mode === "hold"
-              ? 30
-              : 10,
-          );
-        }}
-      >
-        {rules.map((r) => (
-          <option key={r.ID} value={r.ID}>
-            {r.Name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <>
+      <label className="field">
+        Jenis latihan
+        <select
+          value={draft}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            target(
+              rules.find((r) => r.ID === e.target.value).Mode === "hold"
+                ? 30
+                : 10,
+            );
+          }}
+        >
+          {rules.map((r) => (
+            <option key={r.ID} value={r.ID}>
+              {r.Name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <NumberInput
+        label="Beban tambahan"
+        value={kg}
+        min={0}
+        max={1500}
+        step={0.5}
+        unit="kg"
+        onValueChange={(n) => weigh(n || 0)}
+      />
+      <p>{rules.find((r) => r.ID === draft).Cue}</p>
+    </>
   );
+  function cameraDialog(id) {
+    page("Studio");
+    setDraft(id);
+    weigh(0);
+    target(rules.find((r) => r.ID === id).Mode === "hold" ? 30 : 10);
+    dialog("Mulai kamera");
+  }
   const markText = [
     "Tandai ujung pertama benda acuan",
     "Tandai ujung kedua benda acuan",
@@ -631,6 +664,7 @@ function App({ rules }) {
                 onClick={() => {
                   pause();
                   page(n);
+                  if (n === "Riwayat") sync.current.run();
                   refresh();
                 }}
                 className={nav === n ? "on" : ""}
@@ -702,11 +736,7 @@ function App({ rules }) {
                     </button>
                     <button
                       className="green"
-                      onClick={() => {
-                        setDraft(exercise);
-                        target(held ? 30 : 10);
-                        dialog("Mulai kamera");
-                      }}
+                      onClick={() => cameraDialog(exercise)}
                     >
                       <Video />
                       Mulai kamera
@@ -1089,48 +1119,20 @@ function App({ rules }) {
             </section>
           </>
         ) : (
-          <>
-            <div className="row heading">
-              <h1>Riwayat latihan</h1>
-              <button className="white" onClick={() => reset(initial)}>
-                Video contoh
-              </button>
-            </div>
-            <section className="card detail">
-              <p>
-                Hanya data titik pose dan skor tersimpan di perangkat ini. Video
-                pribadi tidak disimpan di riwayat.
-              </p>
-              {!history.length && (
-                <button className="dark" onClick={() => page("Studio")}>
-                  Kembali ke Studio
-                </button>
-              )}
-              {history.map((s) => {
-                const a = analyze(s.exercise, s.ratio, s.frames);
-                return (
-                  <div key={s.id} className="item row">
-                    <button onClick={() => reset(s)}>
-                      {rules.find((r) => r.ID === s.exercise).Name} ·{" "}
-                      {a.Reps.length} {a.Unit} · {a.Grade}
-                      <small>{new Date(s.date).toLocaleString("id-ID")}</small>
-                    </button>
-                    <button
-                      aria-label="Hapus sesi"
-                      onClick={async () => {
-                        if (confirm("Hapus sesi ini dari perangkat?")) {
-                          await store("delete", s.id);
-                          refresh();
-                        }
-                      }}
-                    >
-                      <Trash2 />
-                    </button>
-                  </div>
-                );
-              })}
-            </section>
-          </>
+          <Journal
+            {...{
+              history,
+              rules,
+              reset,
+              initial,
+              dialog,
+              status,
+              refresh,
+              toastMsg,
+            }}
+            start={cameraDialog}
+            sync={sync.current}
+          />
         )}
       </main>
       {panel && (
@@ -1184,6 +1186,9 @@ function App({ rules }) {
               </button>
             </>
           )}
+          {panel === "Sinkronisasi" && (
+            <SyncForm sync={sync.current} status={status} />
+          )}
           {panel === "Profil" && (
             <>
               <label className="field">
@@ -1203,6 +1208,13 @@ function App({ rules }) {
                 }}
               >
                 Simpan
+              </button>
+              <button
+                className="white full"
+                onClick={() => dialog("Sinkronisasi")}
+              >
+                <Cloud />
+                Sinkronisasi
               </button>
             </>
           )}

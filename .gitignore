@@ -26,3 +26,6 @@ bin/
 android/local.properties
 android/app/build/
 android/build/
+
+.env
+sync-data/

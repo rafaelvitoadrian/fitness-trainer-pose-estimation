@@ -1,11 +1,18 @@
 services:
   formlab:
-    image: formlab:1.0
+    image: formlab:1.1
     build: .
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+    environment:
+      FORMLAB_SYNC_KEY: ${FORMLAB_SYNC_KEY:-}
+    volumes:
+      - workouts:/data
     read_only: true
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
+
+volumes:
+  workouts:

@@ -998,3 +998,106 @@ dialog::backdrop,
     font-size: 27px;
   }
 }
+.logbook {
+  display: grid;
+  grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr);
+  gap: 22px;
+  align-items: start;
+  margin-bottom: 45px;
+}
+.week,
+.diary {
+  padding: 26px;
+}
+.week {
+  background: #15241f;
+  color: white;
+  border-radius: 24px;
+}
+.week p,
+.bars small,
+.totals {
+  color: #c5d1c9;
+}
+.bars,
+.totals {
+  display: flex;
+  justify-content: space-between;
+  gap: 7px;
+  text-align: center;
+}
+.bars {
+  align-items: end;
+  margin: 26px 0;
+}
+.bars div {
+  width: 12%;
+  font: 600 15px Space;
+}
+.bars i {
+  display: block;
+  width: 84%;
+  margin: 7px auto;
+  border-radius: 6px;
+  background: var(--lime);
+}
+.totals {
+  border-top: 1px solid #ffffff30;
+  padding-top: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  row-gap: 18px;
+  text-align: left;
+  font-size: 13px;
+}
+.totals b {
+  display: block;
+  color: white;
+  font: 600 32px Space;
+}
+.connection {
+  width: 100%;
+  background: #f2f6ed;
+  padding: 16px;
+  text-align: left;
+}
+.connection span {
+  flex: 1;
+}
+.connection small,
+.item small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.host {
+  overflow-wrap: anywhere;
+}
+small.failure {
+  color: #a32820;
+}
+.diary .item button:first-child {
+  gap: 2px;
+  flex: 1;
+  text-align: left;
+}
+@media (max-width: 780px) {
+  .logbook {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+  }
+  .week,
+  .diary {
+    padding: 18px;
+  }
+  .totals {
+    grid-template-columns: repeat(4, 1fr);
+    font-size: 11px;
+  }
+  .totals b {
+    font-size: 25px;
+  }
+  .bars {
+    margin: 17px 0;
+  }
+}

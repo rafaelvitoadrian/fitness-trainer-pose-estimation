@@ -30,8 +30,10 @@ jobs:
       - run: ./build.sh
       - name: Studio and video smoke tests
         run: |
+          export FORMLAB_SYNC_KEY=$(openssl rand -hex 32) FORMLAB_SYNC_DIR=$(mktemp -d)
           bin/gerak &
           export URL=http://127.0.0.1:8080 CHROMIUM=$(which google-chrome)
+          node web/sync-test.mjs
           node web/check.mjs
           node web/upload-test.mjs
       - uses: actions/upload-artifact@v4
