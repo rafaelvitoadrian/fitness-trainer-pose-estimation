@@ -14,7 +14,8 @@ Features:
 
 import numpy as np
 import time
-from typing import Dict, List, Optional, Tuple, Any
+from exercises.form import FormTracker, grade, color
+from typing import Dict, List, Tuple, Any
 
 
 class BaseExercise:
@@ -56,6 +57,7 @@ class BaseExercise:
         """
         # Temel bilgiler
         self.name = config["name"]
+        self.tracker = FormTracker(self.name, config["tracking"]) if "tracking" in config else None
         self.display_name = config.get("display_name", self.name.replace("_", " ").title())
         self.type = config.get("type", "repetition")  # repetition | duration
         
@@ -110,8 +112,8 @@ class BaseExercise:
         self.rep_start_time = None
         self.rep_durations = []
         self.rep_form_scores = []
-        self.current_form_score = 100
-        self.avg_form_score = 100
+        self.current_form_score = None
+        self.avg_form_score = None
         
         # Feedback penalty tracking
         self.active_feedback_count = 0
@@ -399,38 +401,26 @@ class BaseExercise:
             if self.rep_form_scores:
                 self.avg_form_score = int(sum(self.rep_form_scores) / len(self.rep_form_scores))
     
-    def get_form_score_grade(self, score: int = None) -> str:
-        """Form score'dan harf notu al."""
-        if score is None:
-            score = self.current_form_score
-        
-        if score >= 90:
-            return "A"
-        elif score >= 80:
-            return "B"
-        elif score >= 70:
-            return "C"
-        elif score >= 60:
-            return "D"
-        else:
-            return "F"
-    
-    def get_form_score_color(self, score: int = None) -> Tuple[int, int, int]:
-        """Form score'a göre renk döndür (BGR)."""
-        if score is None:
-            score = self.current_form_score
-        
-        if score >= 90:
-            return (0, 255, 0)      # Yeşil
-        elif score >= 80:
-            return (0, 255, 255)    # Sarı
-        elif score >= 70:
-            return (0, 165, 255)    # Turuncu
-        elif score >= 60:
-            return (0, 100, 255)    # Koyu turuncu
-        else:
-            return (0, 0, 255)      # Kırmızı
-    
+    def get_form_score_grade(self, score=None):
+        return grade(self.current_form_score if score is None else score)
+
+    def get_form_score_color(self, score=None):
+        return color(self.current_form_score if score is None else score)
+
+    def track(self, samples, timestamp):
+        tracker = self.tracker
+        tracker.update(samples, timestamp)
+        self.is_calibrated = (tracker.state == "hold" if self.type == "duration"
+                              else any(c.extension for c in tracker.cycles.values()))
+        self.counter = tracker.counter
+        self.current_state = tracker.state
+        self.current_form_score = self.avg_form_score = tracker.score
+        self.counter_left = tracker.counts["left"]
+        self.counter_right = tracker.counts["right"]
+        if self.type == "duration":
+            self.current_duration = tracker.seconds
+            self.is_holding = tracker.state == "hold"
+
     def reset(self):
         """Egzersizi sıfırla."""
         self.current_state = None
@@ -441,12 +431,15 @@ class BaseExercise:
         self.last_count_time = 0
         self.angle_history = []
         self._computed_angles = {}
+        if self.tracker:
+            self.tracker = FormTracker(self.name, self.tracker.cfg)
+            self.is_calibrated = False
         # Form score reset
         self.rep_start_time = None
         self.rep_durations = []
         self.rep_form_scores = []
-        self.current_form_score = 100
-        self.avg_form_score = 100
+        self.current_form_score = None
+        self.avg_form_score = None
         self.active_feedback_count = 0
     
     def get_status(self) -> Dict[str, Any]:

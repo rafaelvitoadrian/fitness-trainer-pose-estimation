@@ -6,8 +6,10 @@ kolayca kullanılabilir hale getirir.
 """
 
 import cv2
+import time
+from exercises.form import measure, grade, color
 import numpy as np
-from typing import Dict, Optional, Tuple, List, Any
+from typing import Dict, Optional, List, Any
 
 from exercises.base_exercise import BaseExercise, BilateralExercise, DurationExercise
 from exercises.loader import load_exercise, get_exercise_info, get_available_exercises
@@ -50,12 +52,17 @@ class ExerciseEngine:
             print(f"Failed to load exercise '{exercise_name}': {e}")
             return False
     
-    def reset(self):
+    def reset(self, next_set=False):
         """Mevcut egzersizi sıfırla."""
         if self.exercise:
+            tracker = self.exercise.tracker
             self.exercise.reset()
-    
-    def process_frame(self, frame: np.ndarray, landmarks) -> Dict[str, Any]:
+            if next_set and tracker:
+                tracker.next_set()
+                self.exercise.tracker = tracker
+                self.exercise.avg_form_score = self.exercise.current_form_score = tracker.score
+
+    def process_frame(self, frame: np.ndarray, landmarks, timestamp=None) -> Dict[str, Any]:
         """
         Frame'i işle ve egzersiz verilerini güncelle.
         
@@ -66,6 +73,27 @@ class ExerciseEngine:
         Returns:
             İşlem sonuçları dict'i
         """
+        if self.exercise and self.exercise.tracker:
+            ex = self.exercise
+            tracker = ex.tracker
+            samples = measure(ex.name, landmarks, frame.shape, tracker.cfg["visibility"])
+            before = len(tracker.history)
+            ex.track(samples, time.monotonic() if timestamp is None else timestamp)
+            if samples:
+                if "body" in samples:
+                    p = samples["body"]
+                    ex._computed_angles = {"primary": p.sides[0], "right_side": p.sides[1]}
+                else:
+                    ex._computed_angles = {k+"_angle": v.angle for k, v in samples.items()}
+                self._draw_visualization(frame, landmarks, frame.shape[:2])
+            else:
+                ex._computed_angles.clear()
+            return dict(self.get_status(), success=True, exercise_name=ex.name, state=tracker.state,
+                        angles=ex._computed_angles.copy() if samples else {},
+                        counted=len(tracker.history) > before,
+                        feedback=[{"message": tracker.feedback, "severity": "warning"}]
+                        if tracker.feedback else [])
+
         if not self.exercise or not landmarks:
             return {"success": False, "error": "No exercise or landmarks"}
         
@@ -255,7 +283,9 @@ class ExerciseEngine:
             
             try:
                 pos = self.exercise.get_landmark_coords(landmarks, position_point, frame_shape)
-                angle_value = self.exercise._computed_angles.get(angle_name, 0)
+                if angle_name not in self.exercise._computed_angles:
+                    continue
+                angle_value = self.exercise._computed_angles[angle_name]
                 text = f"{label}: {int(angle_value)}"
                 text_pos = (pos[0] + offset[0], pos[1] + offset[1])
                 cv2.putText(frame, text, text_pos, cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
@@ -309,7 +339,7 @@ class ExerciseEngine:
         
         # Hedef tekrar
         draw_text_with_background(
-            frame, f"Reps Goal: {exercise_goal}", 
+            frame, f"Goal: {exercise_goal}",
             (40, 80), cv2.FONT_HERSHEY_DUPLEX, 0.7, 
             (255, 255, 255), (118, 29, 14), 1
         )
@@ -355,7 +385,7 @@ class ExerciseEngine:
         # Duration için ek bilgi
         if isinstance(self.exercise, DurationExercise):
             duration = int(self.exercise.current_duration)
-            target = self.exercise.target_duration
+            target = exercise_goal if self.exercise.tracker else self.exercise.target_duration
             draw_text_with_background(
                 frame, f"Hold: {duration}/{target}s", 
                 (40, 280), cv2.FONT_HERSHEY_SIMPLEX, 0.7, 
@@ -371,10 +401,10 @@ class ExerciseEngine:
         if not self.exercise:
             return
         
-        score = self.exercise.current_form_score
-        grade = self.exercise.get_form_score_grade()
-        color = self.exercise.get_form_score_color()
-        avg_score = self.exercise.avg_form_score
+        status = self.get_status()
+        score = status["form_score"]
+        label = status["form_grade"]
+        shade = color(score)
         
         # Frame boyutları
         h, w = frame.shape[:2]
@@ -385,22 +415,22 @@ class ExerciseEngine:
         
         # Arka plan çiz
         cv2.rectangle(frame, (x_pos - 10, y_pos - 40), (w - 10, y_pos + 100), (50, 50, 50), -1)
-        cv2.rectangle(frame, (x_pos - 10, y_pos - 40), (w - 10, y_pos + 100), color, 2)
+        cv2.rectangle(frame, (x_pos - 10, y_pos - 40), (w - 10, y_pos + 100), shade, 2)
         
         # "FORM SCORE" başlığı
         cv2.putText(frame, "FORM SCORE", (x_pos, y_pos - 15), 
                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (200, 200, 200), 1)
         
         # Büyük skor
-        cv2.putText(frame, f"{score}", (x_pos + 20, y_pos + 45), 
-                   cv2.FONT_HERSHEY_SIMPLEX, 2.0, color, 3)
+        cv2.putText(frame, str(score) if score is not None else "--", (x_pos + 20, y_pos + 45),
+                   cv2.FONT_HERSHEY_SIMPLEX, 2.0, shade, 3)
         
         # Grade (harf notu)
-        cv2.putText(frame, grade, (x_pos + 110, y_pos + 45), 
-                   cv2.FONT_HERSHEY_SIMPLEX, 1.5, color, 2)
+        cv2.putText(frame, label, (x_pos + 105, y_pos + 45),
+                   cv2.FONT_HERSHEY_SIMPLEX, 1.0, shade, 2)
         
         # Ortalama skor
-        cv2.putText(frame, f"Avg: {avg_score}", (x_pos, y_pos + 80), 
+        cv2.putText(frame, "Session average", (x_pos, y_pos + 80),
                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (200, 200, 200), 1)
         
         # Progress bar
@@ -413,8 +443,8 @@ class ExerciseEngine:
         cv2.rectangle(frame, (bar_x, bar_y), (bar_x + bar_width, bar_y + bar_height), (100, 100, 100), -1)
         
         # Dolu kısım
-        fill_width = int((score / 100) * bar_width)
-        cv2.rectangle(frame, (bar_x, bar_y), (bar_x + fill_width, bar_y + bar_height), color, -1)
+        fill_width = int(((score or 0) / 100) * bar_width)
+        cv2.rectangle(frame, (bar_x, bar_y), (bar_x + fill_width, bar_y + bar_height), shade, -1)
     
     def get_counter(self) -> int:
         """Mevcut sayacı al."""
@@ -425,7 +455,16 @@ class ExerciseEngine:
     def get_status(self) -> Dict[str, Any]:
         """Mevcut durumu al."""
         if self.exercise:
-            return self.exercise.get_status()
+            status = self.exercise.get_status()
+            tracker = self.exercise.tracker
+            if tracker:
+                status.update(feedback=tracker.feedback, unit="seconds" if tracker.name == "plank" else "reps",
+                              last_result=tracker.history[-1] if tracker.history else None)
+            elif status["avg_form_score"] is None:
+                status["avg_form_score"] = status["form_score"]
+            status["form_score"] = status["avg_form_score"]
+            status["form_grade"] = grade(status["form_score"])
+            return status
         return {}
     
     @staticmethod

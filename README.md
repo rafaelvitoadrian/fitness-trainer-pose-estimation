@@ -4,8 +4,8 @@
 
 An AI-powered web application that tracks your exercises using computer vision and provides real-time form feedback with scoring.
 
-![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)
-![Flask](https://img.shields.io/badge/Flask-2.0+-green.svg)
+![Python](https://img.shields.io/badge/Python-3.11-blue.svg)
+![Flask](https://img.shields.io/badge/Flask-2.2+-green.svg)
 ![MediaPipe](https://img.shields.io/badge/MediaPipe-Pose-orange.svg)
 ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
@@ -102,22 +102,92 @@ An AI-powered web application that tracks your exercises using computer vision a
 
 ## 📊 Form Score System
 
-The app calculates a **Form Score (0-100)** for each exercise session:
+Squat, Push Up, Deadlift, Bicep Curl and Plank use the timestamped tracker in
+`exercises/form.py`. Their YAML `tracking` blocks control this path. The older
+state, counter and feedback blocks are retained for the legacy API. The other
+13 exercises continue to use the legacy engine and do not have the same coverage.
 
-| Component | Weight | Description |
-|-----------|--------|-------------|
-| Angle Accuracy | 40% | How close your angles are to ideal |
-| Tempo Compliance | 30% | Following the recommended speed |
-| Form Feedback | 30% | Penalty for triggered warnings |
+Start each dynamic exercise fully extended. Keep the required joints in view.
+The tracker learns the observed extension, requires movement of at least 25°,
+checks depth and counts only on return to extension. A missing joint or a gap
+over 0.75 seconds interrupts the affected cycle. A completed score stays in the
+session average. Videos use frame index divided by FPS, which assumes constant
+frame rate. Live tracking uses monotonic time.
+
+| Exercise | Primary movement | Ready / depth threshold | Target | Tempo |
+|---|---|---|---|---|
+| Squat | Knee bend | 160° / 110° | 90° | 2–4 s |
+| Push Up | Elbow bend with horizontal body | 155° / 110° | 90° | 1.5–4 s |
+| Deadlift | Hip hinge starting upright | 160° / 110° | 85° | 2–5 s |
+| Bicep Curl | Each arm separately | 150° / 65° | 40° | 1.5–4 s |
+| Plank | Horizontal body and supported shoulders | Hip ≥150°, upper arm ≤45° from vertical | Straight line | Full seconds |
+
+Squat, Push Up and Deadlift use range of motion (30%), posture (25%),
+stability (15%), tempo (15%) and left/right symmetry (15%). Curls omit symmetry
+and normalize the other four weights to 100%. Both arms completing a curl
+together count as two. For plank the weights are line alignment (45%), arm
+position (25%), stability (20%) and symmetry (10%). Live plank goals require
+consecutive seconds. The session history and video total include every completed
+valid second, including those before an interruption. Plank adds zero repetitions
+to the profile.
 
 ### Grade Scale
-| Score | Grade | Color |
-|-------|-------|-------|
-| 90-100 | A | 🟢 Green |
-| 80-89 | B | 🔵 Blue |
-| 70-79 | C | 🟡 Yellow |
-| 60-69 | D | 🟠 Orange |
-| 0-59 | F | 🔴 Red |
+
+The session score is the mean of the recorded integer scores across sets,
+rounded half up. The API returns the same value for `form_score` and
+`avg_form_score`. The latest individual score is in `last_result`. Before
+the first completed movement or hold second the score is null and grade is N/A.
+
+| Score | Grade |
+|---|---|
+| 95–100 | A+ |
+| 90–94 | A |
+| 85–89 | B+ |
+| 80–84 | B |
+| 75–79 | C+ |
+| 70–74 | C |
+| 60–69 | D |
+| 0–59 | F |
+
+These are provisional 2D heuristics. Camera angle, occlusion and body proportions
+affect the measurements. The thresholds still require independent trainer review.
+
+### Testing and evaluation
+
+Use Python 3.11 or 3.12. The complete test suite includes an upload, inference,
+H.264 export and download of the bundled curl video. CI runs it before publishing.
+
+```bash
+python -m pip install -r requirements.txt pytest
+python -m pytest -q
+RUN_VIDEO_TEST=1 python -m pytest -q
+python video_processor.py data/dumbel-workout.mp4 bicep_curl result.json
+python evaluate.py labels.csv
+```
+
+For independent validation, provide a CSV with header
+`exercise,result,count,score`. Each row contains the exercise ID, JSON path
+relative to the CSV, manually counted reps (valid seconds for plank) and
+an optional trainer score. Use consented clips with varied viewpoints, speeds,
+incomplete movements and interruptions. Report count error, exact match rate,
+score error and missing scores by exercise. Keep evaluation subjects separate
+from those used for tuning. The bundled video has no trainer labels.
+
+### Sessions and deployment
+
+Browser cookies isolate workout state, profiles, history and uploaded jobs.
+Each browser uses a SQLite file beside `DB_PATH`. Keep this directory private
+and persistent. The app uses `SECRET_KEY` or generates a signing key in the
+main database. Losing the browser cookie or rotating the key breaks access to
+that browser's history. Existing shared data remains in the original database.
+For an explicitly single-user installation, set `SINGLE_USER=1` to use that
+database for profile and history. This shares those records across browsers.
+
+Use one Gunicorn worker with multiple threads as configured in
+the Dockerfile. Live sessions are held in memory and expire after 30 minutes
+of inactivity. Use browser cameras for multiple users. The optional host
+camera is a shared device. Session isolation does not provide user accounts.
+Build locally with `docker compose up --build`.
 
 ---
 
@@ -154,7 +224,7 @@ The app calculates a **Form Score (0-100)** for each exercise session:
 ### 1. Clone & Install
 
 ```bash
-git clone https://github.com/yakupzengin/fitness-trainer-pose-estimation.git
+git clone https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation.git
 cd fitness-trainer-pose-estimation
 
 # Create virtual environment (optional)

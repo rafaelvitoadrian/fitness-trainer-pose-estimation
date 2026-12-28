@@ -15,6 +15,7 @@ import sys
 import json
 import cv2
 import gc
+from exercises.form import color
 
 # Try to use imageio with ffmpeg for H.264 support
 try:
@@ -135,30 +136,21 @@ def draw_stats_overlay(frame, stats):
     
     # === REPS (Large, prominent) ===
     reps_text = f"{stats['reps']}"
-    cv2.putText(frame, "REPS", (x_start, y_start - 8), 
+    cv2.putText(frame, "SEC" if stats.get("unit") == "seconds" else "REPS", (x_start, y_start - 8),
                 font, 0.5, (150, 150, 150), 1, cv2.LINE_AA)
     cv2.putText(frame, reps_text, (x_start, y_start + 28), 
                 font_bold, 1.4, (255, 255, 255), 2, cv2.LINE_AA)
     
     # === SCORE with color gradient based on value ===
-    score = stats.get('form_score', 100)
-    grade = stats.get('grade', 'A')
-    
-    # Color based on score
-    if score >= 90:
-        score_color = (0, 230, 118)  # Bright green
-    elif score >= 75:
-        score_color = (0, 200, 255)  # Gold/Yellow
-    elif score >= 60:
-        score_color = (0, 165, 255)  # Orange
-    else:
-        score_color = (60, 76, 231)  # Red
-    
+    score = stats.get('form_score')
+    grade = stats.get('grade', 'N/A')
+    score_color = color(score)
+
     # Score display (middle section)
     score_x = x_start + 90
     cv2.putText(frame, "SCORE", (score_x, y_start - 8), 
                 font, 0.5, (150, 150, 150), 1, cv2.LINE_AA)
-    cv2.putText(frame, f"{int(score)}", (score_x, y_start + 28), 
+    cv2.putText(frame, str(score) if score is not None else "--", (score_x, y_start + 28),
                 font_bold, 1.4, score_color, 2, cv2.LINE_AA)
     
     # === GRADE (with badge style) ===
@@ -173,7 +165,7 @@ def draw_stats_overlay(frame, stats):
     cv2.rectangle(frame, (badge_x - 5, badge_y - 5), (badge_x + badge_size, badge_y + badge_size - 5), 
                   score_color, -1)
     cv2.putText(frame, grade, (badge_x + 5, badge_y + 22), 
-                font_bold, 0.9, (255, 255, 255), 2, cv2.LINE_AA)
+                font_bold, 0.65, (255, 255, 255), 2, cv2.LINE_AA)
     
     # === STATE (with icon-like indicator) ===
     state = stats.get('state', 'READY')
@@ -225,11 +217,12 @@ def process_video(video_path: str, exercise_type: str, output_json_path: str, ou
     
     results = {
         'status': 'processing',
+        'exercise': exercise_type,
         'progress': 0,
         'reps': 0,
-        'form_score': 100,
-        'avg_form_score': 100,
-        'grade': 'A',
+        'form_score': None,
+        'avg_form_score': None,
+        'grade': 'N/A',
         'state': 'READY',
         'feedback': '',
         'error': None,
@@ -237,8 +230,9 @@ def process_video(video_path: str, exercise_type: str, output_json_path: str, ou
     }
     
     def save_results():
-        with open(output_json_path, 'w') as f:
+        with open(str(output_json_path) + '.tmp', 'w') as f:
             json.dump(results, f)
+        os.replace(str(output_json_path) + '.tmp', output_json_path)
     
     cap = None
     out = None
@@ -345,8 +339,8 @@ def process_video(video_path: str, exercise_type: str, output_json_path: str, ou
         # Current stats for overlay
         current_stats = {
             'reps': 0,
-            'form_score': 100,
-            'grade': 'A',
+            'form_score': None,
+            'grade': 'N/A',
             'state': 'READY',
             'feedback': ''
         }
@@ -357,7 +351,7 @@ def process_video(video_path: str, exercise_type: str, output_json_path: str, ou
                 break
             
             frame_count += 1
-            results['progress'] = int((frame_count / total_frames) * 100)
+            results['progress'] = int((frame_count / max(1,total_frames)) * 100)
             
             # Process with MediaPipe
             rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -367,33 +361,21 @@ def process_video(video_path: str, exercise_type: str, output_json_path: str, ou
                 # Draw skeleton on frame
                 frame = draw_skeleton(frame, pose_results.pose_landmarks, mp_pose, mp_drawing)
                 
-                # Analyze exercise periodically
-                if frame_count % analyze_skip == 0:
-                    class SimpleResults:
-                        def __init__(self, landmarks):
-                            self.pose_landmarks = landmarks
-                    
-                    # Pass landmarks.landmark (the actual list) to engine
-                    engine.process_frame(frame, pose_results.pose_landmarks.landmark)
-                    status = engine.get_status()
-                    
-                    current_stats['reps'] = status.get('counter', 0)
-                    current_stats['form_score'] = status.get('form_score', 100)
-                    current_stats['grade'] = status.get('form_grade', 'A')
-                    current_stats['state'] = status.get('current_state', 'UNKNOWN')
-                    current_stats['feedback'] = status.get('feedback', '')
-                    
-                    results['reps'] = current_stats['reps']
-                    results['form_score'] = current_stats['form_score']
-                    results['avg_form_score'] = status.get('avg_form_score', 100)
-                    results['grade'] = current_stats['grade']
-                    results['state'] = current_stats['state']
-                    results['feedback'] = current_stats['feedback']
-                    
-                    # Debug: print counter every 30 analyze frames
-                    if (frame_count // analyze_skip) % 30 == 0:
-                        print(f"[Frame {frame_count}] Counter: {status.get('counter', 0)}, State: {status.get('current_state')}, Left: {status.get('counter_left', 'N/A')}, Right: {status.get('counter_right', 'N/A')}")
-            
+            # Always evaluate the first frame and propagate missing poses.
+            if (frame_count-1) % analyze_skip == 0:
+                landmarks = pose_results.pose_landmarks
+                engine.process_frame(frame, landmarks.landmark if landmarks else [],
+                                     timestamp=(frame_count-1)/fps)
+                status = engine.get_status()
+                tracker = engine.exercise.tracker
+                unit = status.get("unit", "reps")
+                count = len(tracker.history) if unit == "seconds" else status["counter"]
+                current_stats.update(reps=count, unit=unit, form_score=status["form_score"],
+                                     grade=status["form_grade"], state=status["current_state"],
+                                     feedback=status.get("feedback", ""))
+                results.update(current_stats, avg_form_score=status["avg_form_score"],
+                               history=tracker.history if tracker else [])
+
             # Draw stats overlay
             frame = draw_stats_overlay(frame, current_stats)
             
@@ -425,6 +407,7 @@ def process_video(video_path: str, exercise_type: str, output_json_path: str, ou
         results['form_score'] = current_stats['form_score']
         results['grade'] = current_stats['grade']
         results['state'] = 'COMPLETED'
+        results['duration'] = round(frame_count/fps, 2)
         results['feedback'] = current_stats['feedback']
         
         # Close video writers
@@ -443,7 +426,7 @@ def process_video(video_path: str, exercise_type: str, output_json_path: str, ou
         results['progress'] = 100
         
         # Debug: Print final values
-        print(f"=== FINAL RESULTS ===")
+        print("=== FINAL RESULTS ===")
         print(f"Reps from current_stats: {current_stats['reps']}")
         print(f"Reps written to results: {results['reps']}")
         print(f"Form Score: {results['form_score']}")
@@ -457,7 +440,7 @@ def process_video(video_path: str, exercise_type: str, output_json_path: str, ou
         if final_status.get('counter_left') is not None:
             print(f"Engine counter_left: {final_status.get('counter_left')}")
             print(f"Engine counter_right: {final_status.get('counter_right')}")
-        print(f"=====================")
+        print("=====================")
         
         save_results()
         

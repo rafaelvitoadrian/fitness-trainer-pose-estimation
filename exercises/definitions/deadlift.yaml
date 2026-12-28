@@ -56,3 +56,16 @@ visualization:
     - points: [left_hip, left_knee]
       color: [139, 69, 19]
       thickness: 4
+
+tracking:
+  visibility: 0.5
+  max_gap: 0.75
+  ready: 160
+  bottom: 110
+  ideal: 85
+  travel: 25
+  minimum: 0.5
+  timeout: 12
+  posture: 18
+  tempo: [2, 5]
+  cue: "Periksa tekukan lutut saat menekuk pinggul."

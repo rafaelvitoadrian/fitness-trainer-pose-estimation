@@ -5,14 +5,31 @@ on:
     branches:
       - master
       - main
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
+
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - run: RUN_VIDEO_TEST=1 python -m pytest -q
+      - run: node --check static/js/script.js && node --check static/js/video_analysis.js
   publish:
+    needs: test
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source

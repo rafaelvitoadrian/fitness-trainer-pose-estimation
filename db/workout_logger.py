@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 import threading
@@ -49,23 +50,35 @@ class WorkoutLogger:
                 )
                 """
             )
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(workouts)")}
+            if "history" not in columns:
+                conn.execute("ALTER TABLE workouts ADD COLUMN history TEXT DEFAULT '[]'")
+                conn.execute("ALTER TABLE workouts ADD COLUMN scored INTEGER DEFAULT 1")
+                conn.execute("UPDATE workouts SET scored = 0 WHERE avg_form_score = 0")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_workouts_date ON workouts(workout_date)")
             conn.commit()
+
+    def session_key(self):
+        """Persist a random signing key across restarts on a private volume."""
+        with self._lock, self._connect() as conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value BLOB)")
+            conn.execute("INSERT OR IGNORE INTO settings VALUES ('session_key', ?)", (os.urandom(32),))
+            return conn.execute("SELECT value FROM settings WHERE name='session_key'").fetchone()[0]
 
     def health_check(self):
         with self._lock, self._connect() as conn:
             conn.execute("SELECT 1").fetchone()
         return True
 
-    def log_workout(self, exercise_type, sets, reps, duration_seconds=0, avg_form_score=0.0):
+    def log_workout(self, exercise_type, sets, reps, duration_seconds=0, avg_form_score=None, history=None):
         now = datetime.now()
         created_at = now.isoformat(timespec="seconds")
         workout_date = now.strftime("%Y-%m-%d")
         with self._lock, self._connect() as conn:
             cur = conn.execute(
                 """
-                INSERT INTO workouts (created_at, workout_date, exercise_type, sets, reps, duration_seconds, avg_form_score)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO workouts (created_at, workout_date, exercise_type, sets, reps, duration_seconds, avg_form_score, history, scored)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     created_at,
@@ -74,7 +87,7 @@ class WorkoutLogger:
                     int(sets or 0),
                     int(reps or 0),
                     max(0, int(duration_seconds or 0)),
-                    float(avg_form_score or 0.0),
+                    float(avg_form_score or 0.0), json.dumps(history or []), int(avg_form_score is not None),
                 ),
             )
             conn.commit()
@@ -85,14 +98,14 @@ class WorkoutLogger:
                 "sets": int(sets or 0),
                 "reps": int(reps or 0),
                 "duration_seconds": max(0, int(duration_seconds or 0)),
-                "avg_form_score": float(avg_form_score or 0.0),
+                "avg_form_score": avg_form_score,
             }
 
     def get_recent_workouts(self, limit=5):
         with self._lock, self._connect() as conn:
             rows = conn.execute(
                 """
-                SELECT id, created_at, workout_date, exercise_type, sets, reps, duration_seconds, avg_form_score
+                SELECT id, created_at, workout_date, exercise_type, sets, reps, duration_seconds, avg_form_score, history, scored
                 FROM workouts
                 ORDER BY id DESC
                 LIMIT ?
@@ -112,7 +125,8 @@ class WorkoutLogger:
                     "reps": int(r["reps"] or 0),
                     "duration_seconds": dur_sec,
                     "duration": round(dur_sec / 60, 1),
-                    "avg_form_score": float(r["avg_form_score"] or 0.0),
+                    "avg_form_score": int(r["avg_form_score"]+0.5) if r["scored"] else None,
+                    "history": json.loads(r["history"]),
                 }
             )
         return result
@@ -202,7 +216,7 @@ class WorkoutLogger:
                 SELECT COUNT(*) AS total_workouts,
                        COUNT(DISTINCT exercise_type) AS total_exercises,
                        COALESCE(SUM(reps), 0) AS total_reps,
-                       COALESCE(AVG(NULLIF(avg_form_score, 0)), 0) AS avg_form_score
+                       AVG(CASE WHEN scored THEN avg_form_score END) AS avg_form_score
                 FROM workouts
                 """
             ).fetchone()
@@ -216,7 +230,7 @@ class WorkoutLogger:
             "total_exercises": int(row["total_exercises"] or 0),
             "total_reps": int(row["total_reps"] or 0),
             "today_reps": int(today_row["today_reps"] or 0),
-            "avg_form_score": round(float(row["avg_form_score"] or 0.0)),
+            "avg_form_score": int(row["avg_form_score"]+0.5) if row["avg_form_score"] is not None else None,
             "streak_days": self._calculate_streak_days(),
         }
 

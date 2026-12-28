@@ -6,7 +6,7 @@ os.environ["TF_NUM_INTEROP_THREADS"] = "1"
 os.environ["TF_NUM_INTRAOP_THREADS"] = "1"
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"  # Suppress TF warnings
 
-from flask import Flask, render_template, Response, request, jsonify, session, redirect, url_for
+from flask import Flask, render_template, Response, request, jsonify, session
 import cv2
 import threading
 import time
@@ -25,56 +25,65 @@ logger = logging.getLogger(__name__)
 # Import attempt with error handling
 try:
     from pose_estimation.estimation import PoseEstimator
-    # NEW: Import Exercise Engine
-    from exercises.engine import ExerciseEngine
     from exercises.loader import get_available_exercises, get_exercise_info
-    from utils.draw_text_with_background import draw_text_with_background
     logger.info("Successfully imported pose estimation modules")
 except ImportError as e:
     logger.error(f"Failed to import required modules: {e}")
     traceback.print_exc()
     sys.exit(1)
 
-# Try to import WorkoutLogger with fallback
-try:
-    from db.workout_logger import WorkoutLogger
-    workout_logger = WorkoutLogger()
-    logger.info("Successfully initialized workout logger")
-except ImportError:
-    logger.warning("WorkoutLogger import failed, creating dummy class")
-    
-    class DummyWorkoutLogger:
-        def __init__(self):
-            pass
-        def log_workout(self, *args, **kwargs):
-            return {}
-        def get_recent_workouts(self, *args, **kwargs):
-            return []
-        def get_weekly_stats(self, *args, **kwargs):
-            return {}
-        def get_exercise_distribution(self, *args, **kwargs):
-            return {}
-        def get_user_stats(self, *args, **kwargs):
-            return {'total_workouts': 0, 'total_exercises': 0, 'streak_days': 0}
-    
-    workout_logger = DummyWorkoutLogger()
+from db.workout_logger import WorkoutLogger
+from exercises.workout import Workout
+from exercises.form import grade
+from werkzeug.local import LocalProxy
+from werkzeug.utils import secure_filename
+
+database = WorkoutLogger()
 
 logger.info("Setting up Flask application")
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24)
+app.secret_key = os.environ.get("SECRET_KEY") or database.session_key()
 
-# Global variables
 camera = None
-output_frame = None
-lock = threading.Lock()
-live_frame_lock = threading.Lock()
-exercise_running = False
-exercise_engine = ExerciseEngine()  # NEW: Global exercise engine
-current_exercise_type = None
-exercise_goal = 0
-sets_completed = 0
-sets_goal = 0
-workout_start_time = None
+workouts = {}
+registry_lock = threading.Lock()
+
+
+@app.before_request
+def identify_browser():
+    if request.endpoint not in ("health", "static") and "browser_id" not in session:
+        session["browser_id"] = uuid.uuid4().hex
+        session.permanent = True
+
+
+def current_workout():
+    key = session["browser_id"]
+    with registry_lock:
+        if key not in workouts:
+            path = database.db_path + "." + key + ".db"
+            logger_db = database if os.getenv("SINGLE_USER") == "1" else WorkoutLogger(path)
+            workouts[key] = Workout(logger_db)
+        workout = workouts[key]
+        workout.touched = time.monotonic()
+        return workout
+
+
+workout_logger = LocalProxy(lambda: current_workout().logger)
+
+
+def process_camera(workout, frame, overlay=False):
+    with workout.lock:
+        if workout.estimator is None:
+            workout.estimator = PoseEstimator()
+        timestamp = time.monotonic()
+        result = workout.estimator.estimate_pose(frame, workout.engine.exercise_name)
+        points = result.pose_landmarks.landmark if result.pose_landmarks else []
+        status = workout.process(frame, points, timestamp, overlay)
+        if not overlay:
+            status["landmarks"] = [[round(p.x, 4), round(p.y, 4), round(p.visibility, 2)]
+                                   for p in points]
+        return status
+
 
 # FPS tracking
 fps_counter = 0
@@ -102,6 +111,16 @@ def _cleanup_old_files():
     while True:
         try:
             cutoff = time.time() - retention_sec
+            with registry_lock:
+                for key, workout in list(workouts.items()):
+                    if time.monotonic()-workout.touched > 1800:
+                        with workout.lock:
+                            if workout.estimator:
+                                workout.estimator.close()
+                            del workouts[key]
+            for key, job in list(video_analyses.items()):
+                if job["status"] != "processing" and job["created"] < cutoff:
+                    video_analyses.pop(key, None)
             for folder in (UPLOAD_FOLDER, OUTPUT_FOLDER):
                 if not os.path.isdir(folder):
                     continue
@@ -152,25 +171,8 @@ def release_camera():
         camera.release()
         camera = None
 
-# Global pose estimator - ONLY ONE instance, created lazily when needed
-_pose_estimator = None
-_pose_estimator_lock = threading.Lock()
-
-def get_pose_estimator():
-    """Get or create the single PoseEstimator instance"""
-    global _pose_estimator
-    with _pose_estimator_lock:
-        if _pose_estimator is None:
-            _pose_estimator = PoseEstimator()
-        return _pose_estimator
-
-def generate_frames():
-    global output_frame, lock, exercise_running, exercise_engine
-    global exercise_goal, sets_completed, sets_goal
+def generate_frames(workout):
     global fps_counter, fps_start_time, current_fps
-
-    # NO PoseEstimator here - only create when exercise starts
-    pose_estimator = None
 
     # Initialize camera when video feed starts
     if not initialize_camera():
@@ -205,44 +207,8 @@ def generate_frames():
             fps_counter = 0
             fps_start_time = time.time()
 
-        # Only process frames if an exercise is running
-        if exercise_running and exercise_engine.exercise:
-            # Lazy load pose estimator only when needed
-            if pose_estimator is None:
-                pose_estimator = get_pose_estimator()
-
-            # Process with pose estimation
-            results = pose_estimator.estimate_pose(frame, exercise_engine.exercise_name)
-
-            if results.pose_landmarks:
-                # NEW: Use Exercise Engine to process frame
-                result = exercise_engine.process_frame(frame, results.pose_landmarks.landmark)
-
-                if result["success"]:
-                    # Draw status overlay
-                    exercise_engine.draw_status_overlay(frame, exercise_goal, sets_goal, sets_completed)
-
-                    # Draw Form Score
-                    exercise_engine.draw_form_score(frame)
-
-                    # Check if rep goal is reached for current set
-                    current_counter = exercise_engine.get_counter()
-                    if current_counter >= exercise_goal:
-                        sets_completed += 1
-                        exercise_engine.reset()
-
-                        # Check if all sets are completed
-                        if sets_completed >= sets_goal:
-                            exercise_running = False
-                            # Final form score display
-                            avg_score = exercise_engine.exercise.avg_form_score if exercise_engine.exercise else 0
-                            draw_text_with_background(frame, f"WORKOUT COMPLETE! Avg Score: {avg_score}", 
-                                                    (frame.shape[1]//2 - 200, frame.shape[0]//2),
-                                                    cv2.FONT_HERSHEY_DUPLEX, 1.0, (255, 255, 255), (0, 200, 0), 2)
-                        else:
-                            draw_text_with_background(frame, f"SET {sets_completed} COMPLETE! Rest for 30 sec", 
-                                                    (frame.shape[1]//2 - 200, frame.shape[0]//2),
-                                                    cv2.FONT_HERSHEY_DUPLEX, 1.0, (255, 255, 255), (0, 0, 200), 2)
+        if workout.running:
+            process_camera(workout, frame, overlay=True)
         else:
             # Display welcome message if no exercise is running
             cv2.putText(frame, "Select an exercise to begin", (frame.shape[1]//2 - 180, frame.shape[0]//2),
@@ -258,11 +224,7 @@ def generate_frames():
                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 1)
                 
         # Encode the frame in JPEG format
-        with lock:
-            output_frame = frame.copy()
-            
-        # Yield the frame in byte format
-        ret, buffer = cv2.imencode('.jpg', output_frame)
+        ret, buffer = cv2.imencode('.jpg', frame)
         frame = buffer.tobytes()
         yield (b'--frame\r\n'
                b'Content-Type: image/jpeg\r\n\r\n' + frame + b'\r\n')
@@ -285,7 +247,7 @@ def dashboard():
         # Get data for the dashboard
         recent_workouts = workout_logger.get_recent_workouts(5)
         weekly_stats = workout_logger.get_weekly_stats()
-        exercise_distribution = workout_logger.get_exercise_distribution()
+        distribution = workout_logger.get_exercise_distribution()
         user_stats = workout_logger.get_user_stats()
         
         # Format workouts for display
@@ -295,6 +257,9 @@ def dashboard():
                 'date': workout['date'],
                 'exercise': workout['exercise_type'].replace('_', ' ').title(),
                 'sets': workout['sets'],
+                'score': workout['avg_form_score'],
+                'grade': grade(workout['avg_form_score']),
+                'history': workout['history'],
                 'reps': workout['reps'],
                 'duration': f"{workout['duration_seconds'] // 60}:{workout['duration_seconds'] % 60:02d}"
             })
@@ -304,6 +269,10 @@ def dashboard():
         
         return render_template('dashboard.html',
                               recent_workouts=formatted_workouts,
+                              days=list(weekly_stats),
+                              minutes=[round(v['total_duration']/60, 1) for v in weekly_stats.values()],
+                              movements=[name.replace('_', ' ').title() for name in distribution],
+                              frequencies=list(distribution.values()),
                               weekly_workouts=weekly_workout_count,
                               total_workouts=user_stats['total_workouts'],
                               total_exercises=user_stats['total_exercises'],
@@ -316,111 +285,58 @@ def dashboard():
 @app.route('/video_feed')
 def video_feed():
     """Video streaming route"""
-    return Response(generate_frames(),
+    return Response(generate_frames(current_workout()),
                    mimetype='multipart/x-mixed-replace; boundary=frame')
 
 @app.route('/stop_camera', methods=['POST'])
 def stop_camera():
     """Stop and release camera"""
-    global exercise_running
-    exercise_running = False
+    workout = current_workout()
+    with workout.lock:
+        workout.stop()
+        if workout.estimator:
+            workout.estimator.close()
+            workout.estimator = None
     release_camera()
-    logger.info("Camera stopped and released")
-    return jsonify({'success': True})
+    return jsonify(success=True)
 
-@app.route('/start_exercise', methods=['POST'])
+
+@app.post('/start_exercise')
 def start_exercise():
-    """Start a new exercise based on user selection"""
-    global exercise_running, exercise_engine, current_exercise_type
-    global exercise_goal, sets_completed, sets_goal
-    global workout_start_time
-    
-    data = request.json
-    exercise_type = data.get('exercise_type')
-    sets_goal = int(data.get('sets', 3))
-    exercise_goal = int(data.get('reps', 10))
-    
-    # Initialize camera if not already done
-    initialize_camera()
-    
-    # Reset counters
-    sets_completed = 0
-    workout_start_time = time.time()
-    
-    # NEW: Use Exercise Engine to load exercise from YAML
-    available = get_available_exercises()
-    if exercise_type not in available:
-        return jsonify({'success': False, 'error': f'Invalid exercise type. Available: {available}'})
-    
-    # Load exercise
-    if not exercise_engine.set_exercise(exercise_type):
-        return jsonify({'success': False, 'error': f'Failed to load exercise: {exercise_type}'})
-    
-    current_exercise_type = exercise_type
-    
-    # Start the exercise
-    exercise_running = True
-    
-    logger.info(f"Started exercise: {exercise_type}, goal: {exercise_goal} reps x {sets_goal} sets")
-    
-    return jsonify({
-        'success': True,
-        'exercise': exercise_type,
-        'info': get_exercise_info(exercise_type)
-    })
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify(success=False, error="Invalid request"), 400
+    name = data.get("exercise_type")
+    try:
+        sets = int(data.get("sets", 3))
+        goal = int(data.get("reps", 30 if name == "plank" else 10))
+    except (ValueError, TypeError):
+        return jsonify(success=False, error="Invalid goal"), 400
+    if name not in get_available_exercises() or not (1 <= sets <= 100 and 1 <= goal <= 3600):
+        return jsonify(success=False, error="Invalid exercise or goal"), 400
+    workout = current_workout()
+    with workout.lock:
+        if workout.running:
+            return jsonify(success=False, error="Stop the active workout first"), 409
+        if not workout.start(name, goal, sets):
+            return jsonify(success=False, error="Cannot load exercise"), 400
+        return jsonify(success=True, exercise=name, info=get_exercise_info(name))
 
-@app.route('/stop_exercise', methods=['POST'])
+
+@app.post('/stop_exercise')
 def stop_exercise():
-    """Stop the current exercise and log the workout"""
-    global exercise_running, exercise_engine, current_exercise_type
-    global workout_start_time, sets_completed, exercise_goal, sets_goal
-    
-    if exercise_running and exercise_engine.exercise:
-        # Calculate duration
-        duration = int(time.time() - workout_start_time) if workout_start_time else 0
-        
-        # Get final form score
-        avg_form_score = exercise_engine.exercise.avg_form_score
-        
-        # Log the workout with actual completed reps
-        current_counter = exercise_engine.get_counter()
-        total_reps_done = (sets_completed * exercise_goal) + current_counter
-        total_sets_done = sets_completed + (1 if current_counter > 0 else 0)
-        if total_reps_done > 0 or duration > 5:
-            workout_logger.log_workout(
-                exercise_type=current_exercise_type,
-                sets=max(1, total_sets_done),
-                reps=total_reps_done,
-                duration_seconds=duration,
-                avg_form_score=avg_form_score
-            )
-        
-        logger.info(f"Workout stopped. Avg form score: {avg_form_score}")
-    
-    exercise_running = False
-    return jsonify({'success': True})
+    workout = current_workout()
+    with workout.lock:
+        workout.stop()
+        return jsonify(workout.status())
 
-@app.route('/get_status', methods=['GET'])
+
+@app.get('/get_status')
 def get_status():
-    """Return current exercise status"""
-    global exercise_engine, sets_completed, exercise_goal, sets_goal, exercise_running
-    
-    status = {
-        'exercise_running': exercise_running,
-        'current_reps': exercise_engine.get_counter() if exercise_engine.exercise else 0,
-        'current_set': sets_completed + 1 if exercise_running else 0,
-        'total_sets': sets_goal,
-        'rep_goal': exercise_goal
-    }
-    
-    # Add form score if exercise is running
-    if exercise_running and exercise_engine.exercise:
-        ex_status = exercise_engine.get_status()
-        status['form_score'] = ex_status.get('form_score', 100)
-        status['avg_form_score'] = ex_status.get('avg_form_score', 100)
-        status['form_grade'] = ex_status.get('form_grade', 'A')
-    
-    return jsonify(status)
+    workout = current_workout()
+    with workout.lock:
+        return jsonify(workout.status())
+
 
 @app.route('/exercises', methods=['GET'])
 def list_exercises():
@@ -464,7 +380,7 @@ def profile():
         'streak': 0,
         'weekly_workouts': 0,
         'today_reps': 0,
-        'avg_form_score': 85
+        'avg_form_score': None
     }
     
     # Try to get stats from workout logger
@@ -474,7 +390,7 @@ def profile():
         stats['streak'] = workout_stats.get('streak_days', 0)
         stats['weekly_workouts'] = workout_stats.get('weekly_workouts', 0)
         stats['today_reps'] = workout_stats.get('today_reps', 0)
-        if workout_stats.get('avg_form_score'):
+        if workout_stats.get('avg_form_score') is not None:
             stats['avg_form_score'] = workout_stats['avg_form_score']
         
         # Get total reps from recent workouts
@@ -506,7 +422,7 @@ def profile():
     # Calculate progress percentages for goals
     stats['weekly_progress'] = min(100, int((stats['weekly_workouts'] / 5) * 100))
     stats['reps_progress'] = min(100, int((stats['today_reps'] / 50) * 100))
-    stats['form_progress'] = min(100, stats['avg_form_score'])
+    stats['form_progress'] = min(100, stats['avg_form_score'] or 0)
     
     return render_template('profile.html', 
                           user=user, 
@@ -543,7 +459,7 @@ def upload_video():
     video_file = request.files['video']
     exercise_type = request.form.get('exercise_type')
     
-    if not exercise_type:
+    if exercise_type not in get_available_exercises():
         return jsonify({'success': False, 'error': 'No exercise type specified'})
     
     if video_file.filename == '':
@@ -565,7 +481,7 @@ def upload_video():
     video_id = str(uuid.uuid4())
     
     # Save video
-    filename = f"{video_id}_{video_file.filename}"
+    filename = f"{video_id}_{secure_filename(video_file.filename)}"
     filepath = os.path.join(UPLOAD_FOLDER, filename)
     video_file.save(filepath)
     
@@ -586,23 +502,21 @@ def upload_video():
     
     # Initialize analysis state
     video_analyses[video_id] = {
+        'owner': session['browser_id'], 'created': time.time(),
+        'unit': 'seconds' if exercise_type == 'plank' else 'reps',
         'status': 'processing',
         'progress': 0,
         'filepath': filepath,
         'exercise_type': exercise_type,
         'reps': 0,
-        'form_score': 100,
-        'avg_form_score': 100,
-        'grade': 'A',
+        'form_score': None,
+        'avg_form_score': None,
+        'grade': 'N/A',
         'state': 'READY',
         'feedback': '',
-        'engine': ExerciseEngine(),
         'total_frames': 0,
         'processed_frames': 0
     }
-    
-    # Load exercise into engine (not used in subprocess mode, but keep for status)
-    video_analyses[video_id]['engine'].set_exercise(exercise_type)
     
     # Start background processing using subprocess (queued via semaphore)
     video_analyses[video_id]['status'] = 'queued'
@@ -652,11 +566,9 @@ def process_video_subprocess(video_id):
         
         logger.info(f"Running subprocess: {' '.join(cmd)}")
         
-        # Start subprocess - capture output for debugging
+        # Inherit logs so a blocking pipe cannot delay progress updates.
         process = subprocess.Popen(
             cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,  # Combine stderr with stdout
             cwd=os.path.dirname(os.path.abspath(__file__)),
             text=True,
             bufsize=1
@@ -664,42 +576,28 @@ def process_video_subprocess(video_id):
         
         # Monitor progress by reading output JSON periodically
         while process.poll() is None:
-            # Read any available output
-            try:
-                line = process.stdout.readline()
-                if line:
-                    logger.info(f"[Subprocess] {line.strip()}")
-            except:
-                pass
-            
             time.sleep(0.3)
             try:
                 if os.path.exists(output_json_path):
                     with open(output_json_path, 'r') as f:
                         results = json.load(f)
-                    analysis['progress'] = results.get('progress', 0)
-                    analysis['reps'] = results.get('reps', 0)
-                    analysis['form_score'] = results.get('form_score', 100)
-                    analysis['avg_form_score'] = results.get('avg_form_score', 100)
-                    analysis['grade'] = results.get('grade', 'A')
-                    analysis['state'] = results.get('state', 'UNKNOWN')
-                    analysis['feedback'] = results.get('feedback', '')
-            except:
-                pass
-        
-        # Process finished - read final results
-        stdout, stderr = process.communicate()
-        
+                    analysis.update({key: results[key] for key in (
+                        "progress", "reps", "form_score", "avg_form_score", "grade", "state", "feedback"
+                    )})
+            except (OSError, KeyError, ValueError) as error:
+                logger.warning("Could not read video progress: %s", error)
+
         if process.returncode == 0 and os.path.exists(output_json_path):
             with open(output_json_path, 'r') as f:
                 results = json.load(f)
             
-            analysis['status'] = results.get('status', 'completed')
+            analysis['history'] = results.get('history', [])
+            analysis['duration'] = results.get('duration')
             analysis['progress'] = 100
             analysis['reps'] = results.get('reps', 0)
-            analysis['form_score'] = results.get('form_score', 100)
-            analysis['avg_form_score'] = results.get('avg_form_score', 100)
-            analysis['grade'] = results.get('grade', 'A')
+            analysis['form_score'] = results.get('form_score')
+            analysis['avg_form_score'] = results.get('avg_form_score')
+            analysis['grade'] = results.get('grade', 'N/A')
             analysis['state'] = results.get('state', 'COMPLETED')
             analysis['feedback'] = results.get('feedback', '')
             
@@ -717,6 +615,7 @@ def process_video_subprocess(video_id):
                 else:
                     analysis['processed_video'] = None
             
+            analysis['status'] = results.get('status', 'completed')
             if results.get('error'):
                 analysis['status'] = 'error'
                 analysis['error'] = results['error']
@@ -724,8 +623,8 @@ def process_video_subprocess(video_id):
             logger.info(f"Video processing completed: {analysis['reps']} reps, output: {output_video_path}")
         else:
             analysis['status'] = 'error'
-            analysis['error'] = f"Subprocess failed: {stderr.decode()}"
-            logger.error(f"Subprocess error: {stderr.decode()}")
+            analysis['error'] = f"Video processing failed (exit {process.returncode})"
+            logger.error(analysis["error"])
         
         # Cleanup JSON file (keep processed video for download)
         try:
@@ -749,7 +648,7 @@ def get_processed_video(video_id):
     
     analysis = video_analyses.get(video_id)
     
-    if not analysis:
+    if not analysis or analysis['owner'] != session['browser_id']:
         return jsonify({'error': 'Video ID not found'}), 404
     
     processed_video = analysis.get('processed_video')
@@ -771,9 +670,10 @@ def get_video_status(video_id):
     """Get video analysis status"""
     analysis = video_analyses.get(video_id)
     
-    if not analysis:
+    if not analysis or analysis['owner'] != session['browser_id']:
         return jsonify({'status': 'not_found', 'error': 'Video ID not found'})
     
+    analysis = analysis.copy()
     # Check if processed video is ready
     has_processed_video = False
     if analysis.get('processed_video') and os.path.exists(analysis.get('processed_video', '')):
@@ -781,6 +681,8 @@ def get_video_status(video_id):
     
     return jsonify({
         'status': analysis['status'],
+        'unit': analysis['unit'], 'history': analysis.get('history', []),
+        'duration': analysis.get('duration'),
         'progress': analysis['progress'],
         'reps': analysis['reps'],
         'form_score': analysis['form_score'],
@@ -801,7 +703,7 @@ def analyze_video_frame():
     video_id = request.form.get('video_id')
     analysis = video_analyses.get(video_id)
     
-    if not analysis:
+    if not analysis or analysis['owner'] != session['browser_id']:
         return jsonify({'success': False, 'error': 'Video ID not found'})
     
     # DISABLED: This endpoint creates new PoseEstimator which causes memory issues
@@ -810,8 +712,8 @@ def analyze_video_frame():
         'success': False, 
         'error': 'Real-time frame analysis disabled. Use subprocess-based video analysis instead.',
         'reps': analysis.get('reps', 0) if analysis else 0,
-        'form_score': analysis.get('form_score', 100) if analysis else 100,
-        'grade': analysis.get('grade', 'A') if analysis else 'A',
+        'form_score': analysis.get('form_score') if analysis else None,
+        'grade': analysis.get('grade', 'N/A') if analysis else 'N/A',
         'state': analysis.get('state', 'PROCESSING') if analysis else 'PROCESSING',
         'feedback': analysis.get('feedback', '') if analysis else ''
     })
@@ -821,8 +723,7 @@ def health():
     """Health check endpoint for Docker and load balancers."""
     db_ok = True
     try:
-        if hasattr(workout_logger, 'health_check'):
-            workout_logger.health_check()
+        database.health_check()
     except Exception as exc:
         logger.error(f"DB health check failed: {exc}")
         db_ok = False
@@ -838,7 +739,6 @@ def health():
 @app.route('/api/live/frame', methods=['POST'])
 def process_live_browser_frame():
     """Process a single JPEG frame sent from the user's browser webcam."""
-    global exercise_running, sets_completed, workout_start_time
 
     if 'frame' not in request.files:
         return jsonify({'success': False, 'error': 'No frame uploaded'}), 400
@@ -852,60 +752,7 @@ def process_live_browser_frame():
     if frame is None:
         return jsonify({'success': False, 'error': 'Invalid image data'}), 400
 
-    with live_frame_lock:
-        pose_estimator = get_pose_estimator()
-        ex_name = exercise_engine.exercise_name if (exercise_running and exercise_engine.exercise) else ''
-        results = pose_estimator.estimate_pose(frame, ex_name)
-
-        landmarks = []
-        if results and results.pose_landmarks:
-            landmarks = [
-                [round(lm.x, 4), round(lm.y, 4), round(lm.visibility, 2)]
-                for lm in results.pose_landmarks.landmark
-            ]
-
-        set_just_completed = False
-        workout_just_completed = False
-        feedback = ''
-
-        if exercise_running and exercise_engine.exercise and results and results.pose_landmarks:
-            res = exercise_engine.process_frame(frame, results.pose_landmarks.landmark)
-            if res.get('success'):
-                feedback = res.get('feedback') or ''
-                current_counter = exercise_engine.get_counter()
-                if exercise_goal > 0 and current_counter >= exercise_goal:
-                    sets_completed += 1
-                    set_just_completed = True
-                    avg_score = exercise_engine.exercise.avg_form_score if exercise_engine.exercise else 0
-                    exercise_engine.reset()
-                    if sets_completed >= sets_goal:
-                        exercise_running = False
-                        workout_just_completed = True
-                        duration = int(time.time() - workout_start_time) if workout_start_time else 0
-                        workout_logger.log_workout(
-                            exercise_type=current_exercise_type,
-                            sets=sets_completed,
-                            reps=sets_completed * exercise_goal,
-                            duration_seconds=duration,
-                            avg_form_score=avg_score
-                        )
-
-        ex_status = exercise_engine.get_status() if (exercise_running and exercise_engine.exercise) else {}
-        return jsonify({
-            'success': True,
-            'exercise_running': exercise_running,
-            'current_reps': exercise_engine.get_counter() if exercise_engine.exercise else 0,
-            'current_set': sets_completed + 1 if exercise_running else sets_completed,
-            'total_sets': sets_goal,
-            'rep_goal': exercise_goal,
-            'form_score': ex_status.get('form_score', 100),
-            'avg_form_score': ex_status.get('avg_form_score', 100),
-            'form_grade': ex_status.get('form_grade', 'A'),
-            'feedback': feedback,
-            'set_completed': set_just_completed,
-            'workout_completed': workout_just_completed,
-            'landmarks': landmarks
-        })
+    return jsonify(process_camera(current_workout(), frame))
 
 
 if __name__ == '__main__':

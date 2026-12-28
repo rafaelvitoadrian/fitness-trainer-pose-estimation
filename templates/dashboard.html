@@ -62,7 +62,8 @@
                             <th>Date</th>
                             <th>Exercise</th>
                             <th>Sets</th>
-                            <th>Reps</th>
+                            <th>Reps / hold</th>
+                            <th>Form</th>
                             <th>Duration</th>
                         </tr>
                     </thead>
@@ -72,7 +73,18 @@
                             <td>{{ workout.date }}</td>
                             <td>{{ workout.exercise }}</td>
                             <td>{{ workout.sets }}</td>
-                            <td>{{ workout.reps }}</td>
+                            <td>{{ (workout.history|length ~ ' s') if workout.exercise == 'Plank' else workout.reps }}</td>
+                            <td>
+                                {% if workout.history %}<details><summary>{% endif %}
+                                {{ workout.score if workout.score is not none else '—' }} · {{ workout.grade }}
+                                {% if workout.history %}</summary>
+                                <ol>
+                                    {% for item in workout.history %}
+                                    <li>Set {{ item.set }} · {{ item.side }} · {{ item.score }}/100 ({{ item.grade }})
+                                        <small>{{ item.feedback }}</small></li>
+                                    {% endfor %}
+                                </ol></details>{% endif %}
+                            </td>
                             <td>{{ workout.duration }}</td>
                         </tr>
                         {% endfor %}
@@ -83,12 +95,11 @@
     </div>
     
     <script>
-        // Sample data for charts - would be replaced with data from backend
         const weeklyData = {
-            labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+            labels: {{ days|tojson }},
             datasets: [{
                 label: 'Workout Minutes',
-                data: [30, 45, 0, 60, 20, 0, 45],
+                data: {{ minutes|tojson }},
                 backgroundColor: 'rgba(52, 152, 219, 0.5)',
                 borderColor: 'rgba(52, 152, 219, 1)',
                 borderWidth: 1
@@ -96,9 +107,9 @@
         };
         
         const exerciseData = {
-            labels: ['Squats', 'Push Ups', 'Hammer Curls'],
+            labels: {{ movements|tojson }},
             datasets: [{
-                data: [40, 35, 25],
+                data: {{ frequencies|tojson }},
                 backgroundColor: [
                     'rgba(52, 152, 219, 0.7)',
                     'rgba(46, 204, 113, 0.7)',

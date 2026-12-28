@@ -97,10 +97,10 @@ def get_exercise_info(exercise_name: str) -> Dict:
     
     return {
         "name": config.get("display_name", exercise_name.replace("_", " ").title()),
-        "type": config.get("type", "repetition"),
+        "type": "bilateral" if config.get("bilateral") else config.get("type", "repetition"),
         "target_muscles": config.get("target_muscles", []),
         "equipment": config.get("equipment", "Bodyweight"),
-        "reps": config.get("default_reps", 10),
+        "reps": config.get("target_duration", 30) if exercise_name == "plank" else config.get("default_reps", 10),
         "sets": config.get("default_sets", 3),
         "rest_time": config.get("rest_time", "60 seconds"),
         "benefits": config.get("benefits", []),

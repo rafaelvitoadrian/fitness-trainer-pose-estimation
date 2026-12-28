@@ -45,7 +45,7 @@ document.addEventListener('DOMContentLoaded', function() {
     let exercisesData = {};
     let analysisResults = {
         reps: 0,
-        scores: [],
+        score: null, grade: "N/A", unit: "reps", history: [],
         feedbacks: [],
         startTime: null,
         endTime: null
@@ -247,7 +247,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         analysisResults = {
             reps: 0,
-            scores: [],
+            score: null, grade: "N/A", unit: "reps", history: [],
             feedbacks: [],
             startTime: new Date(),
             endTime: null
@@ -327,7 +327,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     // Log progress at intervals
                     const currentProgress = Math.floor(data.progress / 10) * 10;
                     if (currentProgress > lastProgress && currentProgress > 0) {
-                        addLog(`Progress: ${currentProgress}% | Reps: ${data.reps || 0} | Score: ${data.form_score || '--'}`, 'progress');
+                        addLog(`Progress: ${currentProgress}% | ${data.unit}: ${data.reps || 0} | Score: ${data.form_score ?? '--'}`, 'progress');
                         lastProgress = currentProgress;
                     }
                     
@@ -348,8 +348,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     // Terminal completion logs
                     addLog('═══════════════════════════════════════════════', 'success');
                     addLog('✓ Analysis completed successfully!', 'success');
-                    addLog(`Total Reps: ${data.reps || 0}`, 'success');
-                    addLog(`Average Score: ${data.avg_form_score || data.form_score || '--'}/100`, 'success');
+                    addLog(`Total ${data.unit}: ${data.reps || 0}`, 'success');
+                    addLog(`Average Score: ${data.avg_form_score ?? data.form_score ?? '--'}/100`, 'success');
                     addLog(`Grade: ${data.grade || '--'}`, 'success');
                     setTerminalStatus('Completed', 'success');
                     
@@ -474,23 +474,29 @@ document.addEventListener('DOMContentLoaded', function() {
     
     function updateStats(data) {
         if (data.reps !== undefined) {
+            analysisResults.unit = data.unit || 'reps';
+            statReps.previousElementSibling.textContent = data.unit === 'seconds' ? 'Hold (seconds)' : 'Repetitions';
             statReps.textContent = data.reps;
             analysisResults.reps = data.reps;
         }
         
         if (data.form_score !== undefined) {
-            const score = Math.round(data.form_score);
+            const score = data.avg_form_score ?? data.form_score ?? '--';
+            analysisResults.score = data.avg_form_score ?? data.form_score;
+            analysisResults.grade = data.grade;
+            analysisResults.history = data.history || [];
             statScore.textContent = score;
             gaugeValue.textContent = score;
-            analysisResults.scores.push(score);
+
             
             // Update gauge
-            const offset = 251.2 - (251.2 * score / 100);
+            const offset = 251.2 - (251.2 * (analysisResults.score ?? 0) / 100);
             gaugeFill.style.strokeDashoffset = offset;
             
             // Color based on score
             let color = '#27ae60'; // Green
-            if (score < 60) color = '#e74c3c'; // Red
+            if (score === '--') color = '#999';
+            else if (score < 60) color = '#e74c3c'; // Red
             else if (score < 70) color = '#e67e22'; // Orange
             else if (score < 80) color = '#f1c40f'; // Yellow
             else if (score < 90) color = '#3498db'; // Blue
@@ -499,7 +505,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         if (data.grade !== undefined) {
             statGrade.textContent = data.grade;
-            statGrade.className = `stat-value grade grade-${data.grade.toLowerCase()}`;
+            statGrade.className = `stat-value grade grade-${data.grade[0].toLowerCase()}`;
         }
         
         if (data.state !== undefined) {
@@ -561,23 +567,21 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Show final report
     function showReport(data) {
-        const avgScore = analysisResults.scores.length > 0 
-            ? Math.round(analysisResults.scores.reduce((a, b) => a + b, 0) / analysisResults.scores.length)
-            : 0;
-        
-        const duration = analysisResults.endTime && analysisResults.startTime
-            ? Math.round((analysisResults.endTime - analysisResults.startTime) / 1000)
-            : 0;
-        
-        const grade = avgScore >= 90 ? 'A' : avgScore >= 80 ? 'B' : avgScore >= 70 ? 'C' : avgScore >= 60 ? 'D' : 'F';
-        
+        const avgScore = data.avg_form_score ?? '--';
+        const grade = data.grade;
+        const duration = data.duration ?? '--';
+        analysisResults.duration = duration;
+        for (const item of analysisResults.history) {
+            if (item.feedback) addFeedback('warning', `${item.time}s · ${item.side} · ${item.feedback}`);
+        }
+
         reportContent.innerHTML = `
             <div class="report-row">
                 <span class="report-label">Exercise</span>
                 <span class="report-value">${exerciseSelect.options[exerciseSelect.selectedIndex].text}</span>
             </div>
             <div class="report-row">
-                <span class="report-label">Total Reps</span>
+                <span class="report-label">Total ${analysisResults.unit}</span>
                 <span class="report-value">${analysisResults.reps}</span>
             </div>
             <div class="report-row">
@@ -612,8 +616,11 @@ Exercise: ${exerciseSelect.options[exerciseSelect.selectedIndex].text}
 
 RESULTS
 -------
-Total Repetitions: ${analysisResults.reps}
-Average Form Score: ${analysisResults.scores.length > 0 ? Math.round(analysisResults.scores.reduce((a, b) => a + b, 0) / analysisResults.scores.length) : 0}/100
+Total ${analysisResults.unit}: ${analysisResults.reps}
+Average Form Score: ${analysisResults.score ?? '--'}/100
+Grade: ${analysisResults.grade}
+Duration: ${analysisResults.duration}s
+${analysisResults.history.map(r => `${r.time}s ${r.side} ${r.score} ${r.grade} ${r.feedback}`).join('\n')}
 
 FEEDBACK LOG
 ------------

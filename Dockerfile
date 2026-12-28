@@ -28,16 +28,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install Python dependencies (mediapipe 0.10.18 supports both amd64 & arm64 with mp.solutions)
 COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir \
-    "flask>=2.0.0" \
-    "gunicorn>=22.0.0" \
-    "opencv-python-headless>=4.5.0,<4.12" \
-    "mediapipe==0.10.18" \
-    "numpy>=1.21.0,<2.0" \
-    "pyyaml>=6.0.0" \
-    "imageio>=2.31.0" \
-    "imageio-ffmpeg>=0.4.8"
+RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt pip install --cert /etc/ssl/certs/ca-certificates.crt --no-cache-dir -r requirements.txt "gunicorn>=22.0.0"
 
 COPY . .
 

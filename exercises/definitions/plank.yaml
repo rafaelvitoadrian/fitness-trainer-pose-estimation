@@ -103,3 +103,9 @@ visualization:
     - point: left_ankle
       color: [0, 255, 0]
       radius: 8
+
+tracking:
+  visibility: 0.5
+  max_gap: 0.75
+  minimum_line: 150
+  max_arm: 45

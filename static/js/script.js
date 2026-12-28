@@ -369,6 +369,10 @@ document.addEventListener('DOMContentLoaded', function() {
         if (selected) selected.classList.add('selected');
         
         selectedExercise = exercise;
+        const hold = exercise === 'plank';
+        document.querySelector('label[for="reps"]').textContent = hold ? 'Hold (seconds)' : 'Repetitions';
+        repsInput.max = hold ? 3600 : 100;
+        repsInput.value = info.reps || 10;
         
         // Show exercise info
         const details = exerciseDetails[exercise] || { name: exercise, desc: '' };
@@ -437,9 +441,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 currentExercise.textContent = details.name;
                 currentSet.textContent = `1 / ${sets}`;
                 currentReps.textContent = `0 / ${reps}`;
-                formScore.textContent = '100';
-                formGrade.textContent = 'A';
-                formGrade.className = 'status-value form-grade grade-a';
+                currentReps.previousElementSibling.textContent = selectedExercise === 'plank' ? 'Seconds' : 'Repetitions';
+                formScore.textContent = '--';
+                formGrade.textContent = 'N/A';
+                formGrade.className = 'status-value form-grade';
                 speak(`Starting ${details.name}. ${sets} sets of ${reps}.`, true);
                 
                 // Start status polling (primary in server camera mode; fallback in browser mode)
@@ -466,7 +471,8 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                speak('Workout stopped and saved.', true);
+                renderSummary(data);
+                speak('Workout stopped.', true);
                 resetWorkoutUI();
             }
         })
@@ -478,7 +484,12 @@ document.addEventListener('DOMContentLoaded', function() {
     function applyLiveStatus(data) {
         if (!workoutRunning) return;
 
-        if (data.workout_completed || (!data.exercise_running && workoutRunning)) {
+        renderSummary(data);
+        if (!data.exercise_running && !data.workout_completed) {
+            resetWorkoutUI();
+            return;
+        }
+        if (data.workout_completed) {
             speak('Workout complete! Great job!', true);
             if (liveFeedbackEl) {
                 liveFeedbackEl.textContent = '🎉 Workout Complete! Saved to Dashboard.';
@@ -496,16 +507,7 @@ document.addEventListener('DOMContentLoaded', function() {
             speak(String(data.current_reps), true);
         }
 
-        currentSet.textContent = `${data.current_set} / ${data.total_sets}`;
-        currentReps.textContent = `${data.current_reps} / ${data.rep_goal}`;
-
-        if (data.form_score !== undefined) {
-            formScore.textContent = Math.round(data.avg_form_score || data.form_score);
-            const grade = data.form_grade || getGrade(data.form_score);
-            formGrade.textContent = grade;
-            formGrade.className = `status-value form-grade grade-${grade.toLowerCase()}`;
-        }
-
+        if (!data.feedback && liveFeedbackEl) liveFeedbackEl.classList.add('hidden');
         if (data.feedback && liveFeedbackEl) {
             liveFeedbackEl.textContent = data.feedback;
             liveFeedbackEl.classList.remove('hidden');
@@ -530,15 +532,18 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
-    // Get grade from score
-    function getGrade(score) {
-        if (score >= 90) return 'A';
-        if (score >= 80) return 'B';
-        if (score >= 70) return 'C';
-        if (score >= 60) return 'D';
-        return 'F';
+    function renderSummary(data) {
+        currentSet.textContent = `${data.current_set} / ${data.total_sets}`;
+        currentReps.textContent = `${data.current_reps} / ${data.rep_goal}`;
+        if (selectedExercise === 'bicep_curl' && data.counter_left != null) {
+            currentReps.textContent += ` (L ${data.counter_left} · R ${data.counter_right})`;
+        }
+        formScore.textContent = data.avg_form_score ?? '--';
+        const grade = data.form_grade ?? 'N/A';
+        formGrade.textContent = grade;
+        formGrade.className = 'status-value form-grade grade-' + grade[0].toLowerCase();
     }
-    
+
     // Reset UI after workout ends
     function resetWorkoutUI() {
         workoutRunning = false;
@@ -551,12 +556,6 @@ document.addEventListener('DOMContentLoaded', function() {
             statusCheckInterval = null;
         }
         
-        currentExercise.textContent = 'None';
-        currentSet.textContent = '0 / 0';
-        currentReps.textContent = '0 / 0';
-        formScore.textContent = '--';
-        formGrade.textContent = '--';
-        formGrade.className = 'status-value form-grade';
     }
     
     // Initialize

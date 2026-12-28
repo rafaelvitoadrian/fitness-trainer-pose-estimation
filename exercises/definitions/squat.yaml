@@ -24,12 +24,12 @@ description: "Basic squat exercise targeting lower body muscles"
 # Açı tanımları
 angles:
   primary:
-    points: [left_shoulder, left_hip, left_knee]
-    description: "Sol taraf gövde-bacak açısı"
+    points: [left_hip, left_knee, left_ankle]
+    description: "Sol taraf diz açısı"
   
   right_side:
-    points: [right_shoulder, right_hip, right_knee]
-    description: "Sağ taraf gövde-bacak açısı"
+    points: [right_hip, right_knee, right_ankle]
+    description: "Sağ taraf diz açısı"
 
 # Durum makinesi (FSM)
 # State sırası önemli - ilk eşleşen state aktif olur
@@ -102,6 +102,10 @@ visualization:
       color: [51, 153, 255]
       thickness: 2
   
+    - points: [left_knee, left_ankle]
+      color: [178, 102, 255]
+    - points: [right_knee, right_ankle]
+      color: [51, 153, 255]
   circles:
     - point: left_shoulder
       color: [178, 102, 255]
@@ -131,3 +135,16 @@ visualization:
       position: right_knee
       offset: [10, -10]
       label: "Angle Right"
+
+tracking:
+  visibility: 0.5
+  max_gap: 0.75
+  ready: 160
+  bottom: 110
+  ideal: 90
+  travel: 25
+  minimum: 0.5
+  timeout: 12
+  posture: 40
+  tempo: [2, 4]
+  cue: "Jaga kemiringan badan."

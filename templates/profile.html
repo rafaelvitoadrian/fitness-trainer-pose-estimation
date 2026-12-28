@@ -130,7 +130,7 @@
                         <div class="goal-item">
                             <div class="goal-header">
                                 <span class="goal-name">Form Score Average</span>
-                                <span class="goal-progress" id="form-goal-text">{{ stats.avg_form_score or 0 }}/100</span>
+                                <span class="goal-progress" id="form-goal-text">{{ stats.avg_form_score ~ '/100' if stats.avg_form_score is not none else 'N/A' }}</span>
                             </div>
                             <div class="goal-bar">
                                 <div class="goal-fill goal-fill-score" id="form-goal-fill" style="width: {{ stats.form_progress or 0 }}%"></div>
@@ -162,7 +162,7 @@
                             <span class="achievement-icon">💯</span>
                             <span class="achievement-name">100 Reps Club</span>
                         </div>
-                        <div class="achievement {{ 'unlocked' if stats.avg_form_score >= 90 else 'locked' }}">
+                        <div class="achievement {{ 'unlocked' if (stats.avg_form_score or 0) >= 90 else 'locked' }}">
                             <span class="achievement-icon">🎯</span>
                             <span class="achievement-name">Perfect Form</span>
                         </div>

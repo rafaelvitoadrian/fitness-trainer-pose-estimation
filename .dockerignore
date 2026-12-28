@@ -12,3 +12,7 @@ venv
 uploads/*
 output/*
 *.log
+
+*.db
+db_data/
+.pytest_cache/

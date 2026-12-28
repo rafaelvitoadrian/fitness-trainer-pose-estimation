@@ -33,9 +33,8 @@ def test_yaml_loading():
             print(f"   States: {list(exercise.states.keys())}")
             print(f"   Angles: {list(exercise.angles.keys())}")
         except Exception as e:
-            print(f"\n❌ {ex_name}: {e}")
+            raise AssertionError(ex_name) from e
     
-    return True
 
 
 def test_exercise_info():
@@ -52,7 +51,6 @@ def test_exercise_info():
         print(f"   Difficulty: {info.get('difficulty')}")
         print(f"   Default Reps: {info.get('reps')}")
     
-    return True
 
 
 def test_state_machine():
@@ -64,22 +62,10 @@ def test_state_machine():
     # Squat testi
     squat = load_exercise("squat")
     
-    # Simüle edilmiş açı değerleri
-    test_angles = [175, 160, 130, 100, 85, 95, 140, 170, 175]
-    
-    print(f"\nSquat State Machine Test:")
-    print(f"Trigger state: {squat.counter_rule.get('trigger_state')}")
-    
-    for angle in test_angles:
-        context = {"angle": angle}
-        squat.update_state(context)
-        squat.update_counter()
-        print(f"   Angle: {angle:3d}° → State: {squat.current_state:15s} | Counter: {squat.counter}")
-    
-    assert squat.counter == 1, f"Expected 1 rep, got {squat.counter}"
-    print(f"\n✅ State machine working correctly! Final count: {squat.counter}")
-    
-    return True
+    from exercises.form import Sample
+    for i, value in enumerate([175, 130, 85, 95, 140, 175]):
+        squat.track({"body": Sample(value, 0)}, i * 0.5)
+        assert squat.counter == int(i == 5)
 
 
 def test_bilateral_exercise():
@@ -97,7 +83,6 @@ def test_bilateral_exercise():
     print(f"   Left angles: {[k for k in hammer_curl.angles.keys() if 'left' in k]}")
     print(f"   Right angles: {[k for k in hammer_curl.angles.keys() if 'right' in k]}")
     
-    return True
 
 
 def test_duration_exercise():
@@ -114,7 +99,6 @@ def test_duration_exercise():
     print(f"   Target duration: {plank.target_duration}s")
     print(f"   Hold state: {plank.hold_state}")
     
-    return True
 
 
 def test_feedback_rules():
@@ -143,7 +127,6 @@ def test_feedback_rules():
     for fb in feedback:
         print(f"   ⚠️  {fb['severity'].upper()}: {fb['message']}")
     
-    return True
 
 
 def test_config_validation():
@@ -183,7 +166,6 @@ def test_config_validation():
     assert len(errors) > 0, "Invalid config should have errors"
     print("✅ Invalid config correctly detected")
     
-    return True
 
 
 def main():
@@ -205,8 +187,8 @@ def main():
     results = []
     for name, test_func in tests:
         try:
-            success = test_func()
-            results.append((name, "✅ PASSED" if success else "❌ FAILED"))
+            test_func()
+            results.append((name, "✅ PASSED"))
         except Exception as e:
             results.append((name, f"❌ ERROR: {e}"))
     
@@ -225,7 +207,7 @@ def main():
     if passed == total:
         print("\n🎉 All tests passed! The Exercise Engine is ready to use.")
     else:
-        print("\n⚠️  Some tests failed. Please check the errors above.")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

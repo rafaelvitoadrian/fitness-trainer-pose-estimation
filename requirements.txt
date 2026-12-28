@@ -1,8 +1,8 @@
 # Core dependencies
-flask>=2.0.0
-opencv-python>=4.5.0
-mediapipe>=0.10.0
-numpy>=1.21.0
+flask>=2.2
+opencv-contrib-python>=4.9,<4.12
+mediapipe==0.10.18
+numpy>=1.24,<2
 pyyaml>=6.0.0
 
 # Video processing (H.264 codec support for browser-compatible videos)
