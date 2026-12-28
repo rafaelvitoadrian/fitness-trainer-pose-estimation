@@ -17,7 +17,7 @@ def screen(name):
     assert adb("shell","pidof","id.formlab.mobile").strip()
 
 def tap(label):
-    for _ in range(3):
+    for _ in range(6):
         try:
             adb("shell","uiautomator","dump","/sdcard/view.xml")
             xml = adb("exec-out","cat","/sdcard/view.xml")
@@ -25,6 +25,11 @@ def tap(label):
             for el in ET.fromstring(xml).iter("node"):
                 if label in (el.get("text"),el.get("content-desc")):
                     x,y,x2,y2 = map(int,re.findall("[0-9]+",el.get("bounds")))
+                    if (x2==x or y2==y) and label=="Mulai latihan":
+                        adb("shell","input","swipe","545","1910","545","740","410")
+                        sleep(1)
+                        screen("scrolled")
+                        break
                     if x2>x and y2>y:
                         adb("shell","input","tap",str((x+x2)//2),str((y+y2)//2))
                         return
@@ -37,9 +42,10 @@ adb("install","-g","release/Formlab-1.2-release.apk")
 adb("shell","svc","wifi","disable")
 adb("shell","svc","data","disable")
 adb("shell","am","start","-W","-n","id.formlab.mobile/id.formlab.app.MainActivity")
-sleep(4)
+sleep(18)
 screen("studio")
 tap("Mulai kamera")
+sleep(5)
 screen("setup")
 tap("Mulai latihan")
 sleep(5)
