@@ -1,0 +1,52 @@
+"""Offline smoke check on a fresh emulator with the final signed APK."""
+from pathlib import Path
+import re
+import subprocess
+from time import sleep
+import xml.etree.ElementTree as ET
+
+def adb(*args):
+    return subprocess.check_output(["adb", *args], timeout=30)
+
+shots = Path("shots")
+shots.mkdir(exist_ok=True)
+
+def screen(name):
+    sleep(2)
+    (shots/f"{name}.png").write_bytes(adb("exec-out","screencap","-p"))
+    assert adb("shell","pidof","id.formlab.mobile").strip()
+
+def tap(label):
+    for _ in range(3):
+        try:
+            adb("shell","uiautomator","dump","/sdcard/view.xml")
+            xml = adb("exec-out","cat","/sdcard/view.xml")
+            (shots/"tree.xml").write_bytes(xml)
+            for el in ET.fromstring(xml).iter("node"):
+                if label in (el.get("text"),el.get("content-desc")):
+                    x,y,x2,y2 = map(int,re.findall("[0-9]+",el.get("bounds")))
+                    if x2>x and y2>y:
+                        adb("shell","input","tap",str((x+x2)//2),str((y+y2)//2))
+                        return
+        except (ET.ParseError,subprocess.SubprocessError):
+            pass
+        sleep(1)
+    raise RuntimeError("Control not found: "+label)
+
+adb("install","-g","release/Formlab-1.2-release.apk")
+adb("shell","svc","wifi","disable")
+adb("shell","svc","data","disable")
+adb("shell","am","start","-W","-n","id.formlab.mobile/id.formlab.app.MainActivity")
+sleep(4)
+screen("studio")
+tap("Mulai kamera")
+screen("setup")
+tap("Mulai latihan")
+sleep(5)
+screen("camera")
+tap("Selesai")
+sleep(2)
+screen("review")
+tap("Riwayat")
+screen("history")
+print("Signed APK offline start, CameraX, stop and history OK")

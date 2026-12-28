@@ -16,8 +16,28 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          zstd -d Formlab-1.2-release.apk.zst
+          zstd -d Formlab-1.2-release.apk.zst -o initial.apk
+          zstd --patch-from=initial.apk --long=27 -d update.zst -o Formlab-1.2-release.apk
           sha256sum -c SHA256SUMS.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs Formlab-1.2-release.apk | grep -F 'e42206bdf025c4f7b6b98c170f50e87b12168d81f1a097b55285065aefc09d5f'
           test "$(gh release view v1.2.0 --json isDraft --jq .isDraft)" = true
           gh release upload v1.2.0 Formlab-1.2-release.apk SHA256SUMS.txt --clobber
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 12
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
+          script: python3 release/smoke.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-apk-check
+          path: shots/
