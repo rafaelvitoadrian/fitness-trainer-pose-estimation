@@ -34,23 +34,35 @@ jobs:
           export URL=http://127.0.0.1:8080 CHROMIUM=$(which google-chrome)
           node web/check.mjs
           node web/upload-test.mjs
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - run: ./android/build.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: formlab-android
-          path: bin/formlab-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: runtime
           path: |
             bin/gerak-*
             web/dist
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime
+          path: .
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Ensure Android SDK 35 is installed
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+      - run: ./android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formlab-android
+          path: bin/formlab-debug.apk
   publish:
     needs: test
     if: github.event_name != 'pull_request'
