@@ -80,6 +80,7 @@ Dockerfile menyalin binary dan web hasil build. Untuk menjalankan tanpa Docker, 
 ```sh
 export URL=http://127.0.0.1:8080 CHROMIUM=/usr/bin/chromium
 node web/check.mjs
+node web/live-test.mjs
 node web/upload-test.mjs
 ```
 

@@ -59,7 +59,11 @@ try {
   await click("Tutup");
   await click("Mulai kamera");
   await click("Mulai latihan");
-  await p.waitForTimeout(2800);
+  await p.locator(".live").waitFor({ timeout: 30000 });
+  await p.waitForFunction(() => {
+    const v = document.querySelector(".film video");
+    return v?.srcObject?.active && !v.paused && v.currentTime > 1;
+  });
   await p.screenshot({ path: "/tmp/cam.png" });
   await click("Selesai");
   await p.waitForTimeout(1200);

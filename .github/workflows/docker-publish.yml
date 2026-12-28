@@ -35,6 +35,7 @@ jobs:
           export URL=http://127.0.0.1:8080 CHROMIUM=$(which google-chrome)
           node web/sync-test.mjs
           node web/check.mjs
+          node web/live-test.mjs
           node web/upload-test.mjs
       - uses: actions/upload-artifact@v4
         with:

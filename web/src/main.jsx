@@ -268,7 +268,9 @@ function App({ rules }) {
     open(s);
   }
   function reset(s) {
-    pause();
+    // The camera already owns the video element when its metadata is ready.
+    // Pausing it here would feed the detector the same frame for every sample.
+    if (!video.current?.srcObject) pause();
     page("Studio");
     open("");
     select(null);
