@@ -450,3 +450,148 @@ header p {
         grid-template-columns: repeat(3, 1fr);
     }
 }
+
+
+/* ==================== Browser Webcam, Voice Coach & Mobile Responsive ==================== */
+.camera-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    background: rgba(15, 23, 42, 0.9);
+    color: #f8fafc;
+    border-radius: 10px 10px 0 0;
+}
+
+.camera-mode-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.camera-select {
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 0.9rem;
+}
+
+.toolbar-btn {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    background: #334155;
+    color: #ffffff;
+}
+
+.toolbar-btn.voice-on {
+    background: #10b981;
+}
+
+.toolbar-btn.voice-off {
+    background: #64748b;
+}
+
+.video-stage {
+    position: relative;
+    width: 100%;
+    min-height: 320px;
+    background: #0f172a;
+    border-radius: 0 0 10px 10px;
+    overflow: hidden;
+}
+
+#browser-video {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 0 0 10px 10px;
+}
+
+#pose-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.live-feedback {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.85);
+    color: #ffffff;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-weight: 500;
+    font-size: 0.95rem;
+    max-width: 90%;
+    text-align: center;
+    z-index: 5;
+}
+
+@media (max-width: 768px) {
+    .container {
+        padding: 12px;
+    }
+
+    header h1 {
+        font-size: 1.5rem;
+    }
+
+    .nav-links {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+    }
+
+    .main-content {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .video-container,
+    .controls {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .exercise-options {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .config-inputs,
+    .action-buttons {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .action-buttons .btn {
+        width: 100%;
+        padding: 12px;
+        font-size: 1rem;
+    }
+
+    .camera-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .camera-mode-group {
+        justify-content: space-between;
+    }
+}

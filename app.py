@@ -61,12 +61,13 @@ except ImportError:
 
 logger.info("Setting up Flask application")
 app = Flask(__name__)
-app.secret_key = 'fitness_trainer_secret_key'  # Required for sessions
+app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24)
 
 # Global variables
 camera = None
 output_frame = None
 lock = threading.Lock()
+live_frame_lock = threading.Lock()
 exercise_running = False
 exercise_engine = ExerciseEngine()  # NEW: Global exercise engine
 current_exercise_type = None
@@ -82,12 +83,46 @@ current_fps = 0
 
 # Video analysis storage
 UPLOAD_FOLDER = 'uploads'
+OUTPUT_FOLDER = 'output'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 video_analyses = {}  # Store ongoing video analyses
 
-# Video upload limits
-MAX_VIDEO_SIZE_MB = 50  # Max 50MB video
-MAX_VIDEO_DURATION_SEC = 120  # Max 2 minutes
+# Video upload limits & concurrency control
+MAX_VIDEO_SIZE_MB = int(os.environ.get("MAX_VIDEO_SIZE_MB", "50"))
+MAX_VIDEO_DURATION_SEC = int(os.environ.get("MAX_VIDEO_DURATION_SEC", "120"))
+MAX_CONCURRENT_VIDEOS = max(1, int(os.environ.get("MAX_CONCURRENT_VIDEOS", "2")))
+VIDEO_RETENTION_HOURS = float(os.environ.get("VIDEO_RETENTION_HOURS", "24"))
+video_semaphore = threading.Semaphore(MAX_CONCURRENT_VIDEOS)
+
+
+def _cleanup_old_files():
+    """Periodically remove expired uploaded/processed video files."""
+    retention_sec = max(600, int(VIDEO_RETENTION_HOURS * 3600))
+    while True:
+        try:
+            cutoff = time.time() - retention_sec
+            for folder in (UPLOAD_FOLDER, OUTPUT_FOLDER):
+                if not os.path.isdir(folder):
+                    continue
+                for name in os.listdir(folder):
+                    path = os.path.join(folder, name)
+                    if not os.path.isfile(path):
+                        continue
+                    # Preserve bundled sample screenshots in output/images
+                    if os.path.getmtime(path) < cutoff:
+                        try:
+                            os.remove(path)
+                            logger.info(f"Cleaned up expired file: {path}")
+                        except OSError:
+                            pass
+        except Exception as exc:
+            logger.warning(f"Cleanup worker error: {exc}")
+        time.sleep(1800)
+
+
+_cleanup_thread = threading.Thread(target=_cleanup_old_files, daemon=True)
+_cleanup_thread.start()
 
 def initialize_camera():
     global camera
@@ -347,14 +382,18 @@ def stop_exercise():
         # Get final form score
         avg_form_score = exercise_engine.exercise.avg_form_score
         
-        # Log the workout
+        # Log the workout with actual completed reps
         current_counter = exercise_engine.get_counter()
-        workout_logger.log_workout(
-            exercise_type=current_exercise_type,
-            sets=sets_completed + (1 if current_counter > 0 else 0),
-            reps=exercise_goal,
-            duration_seconds=duration
-        )
+        total_reps_done = (sets_completed * exercise_goal) + current_counter
+        total_sets_done = sets_completed + (1 if current_counter > 0 else 0)
+        if total_reps_done > 0 or duration > 5:
+            workout_logger.log_workout(
+                exercise_type=current_exercise_type,
+                sets=max(1, total_sets_done),
+                reps=total_reps_done,
+                duration_seconds=duration,
+                avg_form_score=avg_form_score
+            )
         
         logger.info(f"Workout stopped. Avg form score: {avg_form_score}")
     
@@ -397,16 +436,24 @@ def list_exercises():
 @app.route('/profile')
 def profile():
     """User profile page"""
-    # Default user data (would come from database in production)
+    saved_profile = {}
+    try:
+        if hasattr(workout_logger, 'get_profile'):
+            saved_profile = workout_logger.get_profile() or {}
+    except Exception as e:
+        logger.warning(f"Could not load saved profile: {e}")
+
+    name = saved_profile.get('name', '')
+    initials = ''.join(p[0].upper() for p in name.split()[:2]) if name.strip() else 'FT'
     user = {
-        'name': '',
-        'initials': 'FT',
-        'title': 'Amateur Athlete',
+        'name': name,
+        'initials': initials,
+        'title': saved_profile.get('title') or 'Amateur Athlete',
         'joined': 'January 2026',
-        'age': None,
-        'gender': None,
-        'height': None,
-        'weight': None
+        'age': saved_profile.get('age'),
+        'gender': saved_profile.get('gender'),
+        'height': saved_profile.get('height'),
+        'weight': saved_profile.get('weight')
     }
     
     # Calculate stats from workout logger
@@ -426,11 +473,14 @@ def profile():
         stats['total_workouts'] = workout_stats.get('total_workouts', 0)
         stats['streak'] = workout_stats.get('streak_days', 0)
         stats['weekly_workouts'] = workout_stats.get('weekly_workouts', 0)
+        stats['today_reps'] = workout_stats.get('today_reps', 0)
+        if workout_stats.get('avg_form_score'):
+            stats['avg_form_score'] = workout_stats['avg_form_score']
         
         # Get total reps from recent workouts
         recent = workout_logger.get_recent_workouts(100)
         stats['total_reps'] = sum(w.get('reps', 0) for w in recent)
-        stats['total_minutes'] = sum(w.get('duration', 0) for w in recent)
+        stats['total_minutes'] = round(sum(w.get('duration', 0) for w in recent), 1)
     except Exception as e:
         logger.warning(f"Could not load workout stats: {e}")
     
@@ -468,9 +518,9 @@ def profile():
 def update_profile():
     """Update user profile - API endpoint"""
     try:
-        data = request.get_json()
-        # In a real app, this would save to a database
-        # For now, we just acknowledge the update
+        data = request.get_json() or {}
+        if hasattr(workout_logger, 'save_profile'):
+            workout_logger.save_profile(data)
         return jsonify({'success': True, 'message': 'Profile updated'})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)})
@@ -554,16 +604,22 @@ def upload_video():
     # Load exercise into engine (not used in subprocess mode, but keep for status)
     video_analyses[video_id]['engine'].set_exercise(exercise_type)
     
-    # Start background processing using subprocess
-    thread = threading.Thread(target=process_video_subprocess, args=(video_id,))
+    # Start background processing using subprocess (queued via semaphore)
+    video_analyses[video_id]['status'] = 'queued'
+    thread = threading.Thread(target=_run_video_subprocess_queued, args=(video_id,))
     thread.daemon = True
     thread.start()
     
     return jsonify({
         'success': True,
         'video_id': video_id,
-        'message': 'Video uploaded, processing started'
+        'message': 'Video uploaded, processing queued'
     })
+
+def _run_video_subprocess_queued(video_id):
+    """Acquire concurrency slot before running video subprocess."""
+    with video_semaphore:
+        process_video_subprocess(video_id)
 
 def process_video_subprocess(video_id):
     """Process video in a separate subprocess to avoid memory issues"""
@@ -759,6 +815,98 @@ def analyze_video_frame():
         'state': analysis.get('state', 'PROCESSING') if analysis else 'PROCESSING',
         'feedback': analysis.get('feedback', '') if analysis else ''
     })
+
+@app.route('/health', methods=['GET'])
+def health():
+    """Health check endpoint for Docker and load balancers."""
+    db_ok = True
+    try:
+        if hasattr(workout_logger, 'health_check'):
+            workout_logger.health_check()
+    except Exception as exc:
+        logger.error(f"DB health check failed: {exc}")
+        db_ok = False
+    status_code = 200 if db_ok else 503
+    return jsonify({
+        'status': 'ok' if db_ok else 'degraded',
+        'db': 'ok' if db_ok else 'error',
+        'exercises': len(get_available_exercises()),
+        'max_concurrent_videos': MAX_CONCURRENT_VIDEOS
+    }), status_code
+
+
+@app.route('/api/live/frame', methods=['POST'])
+def process_live_browser_frame():
+    """Process a single JPEG frame sent from the user's browser webcam."""
+    global exercise_running, sets_completed, workout_start_time
+
+    if 'frame' not in request.files:
+        return jsonify({'success': False, 'error': 'No frame uploaded'}), 400
+
+    raw = request.files['frame'].read()
+    if not raw:
+        return jsonify({'success': False, 'error': 'Empty frame'}), 400
+
+    np_arr = np.frombuffer(raw, np.uint8)
+    frame = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+    if frame is None:
+        return jsonify({'success': False, 'error': 'Invalid image data'}), 400
+
+    with live_frame_lock:
+        pose_estimator = get_pose_estimator()
+        ex_name = exercise_engine.exercise_name if (exercise_running and exercise_engine.exercise) else ''
+        results = pose_estimator.estimate_pose(frame, ex_name)
+
+        landmarks = []
+        if results and results.pose_landmarks:
+            landmarks = [
+                [round(lm.x, 4), round(lm.y, 4), round(lm.visibility, 2)]
+                for lm in results.pose_landmarks.landmark
+            ]
+
+        set_just_completed = False
+        workout_just_completed = False
+        feedback = ''
+
+        if exercise_running and exercise_engine.exercise and results and results.pose_landmarks:
+            res = exercise_engine.process_frame(frame, results.pose_landmarks.landmark)
+            if res.get('success'):
+                feedback = res.get('feedback') or ''
+                current_counter = exercise_engine.get_counter()
+                if exercise_goal > 0 and current_counter >= exercise_goal:
+                    sets_completed += 1
+                    set_just_completed = True
+                    avg_score = exercise_engine.exercise.avg_form_score if exercise_engine.exercise else 0
+                    exercise_engine.reset()
+                    if sets_completed >= sets_goal:
+                        exercise_running = False
+                        workout_just_completed = True
+                        duration = int(time.time() - workout_start_time) if workout_start_time else 0
+                        workout_logger.log_workout(
+                            exercise_type=current_exercise_type,
+                            sets=sets_completed,
+                            reps=sets_completed * exercise_goal,
+                            duration_seconds=duration,
+                            avg_form_score=avg_score
+                        )
+
+        ex_status = exercise_engine.get_status() if (exercise_running and exercise_engine.exercise) else {}
+        return jsonify({
+            'success': True,
+            'exercise_running': exercise_running,
+            'current_reps': exercise_engine.get_counter() if exercise_engine.exercise else 0,
+            'current_set': sets_completed + 1 if exercise_running else sets_completed,
+            'total_sets': sets_goal,
+            'rep_goal': exercise_goal,
+            'form_score': ex_status.get('form_score', 100),
+            'avg_form_score': ex_status.get('avg_form_score', 100),
+            'form_grade': ex_status.get('form_grade', 'A'),
+            'feedback': feedback,
+            'set_completed': set_just_completed,
+            'workout_completed': workout_just_completed,
+            'landmarks': landmarks
+        })
+
 
 if __name__ == '__main__':
     try:

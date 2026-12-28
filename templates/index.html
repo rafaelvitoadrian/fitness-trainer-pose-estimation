@@ -15,19 +15,36 @@
             <nav class="nav-links">
                 <a href="/video_analysis" class="nav-link">🎬 Video Analysis</a>
                 <a href="/dashboard" class="nav-link">📊 Dashboard</a>
+                <a href="/profile" class="nav-link">👤 Profile</a>
             </nav>
         </header>
         
         <div class="main-content">
             <div class="video-container">
-                <div id="video-placeholder" class="video-placeholder">
-                    <div class="placeholder-content">
-                        <div class="placeholder-icon">📹</div>
-                        <p>Click to start camera</p>
-                        <button id="start-camera-btn" class="btn primary-btn">Start Camera</button>
+                <div class="camera-toolbar">
+                    <div class="camera-mode-group">
+                        <label for="camera-mode">Camera:</label>
+                        <select id="camera-mode" class="camera-select">
+                            <option value="browser" selected>Browser Webcam (Recommended)</option>
+                            <option value="server">Host Server Camera (/dev/video0)</option>
+                        </select>
+                        <button id="flip-camera-btn" class="btn toolbar-btn" title="Switch Front/Back Camera" style="display: none;">🔄 Flip</button>
                     </div>
+                    <button id="voice-coach-btn" class="btn toolbar-btn voice-on" title="Toggle Voice Coach">🔊 Voice: ON</button>
                 </div>
-                <img id="video" src="" alt="Fitness Tracker Video Feed" style="display: none;">
+                <div class="video-stage">
+                    <div id="video-placeholder" class="video-placeholder">
+                        <div class="placeholder-content">
+                            <div class="placeholder-icon">📹</div>
+                            <p>Click to start camera (works on phone &amp; desktop)</p>
+                            <button id="start-camera-btn" class="btn primary-btn">Start Camera</button>
+                        </div>
+                    </div>
+                    <video id="browser-video" autoplay playsinline muted style="display: none;"></video>
+                    <canvas id="pose-canvas" style="display: none;"></canvas>
+                    <img id="video" src="" alt="Fitness Tracker Video Feed" style="display: none;">
+                    <div id="live-feedback" class="live-feedback hidden"></div>
+                </div>
             </div>
             
             <div class="controls">

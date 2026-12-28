@@ -1,28 +1,15 @@
-# Python
 __pycache__/
 *.py[cod]
 *$py.class
-*.so
-.Python
-env/
+.idea/
+.vscode/
 venv/
 .venv/
-ENV/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# Logs
-*.log
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Project specific
-output/
-data/*.db
+*.db
+*.sqlite
 *.sqlite3
+uploads/
+output/*.mp4
+output/*.webm
+*.log
+.DS_Store
