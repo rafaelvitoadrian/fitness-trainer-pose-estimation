@@ -17,10 +17,15 @@ internal class Journal(context:Context) {
         require(id=="sample" || sessionIdPattern.matches(id))
         return AtomicFile(File(folder,"$id.log"))
     }
+    private fun head(id:String):JSONObject? {
+        val f=file(id)
+        if(!f.baseFile.exists() && !File(f.baseFile.path+".bak").exists()) return null
+        return f.openRead().bufferedReader().use { JSONObject(it.readLine()) }
+    }
     // One atomic record. Listing history only reads the first line.
     @Synchronized fun index():List<JSONObject> = folder.listFiles().orEmpty()
-        .filter { it.extension=="log" }
-        .map { file(it.nameWithoutExtension).openRead().bufferedReader().use { r -> JSONObject(r.readLine()) } }
+        .map { it.name.removeSuffix(".bak") }.distinct().filter { it.endsWith(".log") }
+        .mapNotNull { head(it.removeSuffix(".log")) }
         .sortedByDescending { it.optLong("date") }
     @Synchronized fun get(id:String):JSONObject = file(id).openRead().bufferedReader().use {
         it.readLine()
@@ -37,7 +42,7 @@ internal class Journal(context:Context) {
     }
     @Synchronized fun save(w:Workout,remote:Boolean=false) {
         val id=w.data.s("id")
-        val old=index().find { it.s("id")==id }
+        val old=head(id)
         if(old?.optBoolean("deleted")==true) error("Sesi sudah dihapus.")
         val previous=old?.optLong("updated") ?: 0L
         val updated=if(remote) w.data.getLong("updated") else maxOf(previous+1,System.currentTimeMillis())
@@ -51,10 +56,23 @@ internal class Journal(context:Context) {
         if (connected && id!="sample") write(json("id" to id,"deleted" to true))
         else file(id).delete()
     }
-    fun reconcile(request:(String,String,JSONObject?)->JSONObject) {
+    fun reconcile(request:(String,String,JSONObject?)->JSONObject,
+                  cancelled:()->Boolean={false}, verified:()->Unit={}) {
         val remote=request("","GET",null)
+        // Check the entire index before uploading or applying any deletion.
+        for(id in remote.keys()) {
+            val row=remote.getJSONObject(id)
+            require(sessionIdPattern.matches(id) && row.s("id")==id)
+            require(!row.has("deleted") || row.get("deleted") is Boolean)
+            val revision=row.get("updated")
+            require(revision is Number && revision.toLong() in 0..8640000000000000L &&
+                revision.toDouble()==revision.toLong().toDouble() && (row.optBoolean("deleted") || revision.toLong()>0))
+        }
+        if(cancelled()) return
+        verified()
         val local=index().filter { it.s("id")!="sample" }.associateBy { it.s("id") }
         for(id in local.keys + remote.keys().asSequence().toList()) {
+            if(cancelled()) return
             require(sessionIdPattern.matches(id))
             val a=local[id]
             val b=remote.optJSONObject(id)
@@ -65,14 +83,25 @@ internal class Journal(context:Context) {
                     request("/$id","PUT",JSONObject(get(id),fields))
                 a==null || a.getLong("updated")<b.getLong("updated") -> {
                     val data=JSONObject(request("/$id","GET",null),fields)
+                    if(cancelled()) return
                     require(data.s("id")==id && data.getLong("updated")==b.getLong("updated"))
-                    require((data.optJSONArray("marks")?.length() ?: 0)<=4)
+                    require(!data.has("model") || data.s("model") in models)
+                    if(data.has("marks")) {
+                        val marks=data.getJSONArray("marks")
+                        require(marks.length()<=4)
+                        for(mark in marks.rows()) {
+                            require(mark.getDouble("x").isFinite() && mark.getDouble("y").isFinite() &&
+                                mark.getDouble("t").isFinite())
+                        }
+                    }
                     save(Workout(data),true)
                 }
             }
         }
     }
 }
+
+internal class SyncHttpError(val code:Int):java.io.IOException("HTTP $code")
 
 internal class Connection(server:String,private val token:String) {
     private val origin=URI(server.trim().trimEnd('/'))
@@ -102,7 +131,9 @@ internal class Connection(server:String,private val token:String) {
                 c.setFixedLengthStreamingMode(bytes.size)
                 c.outputStream.use { it.write(bytes) }
             }
-            check(!cancelled && c.responseCode in 200..299)
+            check(!cancelled)
+            val status=c.responseCode
+            if(status !in 200..299) throw SyncHttpError(status)
             if(method!="GET") return JSONObject()
             val buf=java.io.ByteArrayOutputStream()
             c.inputStream.use { input ->

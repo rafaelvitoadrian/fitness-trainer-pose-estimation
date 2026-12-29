@@ -1,4 +1,4 @@
-# Formlab 1.3
+# Formlab 1.3.1
 
 Studio analisis gerakan berbahasa Indonesia. Server dan mesin penilaian ditulis dalam Go. Android memakai Jetpack Compose dan memanggil mesin Go melalui JNI. Web memakai React 19 dan menjalankan mesin Go sebagai WebAssembly. MediaPipe Pose Landmarker Lite, Full atau Heavy membaca 33 titik tubuh. Model dan aset tersedia lokal. Aplikasi tidak mengirim video pengguna ke server.
 
@@ -8,9 +8,9 @@ Pilih latihan, beban tambahan, set dan target. **Riwayat** menampilkan perkemban
 
 ## Pasang di Android
 
-**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.3, sambungkan kembali ke server yang sama. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di 1.3. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
+**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.3.1, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.0, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
 
-1. Gunakan [**Formlab-1.3-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.3.0/Formlab-1.3-release.apk) pada Android 8.0 atau yang lebih baru. Ini APK uji, belum rilis Play Store. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
+1. Gunakan [**Formlab-1.3.1-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.3.1/Formlab-1.3.1-release.apk) pada Android 8.0 atau yang lebih baru. Rilis stabil ini tersedia langsung dari GitHub. Distribusi Play Store belum tersedia. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
 2. Buka APK dan izinkan pemasangan dari aplikasi pengunduh bila diminta. Matikan lagi izin pemasangan setelah selesai.
 3. Buka Formlab. Putar contoh, tekan salah satu repetisi, dan buka laporan. Izinkan kamera hanya ketika memakai kamera langsung. Menu unggah menggunakan pemilih berkas Android.
 4. Uji kamera depan dan belakang, video pribadi, simpan CSV, cetak PDF, lalu buka Riwayat. Nonaktifkan koneksi data untuk mengecek aset lokal. Ekspor WebM atau MP4 memerlukan codec perangkat yang kompatibel. Jika kamera ditolak, aktifkan di Setelan → Aplikasi → Formlab → Izin.
@@ -107,7 +107,7 @@ Untuk menandatangani release, set `FORMLAB_KEYSTORE` ke path absolut PKCS12 mili
 
 Data uji sintetis di `android/app/src/androidTest/assets/web-scores.json` mencakup 18 gerakan lengkap. Tes WebAssembly dan JNI membaca urutan titik dan waktu yang identik lalu memeriksa jumlah, satuan, skor serta grade. Data sintetis menguji konsistensi dan belum membuktikan akurasi pada rekaman pengguna.
 
-Tes Android pada emulator khusus yang boleh dinonaktifkan koneksinya dapat dijalankan melalui `./android/emulator.sh` setelah build. Skrip mematikan Wi-Fi dan data seluler emulator. Untuk uji web tiap model, jalankan `MODEL=full node web/live-test.mjs`, ganti dengan `lite` dan `heavy` sesuai kebutuhan.
+Tes Android pada emulator khusus yang boleh dinonaktifkan koneksinya dapat dijalankan melalui `./android/emulator.sh` setelah build. Skrip mematikan Wi-Fi dan data seluler emulator. Tes integrasi memakai OpenSSL, ADB reverse dan server Go lokal dengan sertifikat uji sekali pakai. Sertifikat hanya dipercaya dalam proses tes. Data dan kunci uji terpisah dari akun pengguna. Untuk uji web tiap model, jalankan `MODEL=full node web/live-test.mjs`, ganti dengan `lite` dan `heavy` sesuai kebutuhan.
 
 API opsional tersedia di `GET /health`, `GET /api/exercises`, dan `POST /api/analyze`. Endpoint terakhir menerima JSON berisi `exercise`, `ratio` (lebar/tinggi), dan `frames`. Setiap frame berisi `t` dalam detik yang selalu naik serta `p` berupa maksimal 33 titik [x,y,visibility,z] ternormalisasi. Kirim daftar kosong untuk pose hilang. Batas server 8 MiB dan 4.000 frame. Browser menjalankan analisis lokal.
 

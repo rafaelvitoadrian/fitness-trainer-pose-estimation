@@ -1,10 +1,10 @@
-# Sinkronisasi Formlab 1.2
+# Sinkronisasi Formlab 1.3.1
 
 ## Pakai hanya di HP
 
-**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.3, sambungkan kembali ke server yang sama. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di 1.3. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
+**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.3.1, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.0, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
 
-Pasang Formlab-1.3-release.apk di Android 8+. Pilih **Mulai kamera**, gerakan, model (Lite, Full atau Heavy), beban tambahan (0 untuk latihan tanpa beban), set dan target. Izinkan kamera. Ketuk **Selesai** untuk menyimpan lebih awal. Gunakan **Unggah video** untuk menganalisis rekaman pribadi hingga tiga menit langsung di HP. Analisis tetap bekerja dalam mode pesawat. Riwayat memutar ulang kerangka. Simpan ekspor video sebelum meninggalkan sesi bila ingin menyimpan video beranotasi.
+Pasang Formlab-1.3.1-release.apk di Android 8+. Pilih **Mulai kamera**, gerakan, model (Lite, Full atau Heavy), beban tambahan (0 untuk latihan tanpa beban), set dan target. Izinkan kamera. Ketuk **Selesai** untuk menyimpan lebih awal. Gunakan **Unggah video** untuk menganalisis rekaman pribadi hingga tiga menit langsung di HP. Analisis tetap bekerja dalam mode pesawat. Riwayat memutar ulang kerangka. Simpan ekspor video sebelum meninggalkan sesi bila ingin menyimpan video beranotasi.
 
 APK memuat seluruh model. Gunakan Lite dahulu dan coba Full atau Heavy jika HP tetap lancar. Perekaman kamera di Android memakai CameraX. Perangkat dengan batas aliran kamera dapat hanya menyimpan pose. APK release menggunakan ID terpisah dari debug 1.1. Untuk membawa sesi lama, hubungkan kedua aplikasi ke server versi 1.2 sebelum menghapus aplikasi lama.
 
@@ -45,9 +45,9 @@ Akses web dari komputer itu melalui `http://localhost:8080`. APK memerlukan HTTP
 
 ## Image gabungan atau terpisah
 
-Image `ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:latest` memuat web dan server Go dalam satu container. Paket ini paling sederhana untuk pemakaian pribadi. Untuk pengguna 1.1, perbarui juga Caddyfile agar permintaan Full dan Heavy diizinkan.
+Image `ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.3.1` memuat web dan server Go dalam satu container. Paket ini paling sederhana untuk pemakaian pribadi. Untuk pengguna 1.1, perbarui juga Caddyfile agar permintaan Full dan Heavy diizinkan.
 
-Jika ingin memperbarui backend dan web secara terpisah, gunakan file tambahan `split.yaml` pada setiap perintah Compose. Caddy meneruskan `/api/sessions`, `/api/exercises` dan `/health` ke tag `server` dan permintaan aset ke tag `web`. Keduanya berada pada satu domain HTTPS. Volume sesi tetap sama.
+Jika ingin memperbarui backend dan web secara terpisah, gunakan file tambahan `split.yaml` pada setiap perintah Compose. Caddy meneruskan `/api/sessions`, `/api/exercises` dan `/health` ke tag `server-v1.3.1` dan permintaan aset ke tag `web-v1.3.1`. Keduanya berada pada satu domain HTTPS. Volume sesi tetap sama.
 
 ```sh
 docker compose -f compose.yaml -f split.yaml pull

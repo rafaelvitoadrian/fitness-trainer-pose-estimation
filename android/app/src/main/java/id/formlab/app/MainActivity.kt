@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
     internal var journalPage by mutableStateOf(false)
     internal var progress by mutableStateOf<String?>(null)
     internal var syncStatus by mutableStateOf("")
+    internal var connected by mutableStateOf(false)
+    internal var syncing by mutableStateOf(false)
     internal var profile by mutableStateOf("")
     internal var exercise by mutableStateOf("bicep_curl")
     internal var model by mutableStateOf("lite")
@@ -155,23 +157,47 @@ class MainActivity : ComponentActivity() {
     internal fun disconnect() {
         connection?.disconnect(); syncJob?.cancel(); connection=null
         prefs.edit().remove("server").remove("key").apply()
-        syncStatus=""; rerun=false
+        connected=false; syncing=false; syncStatus=""; rerun=false
     }
-    internal fun sync() {
-        val server=prefs.getString("server",null) ?: return
+    internal fun sync(address:String?=null, key:String?=null) {
         if(syncJob?.isActive==true) { rerun=true; return }
-        val conn=Connection(server,prefs.getString("key","")!!)
+        val server=address ?: prefs.getString("server",null) ?: return
+        val token=key ?: prefs.getString("key",null) ?: return
+        val conn=runCatching { Connection(server,token) }.getOrElse {
+            syncStatus="Gunakan alamat HTTPS tanpa jalur dan kunci minimal 32 karakter."
+            return
+        }
         connection=conn
+        syncing=true
         syncJob=lifecycleScope.launch {
-            do {
-                rerun=false; syncStatus="Menyinkronkan…"
-                try {
-                    withContext(Dispatchers.IO){journal.reconcile(conn::request)}
-                    syncStatus="Tersinkron · "+java.time.LocalTime.now().toString().take(5)
-                } catch(e:CancellationException) { throw e }
-                catch(_:Exception) { if(!conn.cancelled) syncStatus="Belum tersinkron. Periksa koneksi dan kunci." }
-                refresh()
-            } while(rerun && isActive)
+            try {
+                do {
+                    rerun=false
+                    syncStatus="Menyinkronkan…"
+                    try {
+                        withContext(Dispatchers.IO) {
+                            journal.reconcile(conn::request, cancelled={conn.cancelled}, verified={
+                                runOnUiThread {
+                                    if(connection===conn && !conn.cancelled && !connected) {
+                                        prefs.edit().putString("server",server).putString("key",token).apply()
+                                        connected=true
+                                    }
+                                }
+                            })
+                        }
+                        syncStatus="Tersinkron · "+java.time.LocalTime.now().toString().take(5)
+                    } catch(e:CancellationException) { throw e }
+                    catch(e:Exception) {
+                        if(!conn.cancelled) syncStatus=when((e as? SyncHttpError)?.code) {
+                            401 -> "Kunci ditolak. Periksa kunci pribadi."
+                            503 -> "Sinkronisasi belum aktif di server."
+                            409 -> "Sesi berubah di server. Sinkronkan lagi."
+                            else -> "Belum tersinkron. Periksa koneksi dan alamat server."
+                        }
+                    }
+                    refresh()
+                } while(rerun && isActive && connected)
+            } finally { if(connection===conn) syncing=false }
         }
     }
     private fun config()=json("id" to sessionId(),"exercise" to exercise,
@@ -276,6 +302,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         recordings.listFiles()?.forEach {it.delete()}
+        connected=prefs.contains("server")
         profile=prefs.getString("name","Atlet")!!
         model=prefs.getString("model","lite")!!
         setContent { App(this) }

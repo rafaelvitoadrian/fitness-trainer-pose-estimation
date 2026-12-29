@@ -127,25 +127,19 @@ import kotlinx.coroutines.launch
 @Composable private fun SyncForm(a:MainActivity) {
     var server by remember {mutableStateOf(a.prefs.getString("server","")!!)}
     var token by remember {mutableStateOf("")}
-    var connected by remember {mutableStateOf(a.prefs.contains("server"))}
+    val connected=a.connected
     Note("Opsional. Sinkronkan sesi, pengaturan latihan, dan titik tubuh ke server pribadi. Video asli serta profil tetap di perangkat.")
-    OutlinedTextField(server,{server=it},singleLine=true,label={Text("Alamat HTTPS")},enabled=!connected)
-    if(!connected) OutlinedTextField(token,{token=it},label={Text("Kunci pribadi")},singleLine=true,
+    OutlinedTextField(server,{server=it},singleLine=true,label={Text("Alamat HTTPS")},enabled=!connected && !a.syncing)
+    if(!connected) OutlinedTextField(token,{token=it},enabled=!a.syncing,label={Text("Kunci pribadi")},singleLine=true,
         visualTransformation=PasswordVisualTransformation())
     if(a.syncStatus.isNotEmpty()) Text(a.syncStatus)
-    Action(if(connected) "Sinkronkan sekarang" else "Hubungkan",bright=true) {
-        if(!connected) {
-            if(runCatching { Connection(server,token.trim()) }.isFailure) {
-                a.toast("Gunakan alamat HTTPS tanpa jalur dan kunci minimal 32 karakter.")
-                return@Action
-            }
-            a.prefs.edit().putString("server",server.trim()).putString("key",token.trim()).apply()
-            token=""; connected=true
-        }
-        a.sync()
+    Action(if(connected) "Sinkronkan sekarang" else "Hubungkan",bright=true,enabled=!a.syncing) {
+        if(connected) a.sync() else a.sync(server.trim(),token.trim())
     }
-    if(connected) {
-        TextButton(onClick={a.disconnect();connected=false}) {Text("Putuskan koneksi")}
+    if(connected || a.syncing) {
+        TextButton(onClick={a.disconnect(); token=""}) {
+            Text(if(connected) "Putuskan koneksi" else "Batalkan")
+        }
         Note("Memutus koneksi menghapus kunci di HP. Riwayat tetap tersimpan.")
     }
 }
