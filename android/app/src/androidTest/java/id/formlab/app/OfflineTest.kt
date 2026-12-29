@@ -1,6 +1,5 @@
 package id.formlab.app
 
-import android.Manifest
 import android.net.Uri
 import org.json.JSONObject
 import org.json.JSONArray
@@ -138,7 +137,6 @@ class OfflineTest {
     }
 
     @Test fun cameraAndStudioShareSession() {
-        device.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.CAMERA)
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
             fun until(desc:String,check:(MainActivity)->Boolean) {
                 repeat(120) {

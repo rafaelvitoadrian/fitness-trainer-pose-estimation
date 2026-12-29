@@ -53,6 +53,20 @@ internal fun ImageProxy.upright(): Bitmap {
     return upright
 }
 
+// getScaledFrameAtTime is API 27+. Android 8.0 still supports closest-frame
+// extraction. Scale its decoded image to the same bounds before inference.
+internal fun MediaMetadataRetriever.frameAt(us:Long,maxWidth:Int,maxHeight:Int):Bitmap? {
+    if(android.os.Build.VERSION.SDK_INT>=27)
+        return getScaledFrameAtTime(us,MediaMetadataRetriever.OPTION_CLOSEST,maxWidth,maxHeight)
+    val original=getFrameAtTime(us,MediaMetadataRetriever.OPTION_CLOSEST) ?: return null
+    val scale=minOf(maxWidth.toDouble()/original.width,maxHeight.toDouble()/original.height,1.0)
+    if(scale==1.0) return original
+    val scaled=Bitmap.createScaledBitmap(original,round(original.width*scale).toInt().coerceAtLeast(1),
+        round(original.height*scale).toInt().coerceAtLeast(1),true)
+    if(scaled!==original) original.recycle()
+    return scaled
+}
+
 internal fun readGallery(context: Context, uri: Uri, variant: String, samples: Int,
                          cancelled: () -> Boolean, deliver: (JSONArray) -> Unit) {
     val video = MediaMetadataRetriever()
@@ -62,7 +76,7 @@ internal fun readGallery(context: Context, uri: Uri, variant: String, samples: I
             var chunk = JSONArray()
             for (i in 0 until samples) {
                 if (cancelled()) return
-                val bitmap = video.getScaledFrameAtTime(i * 100000L, MediaMetadataRetriever.OPTION_CLOSEST, 960, 960)
+                val bitmap = video.frameAt(i * 100000L, 960, 960)
                 val p = bitmap?.let { engine.detect(it, i * 100L) } ?: JSONArray()
                 chunk.put(JSONObject().put("t", i / 10.0).put("p", p))
                 if (chunk.length() == 6 || i == samples - 1) {

@@ -88,7 +88,7 @@ internal class CameraSession(
                 val camera = future.get()
                 provider = camera
                 val lens = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-                val rotation = preview.display?.rotation ?: 0
+                val rotation = preview.display?.rotation ?: android.view.Surface.ROTATION_0
                 val view = Preview.Builder().setTargetRotation(rotation).build()
                 view.setSurfaceProvider(preview.surfaceProvider)
                 val stream = ImageAnalysis.Builder().setTargetRotation(rotation)

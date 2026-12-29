@@ -49,7 +49,7 @@ internal fun movie(context:Context,file:File,type:String,w:Workout,opt:Options,p
                 else {
                     progress(frame*100/count)
                     val t=pts/1000000.0
-                    val bitmap=requireNotNull(video.getScaledFrameAtTime(pts,MediaMetadataRetriever.OPTION_CLOSEST,width,height))
+                    val bitmap=requireNotNull(video.frameAt(pts,width,height))
                     canvas.drawBitmap(bitmap,null,Rect(0,0,width,height),brush)
                     bitmap.recycle()
                     canvas.pose(w,t,width.toFloat(),height.toFloat(),opt)
