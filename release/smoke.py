@@ -35,6 +35,9 @@ def tap(label):
                         return
         except (ET.ParseError,subprocess.SubprocessError):
             pass
+        if label=="Lihat laporan":
+            adb("shell","input","swipe","480","1900","480","1270","500")
+            screen("summary")
         sleep(1)
     raise RuntimeError("Control not found: "+label)
 
@@ -64,8 +67,13 @@ tap("Tutup")
 tap("Panduan")
 screen("guide")
 tap("Tutup")
+sleep(2)
 adb("shell","input","swipe","540","1830","540","970","500")
 screen("summary")
 tap("Lihat laporan")
 screen("report")
+tap("Tutup")
+sleep(2)
+adb("shell","input","swipe","540","1790","540","810","400")
+screen("reps")
 print("Signed APK offline start, CameraX, stop and history OK")
