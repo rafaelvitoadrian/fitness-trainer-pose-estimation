@@ -307,6 +307,12 @@ class OfflineTest {
             assertEquals(19,Workout(j.get(id)).reps.size)
             assertTrue(log.readText().startsWith("v1."))
             assertFalse(log.readText().contains("bicep_curl"))
+            val body=log.readLines()[1]
+            assertTrue(runCatching {DeviceVault.decrypt("sessions:wrong",body)}.isFailure)
+            val damaged=android.util.Base64.decode(body,android.util.Base64.NO_WRAP)
+            damaged[90]=(damaged[90].toInt() xor 1).toByte()
+            assertTrue(runCatching {DeviceVault.decrypt("sessions:$id",
+                android.util.Base64.encodeToString(damaged,android.util.Base64.NO_WRAP))}.isFailure)
             val bytes=Backup.create("kata-sandi-uji",j,prefs)
             j.delete(id,false)
             assertTrue(Backup.restore(bytes.inputStream(),"kata-sandi-uji",j,prefs)>=1)

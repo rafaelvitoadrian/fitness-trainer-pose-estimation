@@ -9,6 +9,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 internal object DeviceVault {
     private const val alias="formlab-private-v1"
@@ -22,19 +23,43 @@ internal object DeviceVault {
             generateKey()
         }
     }
+    // Envelope encryption keeps large media landmark arrays out of the
+    // Keystore IPC path on Android 8. Only the 32-byte record key goes
+    // through AndroidKeyStore. Both layers authenticate the record name.
+    private fun crypt(mode:Int,secret:SecretKey,aad:ByteArray,bytes:ByteArray):ByteArray {
+        val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+        if(mode==Cipher.ENCRYPT_MODE){
+            cipher.init(mode,secret)
+            cipher.updateAAD(aad)
+            check(cipher.iv.size==12)
+            return cipher.iv+cipher.doFinal(bytes)
+        }
+        require(bytes.size>=28)
+        cipher.init(mode,secret,GCMParameterSpec(128,bytes.copyOfRange(0,12)))
+        cipher.updateAAD(aad)
+        return cipher.doFinal(bytes.copyOfRange(12,bytes.size))
+    }
+    private const val envelopeSize=12+32+16
     fun encrypt(field:String,value:String):String {
-        val c=Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.ENCRYPT_MODE,key)
-        c.updateAAD(field.toByteArray())
-        check(c.iv.size==12)
-        return Base64.encodeToString(c.iv+c.doFinal(value.toByteArray()),Base64.NO_WRAP)
+        val aad=field.toByteArray()
+        val raw=ByteArray(32).also { random.nextBytes(it) }
+        try {
+            val wrapped=crypt(Cipher.ENCRYPT_MODE,key,aad,raw)
+            check(wrapped.size==envelopeSize)
+            val data=crypt(Cipher.ENCRYPT_MODE,SecretKeySpec(raw,"AES"),aad,value.toByteArray())
+            return Base64.encodeToString(wrapped+data,Base64.NO_WRAP)
+        } finally {raw.fill(0)}
     }
     fun decrypt(field:String,value:String):String {
         val bytes=Base64.decode(value,Base64.NO_WRAP)
-        val c=Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.DECRYPT_MODE,key,GCMParameterSpec(128,bytes,0,12))
-        c.updateAAD(field.toByteArray())
-        return c.doFinal(bytes,12,bytes.size-12).decodeToString()
+        require(bytes.size>=envelopeSize+28)
+        val aad=field.toByteArray()
+        val raw=crypt(Cipher.DECRYPT_MODE,key,aad,bytes.copyOfRange(0,envelopeSize))
+        try {
+            require(raw.size==32)
+            return crypt(Cipher.DECRYPT_MODE,SecretKeySpec(raw,"AES"),aad,
+                bytes.copyOfRange(envelopeSize,bytes.size)).decodeToString()
+        } finally {raw.fill(0)}
     }
 }
 
