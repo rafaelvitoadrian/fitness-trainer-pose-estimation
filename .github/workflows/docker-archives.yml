@@ -60,13 +60,23 @@ jobs:
             [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
             docker pull --platform "linux/$ARCH" "$target" | tee pull.log
             grep -Fx "Digest: $digest" pull.log
-            test "$(docker image inspect "$target" --format '{{.Architecture}}')" = "$ARCH"
+            test "$(docker image inspect --platform "linux/$ARCH" "$target" --format '{{.Architecture}}')" = "$ARCH"
             refs+=("$target")
           done
           archive="Formlab-${TAG#v}-docker-linux-$ARCH.tar.gz"
-          docker image save "${refs[@]}" | gzip -2 > "$archive"
-          gzip -t "$archive"
-          tar -xOzf "$archive" manifest.json | jq -e 'length == 3 and all(.[]; (.RepoTags|length) > 0 and (.Layers|length)>0)'
+          docker image save --platform "linux/$ARCH" "${refs[@]}" | gzip -2 > "$archive"
+          python3 - "$archive" "$ARCH" "${refs[@]}" <<'PYTHON'
+          import json, sys, tarfile
+          archive, arch, *refs = sys.argv[1:]
+          with tarfile.open(archive) as tar:
+              manifest = json.load(tar.extractfile("manifest.json"))
+              assert len(manifest) == 3, manifest
+              assert sorted(tag for row in manifest for tag in row["RepoTags"]) == sorted(refs)
+              for row in manifest:
+                  config = json.load(tar.extractfile(row["Config"]))
+                  assert config["architecture"] == arch, config["architecture"]
+                  assert row["Layers"] and all(tar.getmember(layer).size for layer in row["Layers"])
+          PYTHON
       - uses: actions/upload-artifact@v4
         with:
           name: docker-archive-${{ matrix.arch }}
