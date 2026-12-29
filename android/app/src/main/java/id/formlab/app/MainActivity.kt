@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.print.PrintManager
 import android.util.Base64
+import android.view.ViewGroup.LayoutParams
 import android.view.WindowManager
 import android.webkit.*
 import android.widget.Toast
@@ -143,6 +144,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         recordings.listFiles()?.forEach { it.delete() }
         studio = WebView(this).apply {
+            // A wrap-content WebView can report a zero CSS viewport height inside AndroidView.
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
@@ -168,7 +171,7 @@ class MainActivity : ComponentActivity() {
                     return true
                 }
             }
-            loadUrl("$ORIGIN/")
+            post { if (!isDestroyed) loadUrl("$ORIGIN/") }
         }
         setContent {
             val inCamera = active != null

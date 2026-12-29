@@ -53,6 +53,9 @@ class OfflineTest {
                 waitUntil(label) { js("!!Array.from(document.querySelectorAll('button')).find(b=>b.innerText.trim()==='$label')")=="true" }
                 js("Array.from(document.querySelectorAll('button')).find(b=>b.innerText.trim()==='$label').click()")
             }
+            waitUntil("Visible video preview") {
+                js("document.querySelector('.screen')?.offsetHeight > 100")=="true"
+            }
             click("Mulai kamera")
             fun screenshot(name:String) {
                 Thread.sleep(550)
@@ -66,7 +69,9 @@ class OfflineTest {
                 js("""(() => {
                   const panel = document.querySelector('dialog[open] .inner');
                   if(!panel || getComputedStyle(panel).opacity !== '1') return false;
-                  const r=panel.getBoundingClientRect();
+                  const r=panel.closest('dialog').getBoundingClientRect();
+                  if (r.height < 120 || r.bottom > innerHeight) return false;
+                  if (!panel.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))) return false;
                   return r.width > 200 && r.top >= 0 && r.top < innerHeight &&
                     document.querySelectorAll('dialog input[name=model]').length === 3;
                 })()""")=="true"

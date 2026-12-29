@@ -1203,11 +1203,19 @@ small.failure {
 .android .shade {
   backdrop-filter: none;
 }
-.android dialog[open] {
-  color-scheme: light;
-  margin: auto;
-  max-height: 92dvh;
-  overflow-y: auto;
+@media screen {
+  .android .screen {
+    flex: 1 0 auto;
+  }
+  .android .film {
+    flex-shrink: 0;
+  }
+  .android dialog[open] {
+    color-scheme: light;
+    margin: auto;
+    max-height: calc(100% - 32px);
+    overflow-y: auto;
+  }
 }
 .android .models span {
   min-height: 48px;

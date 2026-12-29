@@ -828,7 +828,9 @@ function App({ rules }) {
                     className="film"
                     style={{
                       aspectRatio: ratio,
-                      width: "min(100%, " + ratio * 62 + "vh)",
+                      width: window.Formlab
+                        ? "min(100%, " + ratio * 560 + "px)"
+                        : "min(100%, " + ratio * 62 + "vh)",
                     }}
                     onClick={(e) => {
                       if (measure) addMark(e);
