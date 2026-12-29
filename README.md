@@ -1,4 +1,4 @@
-# Formlab 1.3.2
+# Formlab 1.4.0
 
 [**Unduh APK stabil**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/latest) · [Status pengujian](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/actions/workflows/docker-publish.yml) · [CI/CD dan rilis Android](release/README.md) · [Uji di HP](release/Checklist.md)
 
@@ -8,11 +8,20 @@ Studio analisis gerakan berbahasa Indonesia. Server dan mesin penilaian ditulis 
 
 Pilih latihan, beban tambahan, set dan target. **Riwayat** menampilkan perkembangan tujuh hari dan filter per gerakan. Android dapat digunakan sepenuhnya offline. Untuk memakai riwayat yang sama di web dan HP, ikuti [panduan sinkronisasi dengan Docker dan HTTPS](deploy/README.md). Kirim hanya data pose dan rincian sesi pribadi ke server yang Anda kelola. Sinkronisasi nonaktif secara bawaan. Setiap server memakai satu kunci pribadi untuk semua perangkat pemiliknya.
 
+## Pelatih offline · Sprint 6 dan 7
+
+- **Kalibrasi seluruh tubuh** aktif secara bawaan pada kamera. Mesin memeriksa wajah, bahu, siku, pergelangan tangan, pinggul, lutut dan pergelangan kaki. Untuk tampilan samping, satu sisi yang terlihat cukup. Tahan posisi sekitar 0,6 detik di tengah bingkai. Kalibrasi menilai pembingkaian dan kestabilan pada awal sesi. Pengukuran panjang fisik tetap memerlukan acuan. Jika kamera hanya bisa menangkap tubuh bagian atas, matikan kalibrasi untuk latihan yang sesuai.
+- **Auto** mengukur waktu pemrosesan Lite pada kamera atau video. Setelah satu sampel pemanasan, persentil ke-75 dari enam sampel menentukan Heavy hingga 16 ms, Full hingga 42 ms, atau Lite selebihnya. Pemilihan dilakukan sekali saat mulai. Pilih Lite manual jika HP panas. Opsi **Tampilkan performa** menampilkan FPS analisis, waktu inferensi, memori heap dan baterai jika didukung. Android 10+ juga menampilkan status termal sistem bila tersedia. Browser umumnya tidak menyediakan suhu.
+- **Suara bahasa Indonesia** bersifat opsional. Aplikasi memutar 32 klip WAV lokal yang dibuat dengan eSpeak NG 1.52 bahasa Indonesia. Teks ada di `web/coach-lines.json`. Tidak perlu memasang suara sistem atau memberikan izin mikrofon. Koreksi warna dilengkapi teks. Saran setelah set menggunakan komponen teknik dengan nilai rata-rata terendah di bawah 80.
+- **Pengenalan otomatis** membandingkan siklus gerakan dengan 18 aturan di perangkat. Hasilnya saran, tanpa mengganti target dan nilai secara diam-diam. Gerakan dengan pola sendi mirip, terutama dua jenis curl, bisa tertukar. Gunakan **Hitung ulang** bila saran sesuai lalu simpan sebagai sesi baru. Tidak ada jaminan klasifikasi untuk semua gerakan. Pengujian sampel dan data sintetis tidak mengukur akurasi pada populasi umum.
+- **Web offline** memerlukan satu kali kunjungan melalui HTTPS atau localhost. Tunggu keterangan **Siap offline** di pilihan model. Cache hanya memuat aset statis. Pembaruan server perlu [Caddyfile terbaru](deploy/Caddyfile). Sinkronisasi lintas perangkat memerlukan koneksi. Android memiliki semua aset sejak instalasi.
+- Evaluator menambahkan `Recognized`, `Uncertain` dan `RecognitionFraction` untuk mengukur kecocokan jenis latihan terhadap label independen. Gunakan [checklist pengujian fisik](release/Checklist.md) untuk validasi perangkat.
+
 ## Pasang di Android
 
-**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.3.2, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.0 atau 1.3.1, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
+**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.4.0, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.x, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
 
-1. Gunakan [**Formlab-1.3.2-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.3.2/Formlab-1.3.2-release.apk) untuk Android 9 ke atas. **Khusus Android 8.0 atau 8.1**, gunakan [Formlab-1.3.2-Android8.apk](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.3.2/Formlab-1.3.2-Android8.apk). Rilis stabil ini tersedia langsung dari GitHub. Distribusi Play Store belum tersedia. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
+1. Gunakan [**Formlab-1.4.0-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.4.0/Formlab-1.4.0-release.apk) untuk Android 9 ke atas. **Khusus Android 8.0 atau 8.1**, gunakan [Formlab-1.4.0-Android8.apk](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.4.0/Formlab-1.4.0-Android8.apk). Rilis stabil ini tersedia langsung dari GitHub. Distribusi Play Store belum tersedia. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
 2. Buka APK dan izinkan pemasangan dari aplikasi pengunduh bila diminta. Matikan lagi izin pemasangan setelah selesai.
 3. Buka Formlab. Putar contoh, tekan salah satu repetisi, dan buka laporan. Izinkan kamera hanya ketika memakai kamera langsung. Menu unggah menggunakan pemilih berkas Android.
 4. Uji kamera depan dan belakang, video pribadi, simpan CSV, cetak PDF, lalu buka Riwayat. Nonaktifkan koneksi data untuk mengecek aset lokal. Ekspor WebM atau MP4 memerlukan codec perangkat yang kompatibel. Jika kamera ditolak, aktifkan di Setelan → Aplikasi → Formlab → Izin.
@@ -38,14 +47,14 @@ Kamera Android membatasi analisis hingga sekitar sepuluh sampel per detik. Kamer
 Untuk Linux AMD64 dan ARM64 gunakan image yang sama. Docker memilih arsitektur saat mengunduh.
 
 ```sh
-docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.3.2
+docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.4.0
 ```
 
 Buka **http://localhost:8080**. Cek `http://localhost:8080/health`. Jalankan hanya satu varian. Kamera browser memerlukan localhost atau HTTPS tepercaya. IP LAN melalui HTTP biasanya tidak bisa memakai kamera. Perintah ini menjalankan mode lokal. Untuk akses HP gunakan [konfigurasi HTTPS](deploy/README.md). Docker tidak perlu akses ke kamera host.
 
 ## Gunakan Studio
 
-- Pilih latihan yang sesuai sebelum merekam atau mengunggah. Mesin menilai latihan yang dipilih dan tidak mengenali jenis latihan secara otomatis. Durasi maksimal 180 detik. Untuk kompatibilitas gunakan MP4 H.264. Pengambilan sampel video dilakukan tiap 100 ms dengan waktu media. Kamera memakai jam monoton.
+- Pilih latihan yang sesuai sebelum merekam atau mengunggah. Mesin mendeteksi pola gerak dan menawarkan hitung ulang jika ada pola lain yang lebih cocok. Jenis latihan yang Anda pilih tetap menjadi dasar penilaian sampai Anda mengonfirmasi perubahan. Durasi maksimal 180 detik. Untuk kompatibilitas gunakan MP4 H.264. Pengambilan sampel video dilakukan tiap 100 ms dengan waktu media. Kamera memakai jam monoton.
 - Rekam satu orang dari posisi kamera tetap setinggi pinggul. Usahakan semua sendi terlihat. Mulai dengan ekstensi penuh untuk squat, curl, push up, dan deadlift. Deadlift dimulai berdiri, turun, lalu berdiri lagi. Shoulder press dimulai dengan siku menekuk. Latihan yang dilihat dari samping perlu satu sisi tubuh yang jelas.
 - Ketuk kartu repetisi untuk menuju puncak gerak, melihat bagian skor, memutar ulang dan mengekspor GIF pose. Label sudut mengikuti sendi utama. Menu grafik memilih siku, lutut atau kemiringan badan terhadap vertikal. Punggung diwakili garis bahu–pinggul, bukan pengukuran kelengkungan tulang belakang.
 - Di Android gunakan **Bandingkan** di bawah video. Tombol lapisan pertama menampilkan simulasi sudut sasaran 2D sepanjang repetisi. Tekanan kedua menampilkan repetisi lain dengan skor tertinggi pada sisi yang sama, bila tersedia. Tekanan ketiga menonaktifkan lapisan. Simulasi geometris ini belum dikalibrasi oleh pelatih dan tidak menyatakan postur ideal seseorang.

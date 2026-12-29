@@ -56,6 +56,9 @@ type Reading struct {
 	Valid                    bool
 }
 type Report struct {
+	Coach             *Feedback `json:",omitempty"`
+	Detected          string    `json:",omitempty"`
+	Advice            []Advice  `json:",omitempty"`
 	Reps              []Rep
 	Score             *int
 	Grade, Unit, Hint string
@@ -287,6 +290,7 @@ func result(r Rule, side string, start, end, peak, low float64, m []float64, w [
 }
 
 type Session struct {
+	coach                   *Coach
 	rule                    Rule
 	ratio, last, hold, prev float64
 	cycles                  [2]cycle
@@ -417,12 +421,26 @@ func (s *Session) Result() Report {
 // Push returns just the latest reading and the reps added since the last call.
 func (s *Session) Push(f Frame) (Report, error) {
 	start := len(s.out.Reps)
+	var feedback Feedback
+	if s.coach != nil {
+		if f.T < 0 || f.T <= s.last || len(f.P) > 33 {
+			return Report{}, errors.New("urutan frame tidak valid")
+		}
+		feedback = s.coach.calibration(f)
+		if !feedback.Ready {
+			f.P = nil
+		}
+	}
 	if err := s.step(f); err != nil {
 		return Report{}, err
 	}
 	out := s.Result()
 	out.Readings = out.Readings[len(out.Readings)-1:]
 	out.Reps = out.Reps[start:]
+	if s.coach != nil {
+		fb := s.coach.guide(s, f, out, feedback)
+		out.Coach = &fb
+	}
 	return out, nil
 }
 func Analyze(req Request) (Report, error) {

@@ -17,16 +17,16 @@ android {
         minSdk (oreo ? 26 : 28)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         targetSdk 35
-        versionCode (oreo ? 7 : 8)
-        versionName '1.3.2'
+        versionCode (oreo ? 9 : 10)
+        versionName '1.4.0'
     }
     buildTypes { debug { applicationIdSuffix '.debug' } }
     sourceSets.main.assets.srcDirs = ['build/generated/offline']
     sourceSets.main.jniLibs.srcDirs = ['build/generated/native']
-    androidResources { noCompress += ['task','mp4'] }
+    androidResources { noCompress += ['task','mp4','wav'] }
 }
 tasks.register('offlineAssets', Sync) {
-    from('../../web/public') { include '*.task', '*.mp4' }
+    from('../../web/public') { include '*.task', '*.mp4', 'coach/*.wav' }
     from('../../web/src') { include 'sample.json' }
     into 'build/generated/offline'
 }

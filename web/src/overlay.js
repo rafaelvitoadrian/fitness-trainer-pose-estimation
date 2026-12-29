@@ -18,8 +18,14 @@ const bones = [
   [27, 31],
   [28, 32],
 ];
-function draw(ctx, p, w, h, ghost) {
-  let color = ghost ? "#73eaff" : "#c6ff54";
+function draw(ctx, p, w, h, ghost, level) {
+  let color = ghost
+    ? "#73eaff"
+    : level === "warn"
+      ? "#ff9955"
+      : level === "frame"
+        ? "#79dcff"
+        : "#c6ff54";
   ctx.lineWidth = (3 * w) / 920;
   ctx.strokeStyle = color;
   ctx.setLineDash(ghost ? [6, 4] : []);
@@ -122,7 +128,7 @@ function target(opt, w, h) {
 export function paint(ctx, opt, w, h) {
   const { frames, report, t, visible, ghost, marks = [], joint } = opt;
   const index = pos(frames, t),
-    p = frames[index]?.p || [],
+    p = opt.livePoints || frames[index]?.p || [],
     read = report.Readings[index];
   ctx.save();
   if (ghost)
@@ -134,7 +140,7 @@ export function paint(ctx, opt, w, h) {
       true,
     );
   if (visible && p.length) {
-    draw(ctx, p, w, h, false);
+    draw(ctx, p, w, h, false, report.Coach?.Level);
     if (read?.Valid) {
       let jointIndex = {
         elbow: 13,

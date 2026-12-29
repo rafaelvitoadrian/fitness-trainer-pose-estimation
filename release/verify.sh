@@ -17,4 +17,7 @@ grep -Fxq "sdkVersion:'$min'" <<<"$info"
 for name in pose.task pose-full.task pose-heavy.task; do
   unzip -p "$apk" "assets/$name" | cmp - "web/public/$name"
 done
+for cue in web/public/coach/*.wav; do
+  unzip -p "$apk" "assets/coach/${cue##*/}" | cmp - "$cue"
+done
 echo "Verified $apk (minSdk $min)"

@@ -33,7 +33,7 @@ private val links = listOf(11 to 12,11 to 13,13 to 15,12 to 14,14 to 16,11 to 23
     23 to 24,23 to 25,24 to 26,25 to 27,26 to 28,27 to 31,28 to 32)
 
 @Composable
-private fun Skeleton(points: JSONArray, mirror: Boolean) {
+private fun Skeleton(points: JSONArray, mirror: Boolean, tint:Color) {
     Canvas(Modifier.fillMaxSize()) {
         fun point(index: Int): Offset? {
             val p = points.optJSONArray(index) ?: return null
@@ -45,13 +45,13 @@ private fun Skeleton(points: JSONArray, mirror: Boolean) {
             val from=point(a) ?: return@forEach
             val to=point(b) ?: return@forEach
             drawLine(gym.background,from,to,4.dp.toPx(),StrokeCap.Round)
-            drawLine(gym.primary,from,to,2.dp.toPx(),StrokeCap.Round)
+            drawLine(tint,from,to,2.dp.toPx(),StrokeCap.Round)
         }
         for (i in 11..32) {
             if(i in 17..22 || i in 29..30) continue
             val p=point(i) ?: continue
             drawCircle(gym.background,4.dp.toPx(),p)
-            drawCircle(gym.primary,3.dp.toPx(),p)
+            drawCircle(tint,3.dp.toPx(),p)
         }
     }
 }
@@ -62,6 +62,7 @@ internal fun CameraScreen(camera: CameraSession) {
     LaunchedEffect(camera) { camera.start() }
     MaterialTheme(colorScheme=gym) {
         val stats = camera.stats
+        val tint=when(stats.level){"warn"->Color(0xffffab65);"frame"->Color(0xff79dcff);else->gym.primary}
         val controls: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())) {
@@ -76,7 +77,9 @@ internal fun CameraScreen(camera: CameraSession) {
                         lineHeight=39.sp,fontWeight=FontWeight.Bold)
                     Text("Skor ${stats.score}     Sudut ${stats.angle}",color=gym.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
-                    Text(stats.hint,Modifier.semantics { liveRegion=LiveRegionMode.Polite })
+                    Text(stats.hint,Modifier.semantics { liveRegion=LiveRegionMode.Polite },color=tint)
+                    if(stats.detected.isNotEmpty())Text("Mirip "+stats.detected)
+                    if(stats.metrics.isNotEmpty())Text(stats.metrics,fontSize=12.sp,color=gym.onSurfaceVariant)
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick={show=!show},modifier=Modifier.weight(1f).heightIn(min=52.dp)
@@ -97,7 +100,7 @@ internal fun CameraScreen(camera: CameraSession) {
                 Box(Modifier.aspectRatio(if(camera.portrait) 9f/16f else 16f/9f)) {
                     AndroidView(factory={camera.preview},modifier=Modifier.fillMaxSize())
                     AnimatedVisibility(show, enter=fadeIn(tween(140)), exit=fadeOut(tween(100))){
-                        Skeleton(stats.points,camera.front)
+                        Skeleton(stats.points,camera.front,tint)
                     }
                 }
             }

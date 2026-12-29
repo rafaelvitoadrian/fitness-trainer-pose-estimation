@@ -60,3 +60,19 @@ export async function readVideo(video, progress, cancelled, variant) {
   }
   return frames;
 }
+
+// Benchmark the actual camera or clip. Exclude first-run initialization and
+// reset tracking after the probe so probe frames cannot become repetitions.
+export async function selectModel(video, requested, cancelled) {
+  if (requested !== "auto") return requested;
+  await model("lite");
+  const times = [];
+  for (let i = 0; i < 7; i++) {
+    if (cancelled()) throw Error("Dibatalkan");
+    const t = performance.now();
+    scan(video, 0);
+    if (i > 0) times.push(performance.now() - t);
+    await new Promise((resolve) => setTimeout(resolve, 8));
+  }
+  return window.gerakModel(JSON.stringify(times));
+}

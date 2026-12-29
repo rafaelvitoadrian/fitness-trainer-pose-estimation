@@ -18,6 +18,8 @@ type Clip struct {
 }
 type Metrics struct {
 	Clips, Missing, Pairs   int
+	Recognized, Uncertain   int
+	RecognitionFraction     float64
 	Unit                    string
 	CountMAE, ExactFraction float64
 	ScoreMAE                *float64
@@ -45,7 +47,7 @@ func run(path string) (map[string]*Metrics, error) {
 		if err = json.Unmarshal(raw, &frames); err != nil {
 			return nil, err
 		}
-		r, err := pose.Analyze(pose.Request{Exercise: clip.Exercise, Ratio: clip.Ratio, Frames: frames})
+		r, err := pose.Review(pose.Request{Exercise: clip.Exercise, Ratio: clip.Ratio, Frames: frames}, 0)
 		if err != nil {
 			return nil, err
 		}
@@ -55,6 +57,11 @@ func run(path string) (map[string]*Metrics, error) {
 			results[clip.Exercise] = m
 		}
 		m.Clips++
+		if r.Detected == clip.Exercise {
+			m.Recognized++
+		} else if r.Detected == "" {
+			m.Uncertain++
+		}
 		m.CountMAE += math.Abs(float64(len(r.Reps) - clip.Count))
 		if len(r.Reps) == clip.Count {
 			m.ExactFraction++
@@ -70,6 +77,7 @@ func run(path string) (map[string]*Metrics, error) {
 		}
 	}
 	for _, m := range results {
+		m.RecognitionFraction = float64(m.Recognized) / float64(m.Clips)
 		m.CountMAE /= float64(m.Clips)
 		m.ExactFraction /= float64(m.Clips)
 		if m.Pairs > 0 {

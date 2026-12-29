@@ -18,18 +18,21 @@ func dispatch(op int, handle uintptr, data []byte) any {
 	case 0:
 		return pose.Rules
 	case 1, 2:
-		var q pose.Request
+		var q pose.Input
 		if json.Unmarshal(data, &q) != nil {
 			return nil
 		}
 		if op == 1 {
-			result, err := pose.Analyze(q)
+			result, err := q.Analyze()
 			if err == nil {
 				return result
 			}
 		} else {
-			live, err := pose.NewSession(q)
+			live, err := pose.NewSession(q.Request)
 			if err == nil {
+				if q.Coach {
+					live.Configure(q.Calibrate, q.Goal)
+				}
 				return uintptr(cgo.NewHandle(live))
 			}
 		}
@@ -41,6 +44,11 @@ func dispatch(op int, handle uintptr, data []byte) any {
 		delta, err := cgo.Handle(handle).Value().(*pose.Session).Push(f)
 		if err == nil {
 			return delta
+		}
+	case 5:
+		var m struct{ Times []float64 }
+		if json.Unmarshal(data, &m) == nil {
+			return pose.Model(m.Times)
 		}
 	case 4:
 		cgo.Handle(handle).Delete()

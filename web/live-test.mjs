@@ -21,11 +21,46 @@ try {
     };
   });
   await p.goto(process.env.URL || "http://127.0.0.1:8080");
+  const offline = process.env.OFFLINE === "1";
+  if (offline) {
+    await p.waitForFunction(
+      () => navigator.serviceWorker.controller !== null,
+      null,
+      { timeout: 45000 },
+    );
+    await p.context().setOffline(true);
+    await p.reload();
+    assert.equal(
+      await p.evaluate(async () => {
+        if (navigator.onLine) return false;
+        for (const path of [
+          "/pose.task",
+          "/pose-full.task",
+          "/pose-heavy.task",
+          "/coach/start.wav",
+        ]) {
+          const r = await fetch(path);
+          if (!r.ok || (await r.blob()).size < 1000) return false;
+        }
+        try {
+          await fetch("/api/sessions");
+          return false;
+        } catch {
+          return true;
+        }
+      }),
+      true,
+    );
+  }
   const click = (name) =>
     p.getByRole("button", { name, exact: true }).first().click();
   await click("Mulai kamera");
   const variant = process.env.MODEL || "lite";
   await p.locator("input[name=model][value=" + variant + "]").check();
+  if (offline) {
+    await p.getByLabel("Suara bahasa Indonesia").check();
+    await p.getByLabel("Tampilkan performa").check();
+  }
   await p.waitForTimeout(220);
   await p.screenshot({ path: "/tmp/formlab-" + variant + ".png" });
   await click("Mulai latihan");
@@ -35,8 +70,15 @@ try {
     null,
     { timeout: 25000 },
   );
+  if (offline) {
+    await p.waitForFunction(() =>
+      /FPS/.test(document.querySelector(".live")?.textContent),
+    );
+    await p.screenshot({ path: "/tmp/coach14.png" });
+  }
   await click("Selesai");
   await p.getByText("Video lokal", { exact: true }).waitFor();
+  await p.locator(".coach-tips").waitFor({ timeout: 10000 });
   await click("Riwayat");
   const row = p.locator(".item").first();
   await row.waitFor();

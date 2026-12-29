@@ -1,9 +1,9 @@
-# Formlab Android 1.3.2 · Uji di HP
+# Formlab Android 1.4.0 · Uji di HP
 
 ## Sebelum memasang
 
-- Android 9 ke atas menggunakan Formlab-1.3.2-release.apk. Android 8.0 dan 8.1 menggunakan Formlab-1.3.2-Android8.apk. Gunakan hanya satu APK sesuai versi Android. Sediakan ruang untuk berkas sekitar 123 MiB dan proses pemasangan.
-- Jika memakai 1.2 dan perlu menjaga riwayat, lakukan sinkronisasi dari 1.2 ke server pribadi, cek sesi di web, lalu pasang 1.3.2. Buka **Riwayat → Sinkronisasi** dan hubungkan lagi. Model pilihan dan profil perlu diatur ulang. Jika belum dapat mencadangkan riwayat penting, tunda pembaruan di HP itu.
+- Android 9 ke atas menggunakan Formlab-1.4.0-release.apk. Android 8.0 dan 8.1 menggunakan Formlab-1.4.0-Android8.apk. Gunakan hanya satu APK sesuai versi Android. Sediakan ruang untuk berkas sekitar 127 MiB dan proses pemasangan.
+- Jika memakai 1.2 dan perlu menjaga riwayat, lakukan sinkronisasi dari 1.2 ke server pribadi, cek sesi di web, lalu pasang 1.4.0. Buka **Riwayat → Sinkronisasi** dan hubungkan lagi. Model pilihan dan profil perlu diatur ulang. Jika belum dapat mencadangkan riwayat penting, tunda pembaruan di HP itu.
 - Setelah memasang, nonaktifkan lagi izin pemasangan dari sumber luar. Formlab tidak membutuhkan izin mikrofon. Berikan izin kamera hanya saat diperlukan.
 
 ## Uji penerimaan
@@ -23,3 +23,11 @@
 | Opsional, sambungkan internet dan sinkronkan sesi dengan server pribadi. | Periksa sesi yang sama di web. Video sumber dan profil tidak disalin ke server. |
 
 Jika kamera dan perekaman tidak dapat aktif bersamaan, aplikasi menyimpan titik pose. Jika ekspor WebM tidak didukung encoder, coba MP4. Skor teknik adalah estimasi, terutama saat anggota tubuh terhalang atau pencahayaan kurang.
+
+## Pelatih offline
+
+1. Aktifkan mode pesawat, buka **Mulai kamera**, pilih model **Auto**, aktifkan suara dan tampilan performa.
+2. Keluarkan kaki dari bingkai. Pastikan hitungan belum bertambah. Masuk kembali dan tahan posisi sebentar sampai panduan menyatakan siap. Periksa warna biru untuk pembingkaian, jingga untuk koreksi dan hijau untuk posisi terkendali.
+3. Lakukan dua set. Pastikan ada saran setiap set. Jika latihan terdeteksi berbeda, periksa saran sebelum menekan **Hitung ulang**. Data sesi awal tetap tersimpan.
+4. Catat model terpilih, FPS analisis, latensi dan memori pada menit pertama dan terakhir. Ulangi dengan Lite, Full dan Heavy pada kondisi kamera yang sama. Catat level baterai awal dan akhir, status termal jika tersedia serta apakah perangkat terasa panas. Hentikan pengujian jika perangkat terlalu panas.
+5. Di web, buka situs melalui HTTPS atau localhost. Tunggu **Siap offline** di panel model sebelum memutus koneksi dan memuat ulang. Periksa kamera, analisis video, suara, ekspor dan riwayat. Sambungkan lagi untuk sinkronisasi.

@@ -33,13 +33,16 @@ internal object Scorer {
     }
     val rules by lazy { JSONArray(call(0)).rows() }
     fun rule(id:String)=rules.first { it.s("ID")==id }
-    fun analyze(session:JSONObject)=JSONObject(call(1,session))
+    fun model(times:JSONArray)=call(5,json("times" to times)).trim('"')
+    fun analyze(session:JSONObject)=JSONObject(call(1,JSONObject(session,session.keys().asSequence().toList().toTypedArray()).put("coach",true)))
     fun start(session:JSONObject)=call(2,session).toLong()
     fun push(handle:Long, frame:JSONObject)=JSONObject(call(3,frame,handle))
     fun close(handle:Long) { call(4,handle=handle) }
 }
 
 internal class LiveWorkout(private val config:JSONObject): AutoCloseable {
+    var ready=!config.optBoolean("calibrate")
+        private set
     private var handle=0L
     private var reps=0
     private var completed=0
@@ -51,11 +54,13 @@ internal class LiveWorkout(private val config:JSONObject): AutoCloseable {
     fun push(event:JSONObject): LiveStats {
         if (handle==0L) {
             session.put("width",event.i("width")).put("ratio",event.n("width")/event.n("height"))
-            handle=Scorer.start(session)
+            handle=Scorer.start(config.put("ratio",session.n("ratio")).put("coach",true))
         }
         val frame=json("t" to event.n("t"),"p" to event.getJSONArray("p"))
         val result=Scorer.push(handle,frame)
-        frames.put(frame)
+        val fb=result.getJSONObject("Coach")
+        ready=fb.optBoolean("Ready")
+        frames.put(if(ready) frame else json("t" to event.n("t"),"p" to JSONArray()))
         session.put("duration",frame.n("t"))
         reps+=result.getJSONArray("Reps").length()
         val hold=result.s("Unit")=="dtk"
@@ -68,8 +73,8 @@ internal class LiveWorkout(private val config:JSONObject): AutoCloseable {
         return LiveStats(frame.i("t"),if(hold) current else reps,min(completed+1,config.i("sets")),
             if(result.isNull("Score")) "—" else result.scoreText()+" · "+result.s("Grade"),
             if(reading.optBoolean("Valid")) reading.n("Angle").degree() else "—",
-            if(waiting) "Set selesai. Lepas posisi sebelum set berikutnya." else result.s("Hint"),
-            frame.getJSONArray("p"))
+            fb.s("Text"), frame.getJSONArray("p"),fb.s("Level"),fb.s("Voice"),
+            fb.s("Detected").takeIf{it.isNotEmpty()}?.let { Scorer.rule(it).s("Name") } ?: "")
     }
     val done get() = completed>=config.i("sets")
     override fun close() { if(handle!=0L) { Scorer.close(handle); handle=0 } }

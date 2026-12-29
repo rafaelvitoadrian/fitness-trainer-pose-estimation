@@ -1,17 +1,60 @@
 // Exercise the actual web binary with the same landmark sequences that run
 // through the Android JNI entry point in OfflineTest. Test input only.
-import {readFileSync} from "node:fs";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import "./dist/wasm_exec.js";
 
-const cases = JSON.parse(readFileSync(new URL("../android/app/src/androidTest/assets/web-scores.json", import.meta.url)));
+const cases = JSON.parse(
+  readFileSync(
+    new URL(
+      "../android/app/src/androidTest/assets/web-scores.json",
+      import.meta.url,
+    ),
+  ),
+);
 const go = new Go();
-const {instance} = await WebAssembly.instantiate(readFileSync(new URL("./dist/engine.wasm", import.meta.url)),go.importObject);
+const { instance } = await WebAssembly.instantiate(
+  readFileSync(new URL("./dist/engine.wasm", import.meta.url)),
+  go.importObject,
+);
 go.run(instance);
-assert.deepEqual(cases.map(({input})=>input.exercise).sort(),JSON.parse(gerakRules).map(r=>r.ID).sort());
-for (const {input,count,score,grade,unit} of cases) {
+assert.deepEqual(
+  cases.map(({ input }) => input.exercise).sort(),
+  JSON.parse(gerakRules)
+    .map((r) => r.ID)
+    .sort(),
+);
+for (const { input, count, score, grade, unit } of cases) {
   const result = JSON.parse(gerakAnalyze(JSON.stringify(input)));
   assert.ok(count > 0);
-  assert.deepEqual([result.Reps.length,result.Score,result.Grade,result.Unit],[count,score,grade,unit],input.exercise);
+  assert.deepEqual(
+    [result.Reps.length, result.Score, result.Grade, result.Unit],
+    [count, score, grade, unit],
+    input.exercise,
+  );
 }
-console.log("Android and web scoring fixtures checked on web:",cases.length);
+console.log("Android and web scoring fixtures checked on web:", cases.length);
+const sample = JSON.parse(
+  readFileSync(new URL("./src/sample.json", import.meta.url)),
+);
+const review = JSON.parse(
+  gerakAnalyze(
+    JSON.stringify({
+      exercise: "squat",
+      ratio: 920 / 556,
+      frames: sample,
+      coach: true,
+      goal: 10,
+    }),
+  ),
+);
+assert.equal(review.Detected, "bicep_curl");
+assert.equal(gerakModel("[8,10,14,70,13,14]"), "heavy");
+assert.equal(gerakModel("[18,22,21,24,23,21]"), "full");
+assert.equal(gerakModel("[80,40,55,66]"), "lite");
+assert.ok(gerakStart("bicep_curl", 920 / 556, true, 10));
+const updates = sample.map((f) => JSON.parse(gerakPush(JSON.stringify(f))));
+assert.equal(updates[0].Coach.Ready, false);
+assert.ok(updates.some((r) => r.Coach.Level === "set"));
+assert.equal(updates.at(-1).Coach.Detected, "bicep_curl");
+console.log("Calibration, set cue, recognition and model selection passed");

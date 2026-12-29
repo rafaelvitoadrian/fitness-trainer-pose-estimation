@@ -1,0 +1,371 @@
+package pose
+
+import (
+	"math"
+	"sort"
+)
+
+// Feedback uses bundled voice IDs. Only Ready frames enter the counter and history.
+type Feedback struct {
+	Ready                        bool
+	Level, Text, Voice, Detected string
+}
+type Advice struct {
+	Set, Count  int
+	Text, Voice string
+}
+type Coach struct {
+	ready                     bool
+	since, last, cx, cy, span float64
+	goal                      int
+	candidates                recognizer
+	detected                  string
+	nextCheck                 float64
+	lastSet                   int
+	holdWaiting               bool
+	lastCue                   Feedback
+	cueUntil                  float64
+}
+
+func (s *Session) Configure(check bool, goal int) {
+	s.coach = &Coach{ready: !check, since: -1, last: -1, goal: goal}
+}
+
+func point(f Frame, i int) Point {
+	if i >= len(f.P) {
+		return nil
+	}
+	p := f.P[i]
+	if len(p) < 3 || p[2] < .5 || p[0] < 0 || p[0] > 1 || p[1] < 0 || p[1] > 1 {
+		return nil
+	}
+	return p
+}
+func (c *Coach) calibration(f Frame) Feedback {
+	if c.ready {
+		return Feedback{Ready: true}
+	}
+	wait := func(text, voice string) Feedback {
+		c.since = -1
+		return Feedback{Level: "frame", Text: text, Voice: voice}
+	}
+	nose := point(f, 0)
+	if nose == nil {
+		return wait("Pastikan kepala terlihat.", "head")
+	}
+	x0, x1, y0, y1 := nose[0], nose[0], nose[1], nose[1]
+	// Allow profile views where the far side is occluded.
+	for _, i := range []int{11, 13, 15, 23, 25, 27} {
+		seen := false
+		for j := i; j <= i+1; j++ {
+			p := point(f, j)
+			if p == nil {
+				continue
+			}
+			seen = true
+			x0, x1, y0, y1 = min(x0, p[0]), max(x1, p[0]), min(y0, p[1]), max(y1, p[1])
+		}
+		if !seen {
+			return wait("Masukkan seluruh tubuh, dari kepala hingga kaki.", "frame")
+		}
+	}
+	cx, cy, span := (x0+x1)/2, (y0+y1)/2, max(x1-x0, y1-y0)
+	if min(x0, y0, 1-x1, 1-y1) < .012 || span > .96 {
+		return wait("Mundur sedikit dari kamera.", "back")
+	}
+	if span < .34 {
+		return wait("Dekati kamera sedikit.", "near")
+	}
+	if math.Abs(cx-.5) > .24 || math.Abs(cy-.5) > .24 {
+		return wait("Geser tubuh ke tengah bingkai.", "center")
+	}
+	if c.since < 0 || f.T-c.last > .75 || math.Abs(cx-c.cx) > .09 || math.Abs(cy-c.cy) > .09 || math.Abs(span-c.span) > .14 {
+		c.since, c.cx, c.cy, c.span = f.T, cx, cy, span
+	}
+	c.last = f.T
+	if f.T-c.since < .55 {
+		return Feedback{Level: "frame", Text: "Tahan sebentar untuk kalibrasi.", Voice: "still"}
+	}
+	c.ready = true
+	return Feedback{Ready: true, Level: "good", Text: "Posisi siap. Mulai latihan.", Voice: "start"}
+}
+
+func advice(rule Rule, reps []Rep, set int) Advice {
+	a := Advice{set, len(reps), "Pertahankan kontrol gerakan ini.", "good"}
+	lowest := 80.
+	for i, key := range []string{"Rentang", "Postur", "Stabilitas", "Tempo", "Simetri"} {
+		sum, n := 0, 0
+		for _, rep := range reps {
+			if v, ok := rep.Parts[key]; ok {
+				sum += v
+				n++
+			}
+		}
+		if n == 0 {
+			continue
+		}
+		if avg := float64(sum) / float64(n); avg < lowest {
+			lowest = avg
+			a.Text = []string{"Sesuaikan rentang gerak dengan target.", rule.Cue, "Hindari pantulan di titik balik.", "Jaga tempo sesuai durasi sasaran.", "Seimbangkan sisi kiri dan kanan."}[i]
+			a.Voice = []string{"range", rule.ID, "steady", "tempo", "balance"}[i]
+		}
+	}
+	return a
+}
+
+// Summaries respect the release between hold sets, rather than splitting a
+// single long hold into multiple completed targets.
+func summaries(rule Rule, reps []Rep, goal int) []Advice {
+	var result []Advice
+	for start := 0; start < len(reps); {
+		end := len(reps)
+		if goal > 0 && rule.Mode != "hold" {
+			end = start + min(goal, end-start)
+		}
+		if rule.Mode == "hold" {
+			for i := start + 1; i < end; i++ {
+				if reps[i].Start > reps[i-1].End+.05 {
+					end = i
+					break
+				}
+			}
+		}
+		result = append(result, advice(rule, reps[start:end], len(result)+1))
+		start = end
+	}
+	return result
+}
+
+func (c *Coach) guide(s *Session, f Frame, delta Report, fb Feedback) Feedback {
+	if !fb.Ready {
+		return fb
+	}
+	c.candidates.update(f, s.ratio)
+	if f.T >= c.nextCheck {
+		c.detected = c.candidates.best()
+		c.nextCheck = f.T + 1
+	}
+	fb.Detected = c.detected
+	cue := func(level, text, voice string) Feedback { return Feedback{true, level, text, voice, c.detected} }
+	reps := s.out.Reps
+	hold := s.rule.Mode == "hold"
+	if hold && delta.Current == 0 {
+		c.holdWaiting = false
+	}
+	if c.goal > 0 && len(delta.Reps) > 0 {
+		if hold && !c.holdWaiting && delta.Current >= c.goal {
+			c.holdWaiting = true
+			c.lastSet++
+			a := advice(s.rule, reps[len(reps)-c.goal:], c.lastSet)
+			c.lastCue = cue("set", "Lepas posisi. "+a.Text, a.Voice)
+			c.cueUntil = f.T + 3
+		} else if !hold && len(reps)/c.goal > c.lastSet {
+			c.lastSet = len(reps) / c.goal
+			end := c.lastSet * c.goal
+			a := advice(s.rule, reps[end-c.goal:end], c.lastSet)
+			c.lastCue = cue("set", "Set selesai. "+a.Text, a.Voice)
+			c.cueUntil = f.T + 3
+		}
+	}
+	if c.cueUntil > f.T && c.lastCue.Level == "set" {
+		return c.lastCue
+	}
+	if fb.Voice == "start" {
+		return fb
+	}
+	l, _ := measure(f, s.ratio, s.rule, 0)
+	r, _ := measure(f, s.ratio, s.rule, 1)
+	if !l.valid && !r.valid {
+		return cue("frame", "Perlihatkan sendi dan periksa arah kamera.", "frame")
+	}
+	if max(l.post, r.post) > 12 || hold && s.hold < 0 {
+		return cue("warn", s.rule.Cue, s.rule.ID)
+	}
+	if l.valid && r.valid && s.rule.Mode == "both" && math.Abs(l.a-r.a) > 22 {
+		return cue("warn", "Seimbangkan sisi kiri dan kanan.", "balance")
+	}
+	if len(delta.Reps) > 0 {
+		a := advice(s.rule, delta.Reps, 0)
+		level := "warn"
+		if a.Voice == "good" {
+			level = "good"
+		}
+		c.lastCue = cue(level, a.Text, a.Voice)
+		c.cueUntil = f.T + 1.8
+	}
+	if c.cueUntil > f.T {
+		return c.lastCue
+	}
+	if c.holdWaiting {
+		return cue("set", "Lepas posisi sebelum set berikutnya.", "release")
+	}
+	return cue("good", "Jaga posisi dan kendalikan gerakan.", "")
+}
+
+// Rank complete movement cycles only. A moving limb alone isn't sufficient:
+// filter by orientation, torso angle and limb geometry over the sample window.
+type recognizer struct {
+	sessions                                         []*Session
+	last                                             float64
+	samples, horizontal, overhead, split, wide, bent int
+}
+
+func (d *recognizer) update(f Frame, ratio float64) {
+	if d.sessions == nil {
+
+		for _, r := range Rules {
+			s, _ := NewSession(Request{r.ID, ratio, nil})
+			d.sessions = append(d.sessions, s)
+		}
+	} else if f.T-d.last < .085 {
+		return
+	}
+	d.last = f.T
+	for side := 0; side < 2; side++ {
+		sh, hip := point(f, 11+side), point(f, 23+side)
+		if sh == nil || hip == nil {
+			continue
+		}
+		d.samples++
+		if math.Abs(sh[0]-hip[0])*ratio > math.Abs(sh[1]-hip[1]) {
+			d.horizontal++
+		}
+		if w := point(f, 15+side); w != nil && w[1] < sh[1] {
+			d.overhead++
+		}
+		l, r := point(f, 27), point(f, 28)
+		if l != nil && r != nil && math.Abs(l[0]-r[0])*ratio > 1.9*math.Hypot((sh[0]-hip[0])*ratio, sh[1]-hip[1]) {
+			d.wide++
+		}
+		left, right := measure(f, ratio, Rules[1], 0)
+		_, other := measure(f, ratio, Rules[1], 1)
+		if left.valid && other.Valid && math.Abs(right.Knee-other.Knee) > 28 {
+			d.split++
+		}
+		if right.Back > 35 {
+			d.bent++
+		}
+		break
+	}
+	for _, s := range d.sessions {
+		_ = s.step(f)
+		s.out.Readings = s.out.Readings[:0]
+	}
+}
+func (d *recognizer) best() string {
+	if d.samples < 3 {
+		return ""
+	}
+	best, score := "", 0.
+	for _, s := range d.sessions {
+		reps := s.out.Reps
+		if len(reps) == 0 {
+			continue
+		}
+		if s.rule.Mode == "hold" && len(reps) < 2 {
+			continue
+		}
+		v := float64(s.sum) / float64(len(reps))
+		if v < 55 {
+			continue
+		}
+		weight := v + float64(min(len(reps), 4)*4)
+		floor := d.horizontal*2 > d.samples
+		switch s.rule.ID {
+		case "glute_bridge", "leg_raise", "plank", "mountain_climber", "push_up":
+			if !floor {
+				continue
+			}
+		default:
+			if floor {
+				continue
+			}
+		}
+		switch s.rule.ID {
+		case "shoulder_press", "jumping_jack":
+			if d.overhead == 0 {
+				continue
+			}
+		case "tricep_dip":
+			if d.overhead > 0 {
+				continue
+			}
+			weight -= 8
+		case "lunge", "side_lunge":
+			if d.split*10 < d.samples {
+				weight -= 22
+			}
+			if (s.rule.ID == "side_lunge") != (d.wide*5 > d.samples) {
+				weight -= 12
+			}
+		case "squat":
+			if d.split*10 > d.samples {
+				weight -= 22
+			}
+		case "high_knees", "deadlift":
+			if (s.rule.ID == "deadlift") != (d.bent*8 > d.samples) {
+				weight -= 24
+			}
+		}
+		if s.rule.Mode == "hold" {
+			weight -= 14
+		}
+		if s.rule.ID == "hammer_curl" {
+			weight -= 6
+		}
+		if weight > score {
+			best, score = s.rule.ID, weight
+		}
+	}
+	return best
+}
+
+func Review(q Request, goal int) (Report, error) {
+	out, err := Analyze(q)
+	if err != nil {
+		return out, err
+	}
+	var d recognizer
+	for _, f := range q.Frames {
+		d.update(f, q.Ratio)
+	}
+	out.Detected = d.best()
+	for _, r := range Rules {
+		if r.ID == q.Exercise {
+			out.Advice = summaries(r, out.Reps, goal)
+			break
+		}
+	}
+	return out, nil
+}
+
+// Select once after warm-up, using measured inference latency instead of device names.
+func Model(times []float64) string {
+	if len(times) < 4 {
+		return "lite"
+	}
+	sort.Float64s(times)
+	p := times[len(times)*3/4]
+	if p <= 0 || p > 42 {
+		return "lite"
+	}
+	if p <= 16 {
+		return "heavy"
+	}
+	return "full"
+}
+
+// Configuration is local to the camera. Keep it out of the journal schema.
+type Input struct {
+	Request
+	Goal      int  `json:"goal"`
+	Calibrate bool `json:"calibrate"`
+	Coach     bool `json:"coach"`
+}
+
+func (i Input) Analyze() (Report, error) {
+	if i.Coach {
+		return Review(i.Request, i.Goal)
+	}
+	return Analyze(i.Request)
+}

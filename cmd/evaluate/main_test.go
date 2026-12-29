@@ -22,7 +22,7 @@ func TestMetrics(t *testing.T) {
 		t.Fatal(e)
 	}
 	m := results["bicep_curl"]
-	if m.Clips != 2 || m.CountMAE != 1 || m.ExactFraction != .5 || m.Missing != 1 || m.Pairs != 1 || m.ScoreMAE == nil || *m.ScoreMAE != 8 {
+	if m.Recognized != 1 || m.Uncertain != 1 || m.RecognitionFraction != .5 || m.Clips != 2 || m.CountMAE != 1 || m.ExactFraction != .5 || m.Missing != 1 || m.Pairs != 1 || m.ScoreMAE == nil || *m.ScoreMAE != 8 {
 		t.Fatal(m)
 	}
 }

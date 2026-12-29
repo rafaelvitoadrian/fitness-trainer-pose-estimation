@@ -161,7 +161,20 @@ internal val colors=lightColorScheme(primary=Green,onPrimary=Color.White,surface
                     }
                     TextButton(onClick=a::save){Text("Simpan")}
                 }
+                val match=w.report.s("Detected")
+                if(match.isNotEmpty()&&match!=w.rule.s("ID")){
+                    TextButton(onClick={a.changeExercise(match)}){Text("Mirip "+Scorer.rule(match).s("Name")+" · Hitung ulang")}
+                }
                 Score(w)
+                if(!w.sample) w.report.optJSONArray("Advice")?.rows()?.let { tips ->
+                    Column(Modifier.fillMaxWidth().heightIn(max=148.dp).verticalScroll(rememberScrollState())
+                        .background(Mist,RoundedCornerShape(12.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                        tips.forEach { tip ->
+                            val label=if(w.data.i("goal")>0) "Set "+tip.i("Set") else "Fokus"
+                            Text(label+" · "+tip.i("Count")+" "+w.report.s("Unit")+"   "+tip.s("Text"),color=Green,fontSize=14.sp)
+                        }
+                    }
+                }
                 HorizontalDivider()
                 Chart(a,w)
                 Action("Lihat laporan"){a.open("Laporan sesi")}

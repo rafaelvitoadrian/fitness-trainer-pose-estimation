@@ -16,6 +16,32 @@ class OfflineTest {
     private val device = InstrumentationRegistry.getInstrumentation()
     private val context = device.targetContext
 
+    @Test fun coachWorksWithoutNetwork() {
+        val sample=Workout.sample(context)
+        assertEquals("bicep_curl",sample.report.s("Detected"))
+        assertEquals("heavy",Scorer.model(JSONArray("[8,10,14,70,13,14]")))
+        assertEquals("full",Scorer.model(JSONArray("[18,22,21,24,23,21]")))
+        assertEquals("lite",Scorer.model(JSONArray("[80,40,55,66]")))
+        val config=json("id" to sessionId(),"exercise" to "bicep_curl","model" to "lite",
+            "goal" to 10,"sets" to 2,"calibrate" to true)
+        LiveWorkout(config).use { live ->
+            var setCue=false
+            for((i,frame) in sample.frames.withIndex()){
+                val stats=live.push(frame.put("width",920).put("height",556))
+                if(i==0)assertFalse(live.ready)
+                if(stats.level=="set")setCue=true
+            }
+            assertTrue(live.ready)
+            assertTrue(setCue)
+            val result=Scorer.analyze(live.session)
+            assertEquals(2,result.getJSONArray("Advice").length())
+            assertEquals("bicep_curl",result.s("Detected"))
+        }
+        val assets=context.assets.list("coach")!!
+        assertEquals(32,assets.size)
+        for(name in assets)context.assets.openFd("coach/$name").use { assertTrue(it.length>1000) }
+    }
+
     @Test fun allModelsReadRealFrames() {
         val clip = File(context.cacheDir, "test.mp4")
         context.assets.open("sample.mp4").use { input -> clip.outputStream().use { input.copyTo(it) } }
@@ -159,8 +185,18 @@ class OfflineTest {
             screenshot("studio")
             activity.onActivity { it.configure("Mulai kamera") }
             screenshot("setup")
-            activity.onActivity { it.startCamera() }
-            until("CameraX live feedback") { (it.active?.stats?.seconds ?: 0)>0 }
+            // The emulator camera displays a pattern with no body. Calibration
+            // is exercised independently with real landmarks in coachWorksWithoutNetwork.
+            activity.onActivity {
+                it.calibrate=false
+                it.model="auto"
+                it.stats=true
+                it.voice=true
+                it.startCamera()
+            }
+            until("CameraX live feedback") {
+                it.active?.stats?.metrics?.contains("FPS")==true && models.containsKey(it.active?.variant ?: "")
+            }
             screenshot("camera")
             activity.onActivity { it.active!!.stop() }
             until("Session saved") { a -> a.active==null && a.workout?.sample==false &&

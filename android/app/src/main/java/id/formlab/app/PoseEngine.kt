@@ -68,11 +68,31 @@ internal fun MediaMetadataRetriever.frameAt(us:Long,maxWidth:Int,maxHeight:Int):
 }
 
 internal fun readGallery(context: Context, uri: Uri, variant: String, samples: Int,
-                         cancelled: () -> Boolean, deliver: (JSONArray) -> Unit) {
+                         cancelled: () -> Boolean, selected:(String)->Unit={}, deliver: (JSONArray) -> Unit) {
     val video = MediaMetadataRetriever()
     try {
         video.setDataSource(context, uri)
-        PoseEngine(context, variant).use { engine ->
+        var chosen=variant
+        if(variant=="auto"){
+            chosen="lite"
+            val probe=ModelProbe()
+            PoseEngine(context,"lite").use { engine->
+                for(i in 0..6){
+                    if(cancelled())return
+                    val bitmap=video.frameAt(i.coerceAtMost(samples-1)*100000L,960,960) ?: break
+                    val start=System.nanoTime()
+                    engine.detect(bitmap,i*100L)
+                    probe.record((System.nanoTime()-start)/1000000.0)?.let {chosen=it}
+                }
+            }
+        }
+        val detector=try{PoseEngine(context,chosen)}catch(e:Exception){
+            if(variant!="auto")throw e
+            chosen="lite"
+            PoseEngine(context,chosen)
+        }
+        detector.use { engine ->
+            selected(chosen)
             var chunk = JSONArray()
             for (i in 0 until samples) {
                 if (cancelled()) return

@@ -2,6 +2,7 @@ package id.formlab.app
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -100,15 +101,15 @@ import kotlinx.coroutines.launch
 }
 @Composable private fun Setup(a:MainActivity,camera:Boolean) {
     val rule=Scorer.rule(a.exercise)
-    val keys=models.keys.toList()
+    val keys=models.keys.toList()+"auto"
     Note("Jenis latihan")
     Exercise(a.exercise){a.exercise=it; a.defaultTarget(it)}
     Text("Model pose",fontWeight=FontWeight.Bold)
-    Choices(listOf("Lite","Full","Heavy"),keys.indexOf(a.model)) {
+    Choices(listOf("Lite","Full","Heavy","Auto"),keys.indexOf(a.model)) {
         a.model=keys[it]
         a.prefs.edit().putString("model",a.model).apply()
     }
-    Note(when(a.model) {"lite"->"Paling ringan"; "full"->"Seimbang"; else->"Perlu lebih banyak daya"}+" · Tersedia offline")
+    Note(when(a.model) {"auto"->"Uji Lite, lalu pilih model";"lite"->"Paling ringan"; "full"->"Seimbang"; else->"Perlu lebih banyak daya"}+" · Tersedia offline")
     NumberField("Beban tambahan (kg)",a.kg,1500){a.kg=it}
     Note(rule.s("Cue"))
     if(camera) {
@@ -116,6 +117,18 @@ import kotlinx.coroutines.launch
             NumberField("Set",a.sets,10,Modifier.weight(.7f)){a.sets=it}
             NumberField(if(rule.s("Mode")=="hold") "Detik per set" else "Repetisi per set",a.goal,150,Modifier.weight(1.3f)){a.goal=it}
         }
+        Text("Pelatih langsung",fontWeight=FontWeight.Bold)
+        @Composable fun option(key:String,label:String,value:Boolean,set:(Boolean)->Unit){
+            Row(Modifier.fillMaxWidth().toggleable(value,role=Role.Switch,onValueChange={
+                set(it);a.prefs.edit().putBoolean(key,it).apply()
+            }).heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+                Text(label,Modifier.weight(1f))
+                Switch(checked=value,onCheckedChange=null)
+            }
+        }
+        option("calibrate","Kalibrasi seluruh tubuh",a.calibrate){a.calibrate=it}
+        option("voice","Suara bahasa Indonesia",a.voice){a.voice=it}
+        option("stats","Tampilkan performa",a.stats){a.stats=it}
         Choices(listOf("Kamera depan","Belakang"),if(a.front) 0 else 1){a.front=it==0}
         Note((if(rule.s("Mode")=="arms") "Tiap lengan dihitung sendiri. " else "")+"Sesi berhenti saat target tercapai atau setelah 3 menit.")
         Action("Mulai latihan",bright=true,enabled=(a.sets.toIntOrNull() ?: 0)>0 && (a.goal.toIntOrNull() ?: 0)>0){a.startCamera()}

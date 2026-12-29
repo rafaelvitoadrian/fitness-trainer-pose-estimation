@@ -21,9 +21,15 @@ export async function boot() {
   go.run(instance);
   return JSON.parse(window.gerakRules);
 }
-export function analyze(exercise, ratio, frames) {
+export function analyze(exercise, ratio, frames, goal) {
   const output = window.gerakAnalyze(
-    JSON.stringify({ exercise, ratio, frames }),
+    JSON.stringify({
+      exercise,
+      ratio,
+      frames,
+      goal,
+      coach: goal !== undefined,
+    }),
   );
   if (!output) throw Error("Data gerakan tidak valid.");
   return JSON.parse(output);

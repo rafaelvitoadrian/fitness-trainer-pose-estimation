@@ -36,6 +36,9 @@ class MainActivity : ComponentActivity() {
     internal var profile by mutableStateOf("")
     internal var exercise by mutableStateOf("bicep_curl")
     internal var model by mutableStateOf("lite")
+    internal var calibrate by mutableStateOf(true)
+    internal var voice by mutableStateOf(false)
+    internal var stats by mutableStateOf(false)
     internal var front by mutableStateOf(true)
     internal var goal by mutableStateOf("10")
     internal var sets by mutableStateOf("1")
@@ -210,7 +213,7 @@ class MainActivity : ComponentActivity() {
         open("")
         val rule=Scorer.rule(exercise)
         val cfg=config().putAll("label" to rule.s("Name"),"hold" to (rule.s("Mode")=="hold"),
-            "front" to front,"sets" to sets.toInt(),"goal" to goal.toInt())
+            "front" to front,"calibrate" to calibrate,"voice" to voice,"stats" to stats,"sets" to sets.toInt(),"goal" to goal.toInt())
         val live=LiveWorkout(cfg)
         val file=File(recordings,cfg.s("id")+".mp4")
         requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_LOCKED
@@ -219,8 +222,8 @@ class MainActivity : ComponentActivity() {
             active=null
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            if(error!=null || live.session.getJSONArray("frames").length()==0) {
-                file.delete(); toast(error ?: "Belum ada sampel. Coba lagi.")
+            if(error!=null || !live.ready || live.session.getJSONArray("frames").length()==0) {
+                file.delete(); toast(error ?: if(!live.ready)"Kalibrasi belum selesai. Sesi tidak disimpan." else "Belum ada sampel. Coba lagi.")
             } else {
                 if(!video) toast("Pose tersimpan tanpa rekaman.")
                 finishSession(live.session,if(video) Uri.fromFile(file) else null)
@@ -262,7 +265,7 @@ class MainActivity : ComponentActivity() {
                 val frames=JSONArray()
                 val samples=ceil(data.n("duration")*10).toInt()
                 val job=coroutineContext[Job]!!
-                readGallery(this@MainActivity,uri,data.s("model"),samples,{!job.isActive}) { batch ->
+                readGallery(this@MainActivity,uri,data.s("model"),samples,{!job.isActive},{selected->data.put("model",selected)}) { batch ->
                     batch.rows().forEach {frames.put(it)}
                     runOnUiThread { if(job.isActive) progress="Menganalisis video · ${frames.length()*100/samples}%" }
                 }
@@ -304,6 +307,9 @@ class MainActivity : ComponentActivity() {
         recordings.listFiles()?.forEach {it.delete()}
         connected=prefs.contains("server")
         profile=prefs.getString("name","Atlet")!!
+        calibrate=prefs.getBoolean("calibrate",true)
+        voice=prefs.getBoolean("voice",false)
+        stats=prefs.getBoolean("stats",false)
         model=prefs.getString("model","lite")!!
         setContent { App(this) }
         refresh(); sample()

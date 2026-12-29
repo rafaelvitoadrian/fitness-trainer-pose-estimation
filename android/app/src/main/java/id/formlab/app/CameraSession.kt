@@ -27,7 +27,11 @@ internal data class LiveStats(
     val score: String = "—",
     val angle: String = "—",
     val hint: String = "Menyiapkan kamera…",
-    val points: JSONArray = JSONArray()
+    val points: JSONArray = JSONArray(),
+    val level:String="",
+    val voice:String="",
+    val detected:String="",
+    val metrics:String=""
 )
 
 internal class CameraSession(
@@ -39,7 +43,11 @@ internal class CameraSession(
     private val end: (Boolean, String?) -> Unit
 ) {
     val label = config.getString("label")
-    val variant = config.getString("model")
+    var variant by mutableStateOf(config.getString("model"))
+        private set
+    private var probe=if(variant=="auto")ModelProbe() else null
+    private val voice=if(config.optBoolean("voice")) Voice(host) else null
+    private val meter=if(config.optBoolean("stats")) Performance(host) else null
     val front = config.getBoolean("front")
     val hold = config.getBoolean("hold")
     val goal = config.getInt("goal")
@@ -71,7 +79,7 @@ internal class CameraSession(
         started = true
         worker.execute {
             try {
-                val model = PoseEngine(host.applicationContext, variant)
+                val model = PoseEngine(host.applicationContext, if(probe!=null)"lite" else variant)
                 engine = model
                 main.execute { if (!stopping) prepare() }
             } catch (_: Exception) { failModel() }
@@ -157,13 +165,30 @@ internal class CameraSession(
         val bitmap = image.upright()
         val width = bitmap.width
         val height = bitmap.height
+        val startNs=System.nanoTime()
         val points = requireNotNull(engine).detect(bitmap,ms)
+        val latency=(System.nanoTime()-startNs)/1000000.0
+        probe?.let { test->
+            val choice=test.record(latency)
+            if(choice==null){
+                main.execute { if(!stopping)stats=stats.copy(hint="Mengukur kecepatan model…",points=points) }
+                return
+            }
+            probe=null
+            engine?.close()
+            val actual=try { engine=PoseEngine(host.applicationContext,choice);choice }
+                catch(_:Exception){engine=PoseEngine(host.applicationContext,"lite");"lite"}
+            workout.session.put("model",actual)
+            main.execute { variant=actual }
+            return
+        }
         val frame = JSONObject().put("type","frame").put("id",config.getString("id"))
             .put("width",width).put("height",height).put("t",ms/1000.0).put("p",points)
-        val update=workout.push(frame)
+        val update=workout.push(frame).copy(metrics=meter?.update(latency) ?: "")
         main.execute {
             if (!stopping) {
                 stats=update
+                voice?.cue(update.voice)
                 if(workout.done) stop()
             }
         }
@@ -173,6 +198,7 @@ internal class CameraSession(
         if (stopping) return
         stopping = true
         accepting = false
+        voice?.close()
         failure = message
         handler.removeCallbacksAndMessages(null)
         analysis?.clearAnalyzer()

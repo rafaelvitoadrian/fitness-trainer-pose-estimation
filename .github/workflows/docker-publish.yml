@@ -67,6 +67,7 @@ jobs:
           node web/check.mjs
           node web/android-parity.mjs
           for model in lite full heavy; do MODEL=$model node web/live-test.mjs; done
+          OFFLINE=1 MODEL=auto node web/live-test.mjs
           node web/upload-test.mjs
   android:
     runs-on: ubuntu-latest

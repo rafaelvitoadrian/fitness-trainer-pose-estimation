@@ -13,7 +13,7 @@ cat > ../notes.md <<NOTES
 
 Pasang di atas versi 1.3.x tanpa menghapus aplikasi. Jika masih di 1.2, sinkronkan ke server pribadi dan cek riwayat melalui web **sebelum** memperbarui. Penyimpanan WebView lama tidak dapat dibaca langsung oleh aplikasi native.
 
-Lite, Full dan Heavy tersedia offline. Paket server berisi Docker Compose untuk Linux AMD64 dan ARM64. [Panduan](https://github.com/$GITHUB_REPOSITORY/blob/$tag/deploy/README.md) · [Hasil CI](https://github.com/$GITHUB_REPOSITORY/actions/runs/$CI_RUN) · [Verifikasi APK](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+Versi ini menambahkan kalibrasi tubuh, pilihan model Auto, saran gerakan, koreksi berwarna, suara Indonesia, pemantauan performa dan rekomendasi per set. Lite, Full dan Heavy tersedia offline. Di web, tunggu **Siap offline** saat pertama terhubung. Perbarui Caddyfile agar cache dan suara dapat diakses. Paket server berisi Docker Compose untuk Linux AMD64 dan ARM64. [Panduan](https://github.com/$GITHUB_REPOSITORY/blob/$tag/deploy/README.md) · [Hasil CI](https://github.com/$GITHUB_REPOSITORY/actions/runs/$CI_RUN) · [Verifikasi APK](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
 
 Pengujian Android memakai emulator. Performa, kamera dan encoder video bergantung perangkat. Skor merupakan estimasi gerakan.
 NOTES

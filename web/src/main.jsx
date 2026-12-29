@@ -53,7 +53,8 @@ import {
 } from "./core";
 import { createOverlay, gif, paint } from "./overlay";
 import { counter, captureNative, galleryNative } from "./capture";
-import { model, scan, readVideo, variants } from "./tracker";
+import { speaker, meter } from "./coach";
+import { model, scan, readVideo, variants, selectModel } from "./tracker";
 import { Ring, Graph, Saved } from "./widgets";
 import sample from "./sample.json";
 import "./style.css";
@@ -107,10 +108,34 @@ function Modal({ title, close, children }) {
   );
 }
 function App({ rules }) {
-  const sync = useRef();
+  const sync = useRef(),
+    voice = useRef();
+  const [offline, setOffline] = useState("Menyiapkan akses offline…");
+  const [settings, setSettings] = useState(() => ({
+    calibrate: localStorage.getItem("coach-calibrate") !== "false",
+    voice: localStorage.getItem("coach-voice") === "true",
+    stats: localStorage.getItem("coach-stats") === "true",
+  }));
+  useEffect(() => {
+    if (!("serviceWorker" in navigator) || window.Formlab) {
+      setOffline("Cache offline tidak tersedia");
+      return;
+    }
+    const fail = () =>
+      setOffline("Cache belum siap. Periksa koneksi dan penyimpanan.");
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((reg) => {
+        reg.installing?.addEventListener("statechange", (e) => {
+          if (e.target.state === "redundant") fail();
+        });
+        navigator.serviceWorker.ready.then(() => setOffline("Siap offline"));
+      })
+      .catch(fail);
+  }, []);
   const [variant, setVariant] = useState(() => {
     const v = localStorage.getItem("formlab-model");
-    return Object.hasOwn(variants, v) ? v : "lite";
+    return Object.hasOwn(variants, v) || v === "auto" ? v : "lite";
   });
   const [status, setStatus] = useState({});
   const [kg, weigh] = useState(0);
@@ -166,7 +191,8 @@ function App({ rules }) {
     [src],
   );
   const report = useMemo(
-    () => session.liveReport || analyze(exercise, ratio, frames),
+    () =>
+      session.liveReport || analyze(exercise, ratio, frames, session.goal || 0),
     [session],
   );
   const rule = rules.find((r) => r.ID === exercise),
@@ -180,6 +206,7 @@ function App({ rules }) {
     jointAt = (r) => report.Readings[pos(frames, r.Peak)],
     worst = [...reps].sort((a, b) => a.Score - b.Score)[0];
   opts.current = {
+    livePoints: session.livePoints,
     frames,
     report,
     t,
@@ -295,6 +322,8 @@ function App({ rules }) {
     setRate(1);
   }
   function stopStream() {
+    voice.current?.close();
+    voice.current = null;
     clearTimeout(run.current);
     camera.current?.getTracks().forEach((t) => t.stop());
     camera.current = null;
@@ -353,14 +382,19 @@ function App({ rules }) {
         if (token === cancel.current) progress(Math.min(0.99, n));
       };
       if (token !== cancel.current) return;
+      const chosen = await selectModel(
+        v,
+        variant,
+        () => token !== cancel.current,
+      );
       const f = window.Formlab?.gallery
-        ? await galleryNative(variant, v.duration, update)
-        : await readVideo(v, update, () => token !== cancel.current, variant);
+        ? await galleryNative(chosen, v.duration, update)
+        : await readVideo(v, update, () => token !== cancel.current, chosen);
       if (token !== cancel.current) return;
       const s = {
         id: uid(),
         exercise: draft,
-        model: variant,
+        model: chosen,
         kg,
         name: file.name,
         frames: f,
@@ -411,6 +445,7 @@ function App({ rules }) {
     open("");
     progress(0);
     try {
+      voice.current = speaker(settings.voice);
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: front ? "user" : "environment",
@@ -423,15 +458,27 @@ function App({ rules }) {
         return;
       }
       camera.current = stream;
-      await model(variant);
-      if (cancel.current !== token) return;
       const v = video.current;
       v.srcObject = stream;
       await v.play();
+      let chosen = await selectModel(
+        v,
+        variant,
+        () => token !== cancel.current,
+      );
+      try {
+        await model(chosen);
+      } catch (err) {
+        if (variant !== "auto" || chosen === "lite") throw err;
+        chosen = "lite";
+        await model(chosen);
+      }
+      if (token !== cancel.current) return;
+      const measurePerf = settings.stats ? meter() : null;
       const base = {
         id: uid(),
         exercise: draft,
-        model: variant,
+        model: chosen,
         kg,
         name: "Kamera",
         frames: [],
@@ -449,7 +496,7 @@ function App({ rules }) {
         chunks = [],
         readings = [],
         results = [];
-      if (!window.gerakStart(draft, base.ratio))
+      if (!window.gerakStart(draft, base.ratio, settings.calibrate, goal))
         throw Error("Format video tidak didukung");
       let recorder;
       try {
@@ -460,13 +507,19 @@ function App({ rules }) {
         recorder.start();
       } catch {}
       const step = counter(goal, sets);
+      let ready = !settings.calibrate;
       rec.current = () => {
         setLive(false);
         if (v) v.srcObject = null;
         const final = { ...base, frames, duration: frames.at(-1)?.t || 0 };
         const finish = (blob) => {
-          reset({ ...final, blob });
-          save(final, true);
+          if (ready) {
+            reset({ ...final, blob });
+            save(final, true);
+          } else {
+            reset(session);
+            toastMsg("Kalibrasi belum selesai. Sesi tidak disimpan.");
+          }
         };
         if (recorder && recorder.state === "recording") {
           recorder.onstop = () =>
@@ -483,9 +536,13 @@ function App({ rules }) {
           return;
         }
         try {
+          const before = performance.now();
           const frame = scan(v, n);
-          frames.push(frame);
+          const perf = measurePerf?.(performance.now() - before);
           const r = JSON.parse(window.gerakPush(JSON.stringify(frame)));
+          ready = r.Coach.Ready;
+          frames.push(ready ? frame : { t: frame.t, p: [] });
+          voice.current?.cue(r.Coach.Voice);
           readings.push(...r.Readings);
           results.push(...r.Reps);
           r.Readings = readings;
@@ -497,6 +554,8 @@ function App({ rules }) {
             frames: frames.slice(),
             duration: n,
             liveReport: r,
+            livePoints: frame.p,
+            perf,
             set: state.currentSet,
           });
           seekTo(n);
@@ -637,7 +696,7 @@ function App({ rules }) {
       <fieldset className="models">
         <legend>Model pose</legend>
         <div>
-          {Object.keys(variants).map((v) => (
+          {[...Object.keys(variants), "auto"].map((v) => (
             <label key={v}>
               <input
                 type="radio"
@@ -656,15 +715,13 @@ function App({ rules }) {
         <small>
           {
             {
+              auto: "Uji kecepatan Lite, lalu pilih model",
               lite: "Paling ringan untuk kamera langsung",
               full: "Seimbang untuk latihan harian",
               heavy: "Perlu lebih banyak daya dan memori",
             }[variant]
           }{" "}
-          ·{" "}
-          {window.Formlab
-            ? "Tersedia offline"
-            : { lite: "5,8 MB", full: "9,4 MB", heavy: "30,7 MB" }[variant]}
+          · {offline}
         </small>
       </fieldset>
       <NumberInput
@@ -893,14 +950,31 @@ function App({ rules }) {
                       ● {ghost === 1 ? "Target sudut" : "Pembanding sesi"}
                     </div>
                   )}
-                  {live && (
-                    <div className="live">
-                      Set {session.set || 1}/{sets} ·{" "}
-                      {held ? report.Current : count} /{" "}
-                      {held ? goal : goal * sets} {report.Unit} · {report.Hint}
-                    </div>
-                  )}
                 </div>
+                {live && (
+                  <div className="live" data-level={report.Coach?.Level}>
+                    <strong>
+                      {report.Coach?.Ready === false
+                        ? "Kalibrasi"
+                        : session.model.toUpperCase()}{" "}
+                      ·{" "}
+                    </strong>
+                    Set {session.set || 1}/{sets} ·{" "}
+                    {held ? report.Current : count} /{" "}
+                    {held ? goal : goal * sets} {report.Unit}
+                    <div role="status">{report.Coach?.Text || report.Hint}</div>
+                    {report.Coach?.Detected && (
+                      <div>
+                        Mirip{" "}
+                        {
+                          rules.find((r) => r.ID === report.Coach.Detected)
+                            ?.Name
+                        }
+                      </div>
+                    )}
+                    {session.perf && <div>{session.perf}</div>}
+                  </div>
+                )}
                 {!live && (
                   <div className="transport">
                     <div className="track">
@@ -1006,6 +1080,23 @@ function App({ rules }) {
                     />
                   </button>
                 </div>
+                {!live && report.Detected && report.Detected !== exercise && (
+                  <button
+                    className="coach-match"
+                    onClick={() =>
+                      reset({
+                        ...session,
+                        id: uid(),
+                        exercise: report.Detected,
+                        goal: undefined,
+                        sets: undefined,
+                      })
+                    }
+                  >
+                    Mirip {rules.find((r) => r.ID === report.Detected)?.Name} ·
+                    Hitung ulang
+                  </button>
+                )}
                 <div className="summarybody">
                   <Ring score={report.Score} grade={report.Grade} />
                   <div>
@@ -1024,6 +1115,19 @@ function App({ rules }) {
                     </p>
                   </div>
                 </div>
+                {!live && !example && report.Advice?.length > 0 && (
+                  <div className="coach-tips">
+                    {report.Advice.map((a) => (
+                      <p key={a.Set}>
+                        <b>
+                          {session.goal ? "Set " + a.Set : "Fokus"} · {a.Count}{" "}
+                          {report.Unit}
+                        </b>{" "}
+                        {a.Text}
+                      </p>
+                    ))}
+                  </div>
+                )}
                 <div className="numbers">
                   {[
                     [
@@ -1241,6 +1345,33 @@ function App({ rules }) {
                   onValueChange={(n) => target(n || 1)}
                 />
               </div>
+              <fieldset className="coach-settings">
+                <legend>Pelatih langsung</legend>
+                {Object.entries({
+                  calibrate: "Kalibrasi seluruh tubuh",
+                  voice: "Suara bahasa Indonesia",
+                  stats: "Tampilkan performa",
+                }).map(([key, label]) => (
+                  <label key={key}>
+                    {label}
+                    <input
+                      type="checkbox"
+                      checked={settings[key]}
+                      onChange={(e) => {
+                        setSettings({ ...settings, [key]: e.target.checked });
+                        localStorage.setItem(
+                          "coach-" + key,
+                          String(e.target.checked),
+                        );
+                        if (key === "voice" && e.target.checked)
+                          new Audio("/coach/test.wav")
+                            .play()
+                            .catch(() => toastMsg("Periksa izin audio."));
+                      }}
+                    />
+                  </label>
+                ))}
+              </fieldset>
               <button className="white full" onClick={() => flip(!front)}>
                 <SwitchCamera />
                 Kamera {front ? "depan" : "belakang"}
@@ -1252,10 +1383,12 @@ function App({ rules }) {
                   : ""}
                 Sesi berhenti saat target tercapai atau setelah 3 menit.
               </p>
-              <button className="green full" onClick={startCamera}>
-                <Video />
-                Mulai latihan
-              </button>
+              <div className="start-bar">
+                <button className="green full" onClick={startCamera}>
+                  <Video />
+                  Mulai latihan
+                </button>
+              </div>
             </>
           )}
           {panel === "Sinkronisasi" && (
