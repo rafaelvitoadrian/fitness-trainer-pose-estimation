@@ -1,9 +1,9 @@
-# Formlab Android 1.4.0 · Uji di HP
+# Formlab Android 1.5.0 · Uji di HP
 
 ## Sebelum memasang
 
-- Android 9 ke atas menggunakan Formlab-1.4.0-release.apk. Android 8.0 dan 8.1 menggunakan Formlab-1.4.0-Android8.apk. Gunakan hanya satu APK sesuai versi Android. Sediakan ruang untuk berkas sekitar 127 MiB dan proses pemasangan.
-- Jika memakai 1.2 dan perlu menjaga riwayat, lakukan sinkronisasi dari 1.2 ke server pribadi, cek sesi di web, lalu pasang 1.4.0. Buka **Riwayat → Sinkronisasi** dan hubungkan lagi. Model pilihan dan profil perlu diatur ulang. Jika belum dapat mencadangkan riwayat penting, tunda pembaruan di HP itu.
+- Android 9 ke atas menggunakan Formlab-1.5.0-release.apk. Android 8.0 dan 8.1 menggunakan Formlab-1.5.0-Android8.apk. Gunakan hanya satu APK sesuai versi Android. Sediakan ruang untuk berkas sekitar 127 MiB dan proses pemasangan.
+- Jika memakai 1.2 dan perlu menjaga riwayat, lakukan sinkronisasi dari 1.2 ke server pribadi, cek sesi di web, lalu pasang 1.5.0. Buka **Riwayat → Sinkronisasi** dan hubungkan lagi. Model pilihan dan profil perlu diatur ulang. Jika belum dapat mencadangkan riwayat penting, tunda pembaruan di HP itu.
 - Setelah memasang, nonaktifkan lagi izin pemasangan dari sumber luar. Formlab tidak membutuhkan izin mikrofon. Berikan izin kamera hanya saat diperlukan.
 
 ## Uji penerimaan
@@ -11,6 +11,10 @@
 | Langkah | Hasil yang diharapkan |
 | --- | --- |
 | Buka pertama kali dalam mode pesawat. | Studio memuat video contoh. Bicep Curl menunjukkan 19 rep, skor 88 dan B+. |
+| Buka Program dan atur hari, tingkat serta fokus. Pilih hari latihan, ubah urutan gerakan dan buka kembali aplikasi tanpa internet. | Pilihan tersimpan. Hari lain tetap mengikuti jadwal. |
+| Mulai dari jadwal lalu periksa layar kamera. | Gerakan, target, set dan beban dapat ditinjau dan diubah. |
+| Pilih tanggal dengan sesi pribadi yang valid. | Titik kalender dan daftar sesi cocok. Video contoh tidak menambah rekor atau pencapaian. |
+| Buka Progres lalu pilih 7, 28 dan 90 hari. Ketuk kelompok otot, gerakan lalu rekor. | Tabel membandingkan dua periode. Rekor membuka sesi asal. Tanpa data muncul tanda pisah atau keterangan. |
 | Geser waktu, ketuk grafik siku, lutut atau badan. | Waktu video, pose dan penunjuk grafik mengikuti pilihan. |
 | Pilih satu repetisi dan ketuk Putar ulang. | Video mulai dari awal repetisi dan berhenti di akhir. Lihat saran dan rincian nilai. |
 | Ketuk Bandingkan tiga kali pada repetisi aktif. | Simulasi sasaran, lalu repetisi terbaik lain dari sisi yang sama jika tersedia, lalu kembali ke pose asli. |

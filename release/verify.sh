@@ -14,6 +14,7 @@ grep -Fq "versionName='$version'" <<<"$info"
 min=28
 if [[ $api = 26 ]]; then min=26; fi
 grep -Fxq "sdkVersion:'$min'" <<<"$info"
+unzip -p "$apk" assets/anatomy.json | cmp - web/src/anatomy.json
 for name in pose.task pose-full.task pose-heavy.task; do
   unzip -p "$apk" "assets/$name" | cmp - "web/public/$name"
 done

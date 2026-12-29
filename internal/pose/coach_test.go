@@ -16,7 +16,11 @@ func TestCoachSample(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := Request{"bicep_curl", 920.0 / 556, frames}
-	r, err := Review(q, 10)
+	r, err := (Input{Request: q, Goal: 10, Coach: true}).Analyze()
+	compact, e := (Input{Request: q, Goal: 10}).Analyze()
+	if e != nil || r.Completed != 1 || compact.Completed != 1 || len(r.Parts) == 0 || r.Parts["Postur"] != compact.Parts["Postur"] {
+		t.Fatal(e, r.Parts, compact.Parts, r.Completed)
+	}
 	if err != nil || r.Detected != "bicep_curl" || len(r.Advice) != 2 || r.Advice[1].Count != 9 || *r.Score != 88 {
 		t.Fatal(err, r.Detected, r.Advice)
 	}
@@ -88,5 +92,23 @@ func TestCoachWarnAndRejectUncertain(t *testing.T) {
 	r, err = s.Push(Frame{1, nil})
 	if err != nil || r.Coach.Level != "frame" || r.Coach.Detected != "" {
 		t.Fatal(err, r.Coach)
+	}
+}
+
+func TestContinuousHoldSets(t *testing.T) {
+	p := testPose("plank", 180)
+	for _, breaks := range []bool{true, false} {
+		var frames []Frame
+		for i := 0; i <= 14; i++ {
+			f := Frame{float64(i) / 2, p}
+			if i == 7 || breaks && (i == 3 || i == 11) {
+				f.P = nil
+			}
+			frames = append(frames, f)
+		}
+		r, err := (Input{Request: Request{"plank", 1, frames}, Goal: 2}).Analyze()
+		if err != nil || len(r.Reps) < 4 || breaks && r.Completed != 0 || !breaks && r.Completed != 2 {
+			t.Fatal(err, breaks, r.Completed, len(r.Reps))
+		}
 	}
 }

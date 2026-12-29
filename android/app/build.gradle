@@ -17,8 +17,8 @@ android {
         minSdk (oreo ? 26 : 28)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         targetSdk 35
-        versionCode (oreo ? 9 : 10)
-        versionName '1.4.0'
+        versionCode (oreo ? 11 : 12)
+        versionName '1.5.0'
     }
     buildTypes { debug { applicationIdSuffix '.debug' } }
     sourceSets.main.assets.srcDirs = ['build/generated/offline']
@@ -27,7 +27,7 @@ android {
 }
 tasks.register('offlineAssets', Sync) {
     from('../../web/public') { include '*.task', '*.mp4', 'coach/*.wav' }
-    from('../../web/src') { include 'sample.json' }
+    from('../../web/src') { include 'sample.json','anatomy.json' }
     into 'build/generated/offline'
 }
 tasks.named('preBuild') {

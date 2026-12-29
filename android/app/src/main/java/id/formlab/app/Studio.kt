@@ -84,7 +84,7 @@ internal val colors=lightColorScheme(primary=Green,onPrimary=Color.White,surface
                 }
                 a.fullscreen -> { BackHandler { a.fullscreen=false }; Player(a,w) }
                 else -> {
-                    BackHandler(a.journalPage) {a.journalPage=false}
+                    BackHandler(a.tab!=0) {a.tab=0}
                     Column(Modifier.widthIn(max=800.dp).fillMaxHeight()) {
                         Line {
                             Spacer(Modifier.width(4.dp))
@@ -99,10 +99,10 @@ internal val colors=lightColorScheme(primary=Green,onPrimary=Color.White,surface
                             }
                             Spacer(Modifier.width(4.dp))
                         }
-                        Box(Modifier.weight(1f)) { if(a.journalPage) History(a) else Studio(a,w) }
+                        Box(Modifier.weight(1f)) { when(a.tab){0->Studio(a,w);3->History(a);else->Training(a)} }
                         Box(Modifier.padding(horizontal=14.dp,vertical=6.dp)) {
-                            Choices(listOf("Studio","Riwayat"),if(a.journalPage) 1 else 0) {
-                                a.playing=false; a.journalPage=it==1
+                            Choices(listOf("Studio","Program","Progres","Riwayat"),a.tab) {
+                                a.playing=false; a.tab=it
                             }
                         }
                     }

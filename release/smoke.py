@@ -25,7 +25,12 @@ def tap(label):
             (shots/"tree.xml").write_bytes(xml)
             root = ET.fromstring(xml)
             if any(el.get("text","").startswith("Pixel Launcher isn") for el in root.iter("node")):
-                adb("shell","input","keyevent","KEYCODE_BACK")
+                wait = root.find(".//node[@resource-id='android:id/aerr_wait']")
+                if wait is not None:
+                    x,y,x2,y2 = map(int,re.findall("[0-9]+",wait.get("bounds")))
+                    adb("shell","input","tap",str((x+x2)//2),str((y+y2)//2))
+                else:
+                    adb("shell","input","keyevent","KEYCODE_BACK")
                 sleep(2)
                 continue
             for el in root.iter("node"):
@@ -51,6 +56,20 @@ def tap(label):
     screen("failure")
     raise RuntimeError("Control not found: "+label)
 
+def training():
+    tap("Program")
+    screen("program")
+    tap("Atur program")
+    screen("schedule")
+    tap("Simpan program")
+    sleep(1)
+    tap("Progres")
+    screen("progress")
+    tap("7 hari")
+    sleep(1)
+    tap("Studio")
+    sleep(1)
+
 if adb("shell","getprop","ro.build.version.sdk").strip()==b"26":
     adb("root")
     adb("wait-for-device")
@@ -62,6 +81,7 @@ if adb("shell","getprop","ro.build.version.sdk").strip()==b"26":
     adb("shell","am","start","-W","-n","id.formlab.mobile/id.formlab.app.MainActivity")
     sleep(10)
     screen("studio")
+    training()
     tap("Mulai kamera")
     screen("setup")
     if b"mInputShown=true" in adb("shell","dumpsys","input_method"):
@@ -93,6 +113,7 @@ adb("shell","svc","data","disable")
 adb("shell","am","start","-W","-n","id.formlab.mobile/id.formlab.app.MainActivity")
 sleep(7)
 screen("studio")
+training()
 tap("Riwayat")
 screen("upgraded")
 adb("shell","uiautomator","dump","/sdcard/view.xml")

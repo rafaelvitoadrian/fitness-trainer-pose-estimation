@@ -364,8 +364,43 @@ type Input struct {
 }
 
 func (i Input) Analyze() (Report, error) {
+	var r Report
+	var err error
 	if i.Coach {
-		return Review(i.Request, i.Goal)
+		r, err = Review(i.Request, i.Goal)
+	} else {
+		r, err = Analyze(i.Request)
 	}
-	return Analyze(i.Request)
+	if err != nil {
+		return r, err
+	}
+	// Compute these once per saved workout, never per video frame.
+	r.Parts = map[string]int{}
+	n := map[string]int{}
+	for _, rep := range r.Reps {
+		for k, v := range rep.Parts {
+			r.Parts[k] += v
+			n[k]++
+		}
+	}
+	for k, v := range r.Parts {
+		r.Parts[k] = int(math.Round(float64(v) / float64(n[k])))
+	}
+	if i.Goal > 0 {
+		if r.Unit == "rep" {
+			r.Completed = len(r.Reps) / i.Goal
+		} else {
+			held := 0
+			for j, rep := range r.Reps {
+				if j > 0 && rep.Start > r.Reps[j-1].End {
+					held = 0
+				}
+				held++
+				if held == i.Goal {
+					r.Completed++
+				}
+			}
+		}
+	}
+	return r, nil
 }

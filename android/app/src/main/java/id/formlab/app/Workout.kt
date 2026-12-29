@@ -33,6 +33,7 @@ internal object Scorer {
     }
     val rules by lazy { JSONArray(call(0)).rows() }
     fun rule(id:String)=rules.first { it.s("ID")==id }
+    fun training(input:JSONObject)=JSONObject(call(6,input))
     fun model(times:JSONArray)=call(5,json("times" to times)).trim('"')
     fun analyze(session:JSONObject)=JSONObject(call(1,JSONObject(session,session.keys().asSequence().toList().toTypedArray()).put("coach",true)))
     fun start(session:JSONObject)=call(2,session).toLong()
@@ -94,7 +95,9 @@ internal class Workout(val data:JSONObject, val video:Uri?=null) {
         "date" to data.optLong("date"),"exercise" to data.s("exercise"),
         "kg" to data.n("kg"),"sets" to data.i("sets"),"goal" to data.i("goal"),
         "model" to data.s("model"),"unit" to report.s("Unit"),"count" to reps.size,
-        "grade" to report.s("Grade"),"score" to report.scoreText())
+        "grade" to report.s("Grade"),"score" to report.scoreText(),
+        "parts" to (report.optJSONObject("Parts") ?: JSONObject()),
+        "qualified" to (data.i("sets")>0 && report.i("Completed")>=data.i("sets")))
     init { require(frames.isNotEmpty() && duration in 0.0..181.0 && data.i("width") in 1..32768) }
     fun index(t:Double):Int {
         val i=frames.binarySearchBy(t+.001){it.n("t")}

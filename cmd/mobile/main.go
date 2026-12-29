@@ -7,6 +7,7 @@ import "C"
 import (
 	"encoding/json"
 	"gerak/internal/pose"
+	"gerak/internal/training"
 	"runtime/cgo"
 	"unsafe"
 )
@@ -45,6 +46,8 @@ func dispatch(op int, handle uintptr, data []byte) any {
 		if err == nil {
 			return delta
 		}
+	case 6:
+		return training.JSON(data)
 	case 5:
 		var m struct{ Times []float64 }
 		if json.Unmarshal(data, &m) == nil {

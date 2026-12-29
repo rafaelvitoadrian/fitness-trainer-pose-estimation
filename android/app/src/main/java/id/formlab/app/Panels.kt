@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
     },modifier,label={Text(label)},singleLine=true,
         keyboardOptions=KeyboardOptions(keyboardType=if(decimal) KeyboardType.Decimal else KeyboardType.Number))
 }
-@Composable private fun Exercise(id:String,all:Boolean=false,select:(String)->Unit) {
+@Composable internal fun Exercise(id:String,all:Boolean=false,select:(String)->Unit) {
     var expanded by remember {mutableStateOf(false)}
     Box {
         OutlinedButton(modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),shape=RoundedCornerShape(12.dp),

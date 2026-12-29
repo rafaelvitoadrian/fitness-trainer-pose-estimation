@@ -65,6 +65,7 @@ jobs:
           export URL=http://127.0.0.1:8080 CHROMIUM=$(which google-chrome)
           node web/sync-test.mjs
           node web/check.mjs
+          node web/training-test.mjs
           node web/android-parity.mjs
           for model in lite full heavy; do MODEL=$model node web/live-test.mjs; done
           OFFLINE=1 MODEL=auto node web/live-test.mjs

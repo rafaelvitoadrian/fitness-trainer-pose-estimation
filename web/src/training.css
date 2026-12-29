@@ -1,0 +1,459 @@
+.training {
+  padding-bottom: 44px;
+}
+.training .heading p {
+  max-width: 100%;
+  white-space: normal;
+}
+.train-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.train-grid > * {
+  min-width: 0;
+}
+.train-paper,
+.week-plan {
+  padding: 26px;
+  border-radius: 24px;
+}
+.train-paper {
+  background: white;
+  border: 1px solid var(--line);
+}
+.train-paper + .train-paper,
+.streak + .train-paper {
+  margin-top: 20px;
+}
+.train-paper h3 {
+  font-size: 18px;
+  margin-top: 24px;
+}
+.week-plan,
+.map-art {
+  background: #14231e;
+  color: #fff;
+}
+.week-plan .row strong {
+  font-size: 18px;
+}
+.week-plan .row button {
+  color: var(--lime);
+  min-height: 44px;
+}
+.week-plan small {
+  color: #cbd8ce;
+}
+.week-plan progress {
+  width: 100%;
+  height: 7px;
+  margin-top: 10px;
+  accent-color: var(--lime);
+  background: #425549;
+  border: 0;
+  border-radius: 4px;
+}
+.week-plan progress::-webkit-progress-bar {
+  background: #425549;
+  border-radius: 4px;
+}
+.week-plan progress::-webkit-progress-value {
+  background: var(--lime);
+  border-radius: 4px;
+}
+.train-seven {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  text-align: center;
+  align-items: center;
+  padding: 15px 0 20px;
+}
+.train-day {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 48px;
+  position: relative;
+  border-radius: 13px;
+  border: 1px solid transparent;
+}
+.train-day i {
+  height: 6px;
+  width: 6px;
+  border-radius: 50%;
+}
+.week-plan .train-day {
+  min-height: 83px;
+  color: #cbd8ce;
+}
+.week-plan .train-day span {
+  font-size: 12px;
+}
+.week-plan .train-day b {
+  font: 700 21px Space;
+}
+.week-plan .planned {
+  background: #2b4139;
+  color: white;
+}
+.train-day[aria-current="date"] {
+  border-color: #84b752;
+}
+.week-plan .train-day[aria-pressed="true"],
+.edit-days button[aria-pressed="true"] {
+  background: var(--lime);
+  color: #14231e;
+}
+.week-plan .active i {
+  background: var(--lime);
+}
+.week-plan .active[aria-pressed="true"] i,
+.calendar .active i {
+  background: #437700;
+}
+.calendar .planned {
+  background: #eff5e9;
+}
+.calendar .train-day[aria-pressed="true"] {
+  color: white;
+  background: #14231e;
+}
+.calendar .active[aria-pressed="true"] i {
+  background: var(--lime);
+}
+.calendar-head button {
+  min-width: 44px;
+  min-height: 44px;
+  background: #f4f6f2;
+}
+.calendar span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  padding-bottom: 8px;
+}
+.train-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  font-size: 13px;
+  padding-bottom: 18px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.train-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 4px;
+  background: #e1edd4;
+  margin-right: 6px;
+}
+.train-legend span + span::before {
+  background: #437700;
+  border-radius: 50%;
+}
+.day-heading {
+  margin: 18px 0 10px;
+  flex-wrap: wrap;
+}
+.day-heading button {
+  color: #426600;
+  min-height: 44px;
+}
+.train-move {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 0;
+}
+.train-move:first-child {
+  padding-top: 0;
+}
+.train-move:last-child {
+  padding-bottom: 0;
+}
+.train-move + .train-move,
+.record-link + .record-link {
+  border-top: 1px solid var(--line);
+}
+.train-move strong {
+  font-size: 21px;
+}
+.goal-line {
+  font: 600 16px Space;
+  margin-top: 4px;
+}
+.train-move small,
+.record-link small,
+.badges small {
+  display: block;
+  margin-top: 5px;
+}
+.train-move .up {
+  color: #3f6900;
+  font-weight: 750;
+}
+.record-link {
+  width: 100%;
+  padding: 14px 0;
+  white-space: normal;
+  text-align: left;
+  min-height: 50px;
+}
+.record-link strong {
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.move-options {
+  max-height: 46dvh;
+  overflow: auto;
+}
+.move-options button,
+.edit-days button {
+  min-height: 45px;
+}
+.move-options button {
+  width: 100%;
+  padding: 10px;
+}
+.move-options button[aria-pressed="true"] {
+  background: #ebf9d9;
+  margin: 3px 0;
+}
+.edit-days button {
+  background: #f3f5ef;
+}
+.period,
+.group-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.period button,
+.group-options button {
+  padding: 0 15px;
+  background: #fff;
+  min-height: 44px;
+  border: 1px solid var(--line);
+}
+.period button[aria-pressed="true"],
+.group-options button[aria-pressed="true"] {
+  background: #14231e;
+  color: white;
+}
+.streak {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.streak strong,
+.streak small {
+  display: block;
+}
+.streak strong {
+  font-size: 26px;
+  margin: 7px 0 2px;
+}
+.streak svg {
+  color: var(--lime);
+}
+.tech {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin-bottom: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tech :is(td, th) {
+  padding: 11px 0;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.tech th:first-child {
+  text-align: left;
+}
+.tech thead,
+.tech tbody td:last-child {
+  color: #4b6b10;
+}
+.tech tbody tr:first-child {
+  font-weight: 800;
+}
+.badges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 22px;
+}
+.badges > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #58645e;
+}
+.badges .won {
+  color: #345600;
+}
+.badges .won svg {
+  background: var(--lime);
+  border-radius: 50%;
+  padding: 5px;
+  width: 32px;
+  height: 32px;
+}
+.map-art {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px 8px;
+  border-radius: 18px;
+  margin-bottom: 16px;
+}
+.map-art figure {
+  width: 43%;
+  max-width: 146px;
+  margin: 0;
+  text-align: center;
+}
+.map-art svg {
+  width: 100%;
+  display: block;
+}
+.map-art g {
+  cursor: pointer;
+}
+.map-art g:hover {
+  stroke: #fff;
+}
+.map-art figcaption {
+  font-size: 12px;
+  color: #cfdbd7;
+  padding-top: 6px;
+}
+.group-options button {
+  font-size: 13px;
+  padding: 0 11px;
+  gap: 7px;
+  white-space: normal;
+}
+.group-options i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 4px;
+}
+@media (max-width: 950px) {
+  nav button {
+    padding: 0 11px;
+  }
+  .train-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .train-paper,
+  .week-plan {
+    padding: 18px;
+  }
+  .train-seven {
+    gap: 2px;
+  }
+  .badges {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 780px) {
+  .train-grid {
+    grid-template-columns: 1fr;
+  }
+  .train-paper,
+  .week-plan {
+    border-radius: 18px;
+  }
+  .train-move .dark {
+    padding: 0 13px;
+  }
+  .train-move strong {
+    font-size: 18px;
+  }
+  .train-day {
+    min-height: 44px;
+  }
+  .week-plan .train-day b {
+    font-size: 18px;
+  }
+  .badges {
+    grid-template-columns: 1fr 1fr;
+  }
+  .streak strong {
+    font-size: 22px;
+  }
+  .streak small {
+    font-size: 12px;
+  }
+  .period button {
+    flex: 1;
+  }
+  .training .heading {
+    margin: 20px 0;
+  }
+  .day-heading h2 {
+    font-size: 19px;
+  }
+}
+@media (max-width: 640px) {
+  header .wrap {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 9px 0;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    gap: 0;
+  }
+  nav button {
+    flex: 1;
+    height: 44px;
+    padding: 0 3px;
+  }
+}
+@media (max-width: 375px) {
+  .train-paper,
+  .week-plan {
+    padding: 13px;
+  }
+  .badges {
+    grid-template-columns: 1fr;
+  }
+  .week-plan .row strong {
+    font-size: 15px;
+  }
+  .train-move .dark svg {
+    display: none;
+  }
+  .tech {
+    font-size: 12px;
+  }
+}
+nav button {
+  transition-property: background-color, color, box-shadow;
+}
+@media (min-width: 781px) and (max-width: 1000px) {
+  nav button {
+    padding: 0 8px;
+  }
+  nav svg.lucide {
+    display: none;
+  }
+  header .actions {
+    gap: 12px;
+  }
+}

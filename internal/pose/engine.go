@@ -56,9 +56,11 @@ type Reading struct {
 	Valid                    bool
 }
 type Report struct {
-	Coach             *Feedback `json:",omitempty"`
-	Detected          string    `json:",omitempty"`
-	Advice            []Advice  `json:",omitempty"`
+	Parts             map[string]int `json:",omitempty"`
+	Completed         int            `json:",omitempty"`
+	Coach             *Feedback      `json:",omitempty"`
+	Detected          string         `json:",omitempty"`
+	Advice            []Advice       `json:",omitempty"`
 	Reps              []Rep
 	Score             *int
 	Grade, Unit, Hint string

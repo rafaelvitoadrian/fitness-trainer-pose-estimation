@@ -5,6 +5,7 @@ package main
 import (
 	"encoding/json"
 	"gerak/internal/pose"
+	"gerak/internal/training"
 	"syscall/js"
 )
 
@@ -29,6 +30,13 @@ func main() {
 			_ = json.Unmarshal([]byte(a[0].String()), &times)
 		}
 		return pose.Model(times)
+	}))
+	js.Global().Set("gerakTraining", js.FuncOf(func(_ js.Value, a []js.Value) any {
+		if len(a) != 1 {
+			return "null"
+		}
+		data, _ := json.Marshal(training.JSON([]byte(a[0].String())))
+		return string(data)
 	}))
 	var live *pose.Session
 	js.Global().Set("gerakStart", js.FuncOf(func(_ js.Value, a []js.Value) any {

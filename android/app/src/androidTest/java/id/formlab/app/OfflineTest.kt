@@ -16,6 +16,37 @@ class OfflineTest {
     private val device = InstrumentationRegistry.getInstrumentation()
     private val context = device.targetContext
 
+    @Test fun offlineProgramAndProgress() {
+        val zone=java.time.ZoneId.of("Asia/Jakarta")
+        val date=java.time.LocalDate.parse("2024-03-04")
+        fun session(id:String,offset:Long,score:Int)=json(
+            "id" to id,"date" to date.minusDays(offset).atStartOfDay(zone).toInstant().toEpochMilli(),
+            "exercise" to "squat","kg" to 5.0,"sets" to 2,"goal" to 8,"count" to 16,
+            "score" to score.toString(),"parts" to json("Postur" to 84))
+        val rows=trainingRows(listOf(session("a",0,90),session("b",1,88),session("c",28,75),
+            session("sample",0,100),session("del",0,100).put("deleted",true)),zone)
+        assertEquals(3,rows.length())
+        val plan=defaultPlan()
+        plan.getJSONObject("custom").put("0", JSONArray(listOf("squat","plank")))
+        val input=json("today" to date.toString(),"plan" to plan,"rows" to rows)
+        val report=Scorer.training(input)
+        val targets=report.getJSONArray("Targets").rows()
+        assertEquals(2,targets.size)
+        assertEquals(9,targets.first().i("Goal"))
+        assertEquals("dtk",targets.last().s("Unit"))
+        assertEquals(2,report.i("Streak"))
+        assertEquals(1,report.i("Weekly"))
+        assertEquals(3,report.getJSONArray("Records").length())
+        assertEquals(2,report.getJSONArray("Badges").rows().count{it.optBoolean("Earned")})
+        val score=report.getJSONArray("Comparison").getJSONObject(0)
+        assertEquals(75,score.i("Previous"))
+        assertEquals(89,score.i("Current"))
+        val groups=report.getJSONArray("Groups").rows()
+        assertEquals(2,groups.first{it.s("ID")=="quads"}.i("Sessions"))
+        assertTrue(Scorer.training(input.put("window",7)).getJSONArray("Comparison").getJSONObject(0).isNull("Previous"))
+        assertTrue(Workout.sample(context).summary.getJSONObject("parts").length()>0)
+    }
+
     @Test fun coachWorksWithoutNetwork() {
         val sample=Workout.sample(context)
         assertEquals("bicep_curl",sample.report.s("Detected"))
@@ -183,6 +214,11 @@ class OfflineTest {
             }
             until("Studio") { it.workout!=null && it.progress==null }
             screenshot("studio")
+            activity.onActivity { it.tab=1 }
+            screenshot("program")
+            activity.onActivity { it.tab=2 }
+            screenshot("progress")
+            activity.onActivity { it.tab=0 }
             activity.onActivity { it.configure("Mulai kamera") }
             screenshot("setup")
             // The emulator camera displays a pattern with no body. Calibration
@@ -201,7 +237,7 @@ class OfflineTest {
             activity.onActivity { it.active!!.stop() }
             until("Session saved") { a -> a.active==null && a.workout?.sample==false &&
                 a.history.any {it.s("id")==a.workout?.data?.s("id")} }
-            activity.onActivity { it.journalPage=true }
+            activity.onActivity { it.tab=3 }
             screenshot("history")
         }
     }

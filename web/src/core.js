@@ -21,14 +21,20 @@ export async function boot() {
   go.run(instance);
   return JSON.parse(window.gerakRules);
 }
-export function analyze(exercise, ratio, frames, goal) {
+export function analyze(
+  exercise,
+  ratio,
+  frames,
+  goal,
+  coach = goal !== undefined,
+) {
   const output = window.gerakAnalyze(
     JSON.stringify({
       exercise,
       ratio,
       frames,
       goal,
-      coach: goal !== undefined,
+      coach,
     }),
   );
   if (!output) throw Error("Data gerakan tidak valid.");
@@ -38,7 +44,7 @@ export function analyze(exercise, ratio, frames, goal) {
 // sync should not load or score months of camera data on a phone.
 function summary(s) {
   if (s.deleted) return { id: s.id, deleted: true };
-  const a = analyze(s.exercise, s.ratio, s.frames);
+  const a = analyze(s.exercise, s.ratio, s.frames, s.goal || 0, false);
   const { id, date, updated, example, exercise, kg, sets, goal } = s;
   return {
     id,
@@ -53,6 +59,8 @@ function summary(s) {
     unit: a.Unit,
     grade: a.Grade,
     score: a.Score,
+    parts: a.Parts || {},
+    qualified: s.sets > 0 && a.Completed >= s.sets,
   };
 }
 

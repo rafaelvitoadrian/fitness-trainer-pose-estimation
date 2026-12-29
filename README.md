@@ -1,4 +1,4 @@
-# Formlab 1.4.0
+# Formlab 1.5.0
 
 [**Unduh APK stabil**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/latest) · [Status pengujian](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/actions/workflows/docker-publish.yml) · [CI/CD dan rilis Android](release/README.md) · [Uji di HP](release/Checklist.md)
 
@@ -7,6 +7,16 @@ Studio analisis gerakan berbahasa Indonesia. Server dan mesin penilaian ditulis 
 ## Catatan gym pribadi
 
 Pilih latihan, beban tambahan, set dan target. **Riwayat** menampilkan perkembangan tujuh hari dan filter per gerakan. Android dapat digunakan sepenuhnya offline. Untuk memakai riwayat yang sama di web dan HP, ikuti [panduan sinkronisasi dengan Docker dan HTTPS](deploy/README.md). Kirim hanya data pose dan rincian sesi pribadi ke server yang Anda kelola. Sinkronisasi nonaktif secara bawaan. Setiap server memakai satu kunci pribadi untuk semua perangkat pemiliknya.
+
+## Program dan progres · Sprint 8
+
+Android dan web memakai mesin Go yang sama untuk mengolah ringkasan sesi di perangkat. **Program** dan **Progres** tetap tersedia tanpa jaringan. Sinkronisasi opsional mencakup sesi latihan. Atur jadwal dan preferensi di tiap perangkat. Hindari menghapus data aplikasi atau data situs bila belum memiliki cadangan.
+
+1. Buka **Program → Atur program**. Pilih fokus, tingkat dan minimal satu hari. Jadwal awal menggunakan Senin, Rabu dan Jumat. **Ubah latihan** menyimpan urutan 1–6 gerakan khusus untuk hari tersebut. Pilih **Gunakan susunan otomatis** untuk kembali ke rekomendasi.
+2. Ketuk **Mulai** untuk meninjau gerakan, set, target dan beban sebelum membuka kamera. Tanggal pencatatan mengikuti pelaksanaan. Lihat sesi per tanggal melalui kalender. Satu sesi valid pada hari terjadwal sudah dihitung sebagai hari aktif, meski gerakan lain belum selesai.
+3. Setelah dua sesi terbaru pada hari berbeda dalam 28 hari terakhir mencapai target yang sama dengan skor masing-masing minimal 85 dan beban sama, aplikasi menyarankan tambahan satu repetisi (hingga 16) atau lima detik tahan per set (hingga 45). Set tahan memerlukan durasi tanpa putus. Beban tidak pernah dinaikkan otomatis. Sesuaikan target dengan kemampuan dan waktu pemulihan.
+4. **Progres** membandingkan 7, 28 atau 90 hari terakhir dengan periode sebelumnya sepanjang durasi yang sama, per gerakan. Setiap sesi yang memiliki nilai indikator mendapat bobot sama. Data dari versi lama mungkin hanya memiliki skor total. Buka dan simpan lagi sesi tersebut untuk menghitung rincian. Ketuk rekor untuk membuka sesi asal.
+5. Ketuk gambar atau nama kelompok otot untuk melihat gerakan yang melibatkannya. Warna menunjukkan frekuensi sesi dalam periode terpilih, bukan pengukuran aktivitas otot. Rekor dan enam pencapaian memakai seluruh riwayat. Hari beruntun tetap aktif jika sesi terakhir kemarin. Video contoh, sesi terhapus, dan sesi tanpa repetisi atau waktu tahan valid tidak dihitung.
 
 ## Pelatih offline · Sprint 6 dan 7
 
@@ -19,9 +29,9 @@ Pilih latihan, beban tambahan, set dan target. **Riwayat** menampilkan perkemban
 
 ## Pasang di Android
 
-**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.4.0, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.x, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
+**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.5.0, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.x atau 1.4.x, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
 
-1. Gunakan [**Formlab-1.4.0-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.4.0/Formlab-1.4.0-release.apk) untuk Android 9 ke atas. **Khusus Android 8.0 atau 8.1**, gunakan [Formlab-1.4.0-Android8.apk](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.4.0/Formlab-1.4.0-Android8.apk). Rilis stabil ini tersedia langsung dari GitHub. Distribusi Play Store belum tersedia. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
+1. Gunakan [**Formlab-1.5.0-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.5.0/Formlab-1.5.0-release.apk) untuk Android 9 ke atas. **Khusus Android 8.0 atau 8.1**, gunakan [Formlab-1.5.0-Android8.apk](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.5.0/Formlab-1.5.0-Android8.apk). Rilis stabil ini tersedia langsung dari GitHub. Distribusi Play Store belum tersedia. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
 2. Buka APK dan izinkan pemasangan dari aplikasi pengunduh bila diminta. Matikan lagi izin pemasangan setelah selesai.
 3. Buka Formlab. Putar contoh, tekan salah satu repetisi, dan buka laporan. Izinkan kamera hanya ketika memakai kamera langsung. Menu unggah menggunakan pemilih berkas Android.
 4. Uji kamera depan dan belakang, video pribadi, simpan CSV, cetak PDF, lalu buka Riwayat. Nonaktifkan koneksi data untuk mengecek aset lokal. Ekspor WebM atau MP4 memerlukan codec perangkat yang kompatibel. Jika kamera ditolak, aktifkan di Setelan → Aplikasi → Formlab → Izin.
@@ -47,7 +57,7 @@ Kamera Android membatasi analisis hingga sekitar sepuluh sampel per detik. Kamer
 Untuk Linux AMD64 dan ARM64 gunakan image yang sama. Docker memilih arsitektur saat mengunduh.
 
 ```sh
-docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.4.0
+docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.5.0
 ```
 
 Buka **http://localhost:8080**. Cek `http://localhost:8080/health`. Jalankan hanya satu varian. Kamera browser memerlukan localhost atau HTTPS tepercaya. IP LAN melalui HTTP biasanya tidak bisa memakai kamera. Perintah ini menjalankan mode lokal. Untuk akses HP gunakan [konfigurasi HTTPS](deploy/README.md). Docker tidak perlu akses ke kamera host.

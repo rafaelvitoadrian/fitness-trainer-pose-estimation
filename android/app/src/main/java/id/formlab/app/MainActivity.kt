@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
     internal var workout by mutableStateOf<Workout?>(null)
     internal var history by mutableStateOf(emptyList<JSONObject>())
     internal var panel by mutableStateOf("")
-    internal var journalPage by mutableStateOf(false)
+    internal var tab by mutableIntStateOf(0)
     internal var progress by mutableStateOf<String?>(null)
     internal var syncStatus by mutableStateOf("")
     internal var connected by mutableStateOf(false)
@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
     internal fun configure(name:String,id:String?=null) {
         exercise=id ?: workout?.rule?.s("ID") ?: "bicep_curl"
         kg="0"
-        if(name=="Mulai kamera") defaultTarget(exercise)
+        if(name=="Mulai kamera") {sets="1";defaultTarget(exercise)}
         open(name)
     }
     internal fun defaultTarget(id:String) {
@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
         open("")
         chosen=i
         cursor=workout!!.reps[i].n("Peak")
-        journalPage=false
+        tab=0
     }
     internal fun load(w:Workout) {
         open("")
@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
         cm=w.data.n("cm").takeIf { it>0 }?.toInt()?.toString() ?: "45"
         cursor=if(w.sample) 1.6 else 0.0
         ghost=0; chosen=-1; rate=1f; measure=false; visible=true
-        fullscreen=false; journalPage=false
+        fullscreen=false; tab=0
     }
     internal fun cancel() { task?.cancel(); progress=null }
     private fun runTask(label:String,action:suspend ()->Unit) {

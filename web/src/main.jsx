@@ -9,6 +9,7 @@ import React, {
 import { createRoot } from "react-dom/client";
 import { motion, AnimatePresence } from "motion/react";
 import {
+  CalendarDays,
   Activity,
   Video,
   Upload,
@@ -37,6 +38,7 @@ import {
   Scan,
   CircleHelp,
 } from "lucide-react";
+import { Training } from "./Training";
 import { Journal, SyncForm } from "./Journal";
 import { startSync } from "./sync";
 import { NumberInput } from "./NumberInput";
@@ -58,6 +60,7 @@ import { model, scan, readVideo, variants, selectModel } from "./tracker";
 import { Ring, Graph, Saved } from "./widgets";
 import sample from "./sample.json";
 import "./style.css";
+import "./training.css";
 const Visual = lazy(() => import("./visual"));
 const uid = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
 const initial = {
@@ -648,6 +651,8 @@ function App({ rules }) {
   }
   const navItems = [
     ["Studio", ScanLine],
+    ["Program", CalendarDays],
+    ["Progres", ChartSpline],
     ["Riwayat", History],
   ];
   const pick = (
@@ -736,11 +741,15 @@ function App({ rules }) {
       <p>{rules.find((r) => r.ID === draft).Cue}</p>
     </>
   );
-  function cameraDialog(id) {
+  function cameraDialog(id, planned) {
     page("Studio");
     setDraft(id);
-    weigh(0);
-    target(rules.find((r) => r.ID === id).Mode === "hold" ? 30 : 10);
+    weigh(planned?.Kg || 0);
+    setSets(planned?.Sets || 1);
+    target(
+      planned?.Goal ||
+        (rules.find((r) => r.ID === id).Mode === "hold" ? 30 : 10),
+    );
     dialog("Mulai kamera");
   }
   const markText = [
@@ -1292,6 +1301,13 @@ function App({ rules }) {
               )}
             </section>
           </>
+        ) : nav !== "Riwayat" ? (
+          <Training
+            page={nav}
+            {...{ rules, reset, history, Modal }}
+            start={cameraDialog}
+            toast={toastMsg}
+          />
         ) : (
           <Journal
             {...{
