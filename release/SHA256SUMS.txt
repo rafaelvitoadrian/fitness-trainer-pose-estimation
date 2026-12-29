@@ -1,1 +1,1 @@
-100caa297cc501c5fa75643eddba1bcf1b7f0b11b2b7e7c8d02ab391a4e7e7fa  Formlab-1.2-release.apk
+c817ed97b7929b67ad302417df6c8f2f185e87d79b8fa4952e6cc406e034c6ae  Formlab-1.3-release.apk
