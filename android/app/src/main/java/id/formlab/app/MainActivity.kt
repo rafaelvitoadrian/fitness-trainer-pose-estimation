@@ -1,242 +1,292 @@
 package id.formlab.app
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
-import android.print.PrintManager
-import android.util.Base64
-import android.view.ViewGroup.LayoutParams
 import android.view.WindowManager
-import android.webkit.*
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.ui.graphics.Color
-import androidx.core.view.WindowCompat
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.*
+import org.json.JSONArray
 import org.json.JSONObject
-import java.io.*
+import java.io.File
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicInteger
-
-private const val ORIGIN = "https://appassets.androidplatform.net"
-private val syncPath = Regex("/api/sessions(/[0-9-]+)?")
-private val recordingPath = Regex("/recording/[0-9-]+[.]mp4")
+import kotlin.math.ceil
 
 class MainActivity : ComponentActivity() {
-    private lateinit var studio: WebView
-    private val worker = Executors.newSingleThreadExecutor()
-    private val generation = AtomicInteger()
-    private var active by mutableStateOf<CameraSession?>(null)
-    internal val currentWorkout get() = active
-    private var pending: JSONObject? = null
-    private var chooser: ValueCallback<Array<Uri>>? = null
-    private var source: Uri? = null
-    private var download: ByteArray? = null
-    private val recordings by lazy { File(cacheDir, "sessions").apply { mkdirs() } }
-
-    private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        source = uri
-        chooser?.onReceiveValue(uri?.let { arrayOf(it) })
-        chooser = null
+    private val worker=Executors.newSingleThreadExecutor()
+    private val journal by lazy { Journal(this) }
+    internal val prefs by lazy { getSharedPreferences("studio",MODE_PRIVATE) }
+    internal var active by mutableStateOf<CameraSession?>(null)
+    internal var workout by mutableStateOf<Workout?>(null)
+    internal var history by mutableStateOf(emptyList<JSONObject>())
+    internal var panel by mutableStateOf("")
+    internal var journalPage by mutableStateOf(false)
+    internal var progress by mutableStateOf<String?>(null)
+    internal var syncStatus by mutableStateOf("")
+    internal var profile by mutableStateOf("")
+    internal var exercise by mutableStateOf("bicep_curl")
+    internal var model by mutableStateOf("lite")
+    internal var front by mutableStateOf(true)
+    internal var goal by mutableStateOf("10")
+    internal var sets by mutableStateOf("1")
+    internal var kg by mutableStateOf("0")
+    internal var marks by mutableStateOf(emptyList<JSONObject>())
+    internal var cm by mutableStateOf("45")
+    internal var cursor by mutableDoubleStateOf(0.0)
+    internal var playing by mutableStateOf(false)
+    internal var rate by mutableFloatStateOf(1f)
+    internal var until by mutableDoubleStateOf(Double.MAX_VALUE)
+    internal var fullscreen by mutableStateOf(false)
+    internal var visible by mutableStateOf(true)
+    internal var ghost by mutableIntStateOf(0)
+    internal var measure by mutableStateOf(false)
+    internal var chosen by mutableIntStateOf(-1)
+    internal var source:Uri?=null
+    private var saveTask:((Uri)->Unit)?=null
+    private var task:Job?=null
+    private var syncJob:Job?=null
+    private var connection:Connection?=null
+    private var timer:Job?=null
+    private var rerun=false
+    private val recordings by lazy { File(cacheDir,"sessions").apply { mkdirs() } }
+    private val select=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if(uri!=null) { source=uri; configure("Unggah video") }
     }
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        val request = pending ?: return@registerForActivityResult
-        pending = null
-        if (allowed) startCamera(request)
-        else notifyCamera(request, "Izinkan akses kamera di Setelan aplikasi, lalu coba lagi.")
+    private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if(it) startCamera() else toast("Izinkan kamera di Setelan untuk mulai berlatih.")
     }
-    private val save = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
-        val bytes = download
-        download = null
-        if (uri != null && bytes != null) worker.execute {
-            try {
-                requireNotNull(contentResolver.openOutputStream(uri)).use { it.write(bytes) }
-            } catch (_: Exception) { runOnUiThread { toast("Gagal menyimpan berkas.") } }
+    private val create=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if(it.resultCode==RESULT_OK) it.data?.data?.let { uri -> saveTask?.invoke(uri) }
+        saveTask=null
+    }
+    internal fun toast(s:String)=Toast.makeText(this,s,Toast.LENGTH_LONG).show()
+    internal fun open(name:String) { playing=false; panel=name }
+    internal fun configure(name:String,id:String?=null) {
+        exercise=id ?: workout?.rule?.s("ID") ?: "bicep_curl"
+        kg="0"
+        open(name)
+    }
+    internal fun pick() { playing=false; select.launch(arrayOf("video/*")) }
+    internal fun play(start:Double=cursor, end:Double=Double.MAX_VALUE) {
+        cursor=if(start>=(workout?.duration ?: 0.0)-.05) 0.0 else start
+        until=end
+        chosen=-1
+        playing=true
+    }
+    internal fun jump(i:Int) {
+        open("")
+        chosen=i
+        cursor=workout!!.reps[i].n("Peak")
+        journalPage=false
+    }
+    internal fun load(w:Workout) {
+        open("")
+        workout=w
+        marks=w.data.optJSONArray("marks")?.rows().orEmpty()
+        cm=w.data.n("cm").takeIf { it>0 }?.toInt()?.toString() ?: "45"
+        cursor=if(w.sample) 1.6 else 0.0
+        ghost=0; chosen=-1; rate=1f; measure=false; visible=true
+        fullscreen=false; journalPage=false
+    }
+    internal fun cancel() { task?.cancel(); progress=null }
+    private fun runTask(label:String,action:suspend ()->Unit) {
+        if(progress!=null) return
+        progress=label
+        task=lifecycleScope.launch {
+            try { action() }
+            catch(e:CancellationException) { throw e }
+            catch(e:Exception) {
+                android.util.Log.e("Formlab",label,e)
+                toast("Tidak berhasil. Periksa berkas, format media, dan ruang penyimpanan.")
+            } finally { if(task==coroutineContext[Job]) progress=null }
         }
     }
-
-    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-    private fun emit(channel: String, event: JSONObject, reply: ((String) -> Unit)? = null) {
-        runOnUiThread {
-            if (!isDestroyed) studio.evaluateJavascript("window.$channel?.($event)") { reply?.invoke(it ?: "null") }
+    internal fun refresh() {
+        lifecycleScope.launch {
+            try { history=withContext(Dispatchers.IO){journal.index().filterNot { it.optBoolean("deleted") }} }
+            catch(_:Exception) { toast("Riwayat tidak terbaca.") }
         }
     }
-    private fun notifyCamera(config: JSONObject, error: String) {
-        emit("formlabCapture", JSONObject().put("id", config.getString("id"))
-            .put("type", "error").put("message", error))
+    internal fun replay(id:String) {
+        runTask("Membuka sesi…") { load(withContext(Dispatchers.IO){ Workout(journal.get(id)) }) }
     }
-    private fun startCamera(cfg: JSONObject) {
-        if (active != null || pending != null) return
-        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            pending = cfg
-            permission.launch(Manifest.permission.CAMERA)
-            return
+    internal fun sample() {
+        runTask("Membuka contoh…") { load(withContext(Dispatchers.IO){Workout.sample(this@MainActivity)}) }
+    }
+    internal fun changeExercise(id:String) {
+        open("")
+        runTask("Menghitung ulang…") {
+            val w=workout!!
+            val next=withContext(Dispatchers.Default){w.copyWith("exercise" to id)}
+            workout=next; chosen=-1
         }
-        val id = cfg.getString("id")
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+    }
+    internal fun save() {
+        val w=workout ?: return
+        val points=JSONArray(marks)
+        val scale=cm.toIntOrNull() ?: 45
+        runTask("Menyimpan…") {
+            withContext(Dispatchers.IO) { journal.save(w.copyWith("marks" to points,"cm" to scale)) }
+            refresh(); sync(); toast("Tersimpan di riwayat perangkat.")
+        }
+    }
+    internal fun delete(id:String) {
+        runTask("Menghapus…") {
+            withContext(Dispatchers.IO) { journal.delete(id,prefs.contains("server")) }
+            refresh(); sync()
+        }
+    }
+    internal fun disconnect() {
+        connection?.disconnect(); syncJob?.cancel(); connection=null
+        prefs.edit().remove("server").remove("key").apply()
+        syncStatus=""; rerun=false
+    }
+    internal fun sync() {
+        val server=prefs.getString("server",null) ?: return
+        if(syncJob?.isActive==true) { rerun=true; return }
+        val conn=Connection(server,prefs.getString("key","")!!)
+        connection=conn
+        syncJob=lifecycleScope.launch {
+            do {
+                rerun=false; syncStatus="Menyinkronkan…"
+                try {
+                    withContext(Dispatchers.IO){journal.reconcile(conn::request)}
+                    syncStatus="Tersinkron · "+java.time.LocalTime.now().toString().take(5)
+                } catch(e:CancellationException) { throw e }
+                catch(_:Exception) { if(!conn.cancelled) syncStatus="Belum tersinkron. Periksa koneksi dan kunci." }
+                refresh()
+            } while(rerun && isActive)
+        }
+    }
+    private fun config()=json("id" to sessionId(),"exercise" to exercise,
+        "model" to model,"kg" to (kg.replace(',','.').toDoubleOrNull() ?: 0.0))
+    internal fun startCamera() {
+        if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED) {
+            permission.launch(Manifest.permission.CAMERA); return
+        }
+        if(active!=null) return
+        open("")
+        val rule=Scorer.rule(exercise)
+        val cfg=config().putAll("label" to rule.s("Name"),"hold" to (rule.s("Mode")=="hold"),
+            "front" to front,"sets" to sets.toInt(),"goal" to goal.toInt())
+        val live=LiveWorkout(cfg)
+        val file=File(recordings,cfg.s("id")+".mp4")
+        requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_LOCKED
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val file = File(recordings, "$id.mp4")
-        active = CameraSession(this, cfg, worker, file,
-            send = { event, reply -> emit("formlabCapture",event,reply) },
-            end = { video, error ->
-                active = null
-                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                if (error != null) {
-                    file.delete()
-                    notifyCamera(cfg, error)
-                } else {
-                    recordings.listFiles()?.filter { it != file || !video }?.forEach { it.delete() }
-                    emit("formlabCapture", JSONObject().put("id", id).put("type","end").put("video",video))
-                    if(!video) toast("Pose tersimpan tanpa rekaman. Perangkat tidak mendukung perekaman bersamaan.")
-                }
-            })
-    }
-
-    inner class Bridge {
-        @JavascriptInterface fun camera(json: String) {
-            val cfg = runCatching { JSONObject(json) }.getOrNull() ?: return
-            if (!cfg.optString("id").matches(Regex("[0-9-]{7,43}")) || cfg.optString("model") !in models) return
-            runOnUiThread { startCamera(cfg) }
+        active=CameraSession(this,cfg,worker,file,live) { video,error ->
+            active=null
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            if(error!=null || live.session.getJSONArray("frames").length()==0) {
+                file.delete(); toast(error ?: "Belum ada sampel. Coba lagi.")
+            } else {
+                if(!video) toast("Pose tersimpan tanpa rekaman.")
+                finishSession(live.session,if(video) Uri.fromFile(file) else null)
+            }
         }
-        @JavascriptInterface fun gallery(id: String, variant: String, samples: Int) {
-            val job = generation.incrementAndGet()
-            runOnUiThread {
-                val uri = source
-                worker.execute {
-                    fun post(result: JSONObject) = emit("formlabGallery", result.put("id",id))
-                    try {
-                        require(samples in 1..1800 && variant in models)
-                        readGallery(this@MainActivity, requireNotNull(uri), variant, samples,
-                            cancelled = { job != generation.get() },
-                            deliver = { post(JSONObject().put("type","frames").put("frames",it)) })
-                        post(JSONObject().put("type","end"))
-                    } catch (_: Exception) {
-                        post(JSONObject().put("type","error").put("message",
-                            "Video tidak dapat dibaca. Coba MP4 H.264 atau model Lite."))
+    }
+    private suspend fun persist(data:JSONObject,uri:Uri?) {
+        val w=withContext(Dispatchers.IO) { Workout(data,uri) }
+        load(w)
+        withContext(Dispatchers.IO) {
+            journal.save(w)
+            recordings.listFiles()?.filter { Uri.fromFile(it)!=uri }?.forEach { it.delete() }
+        }
+        refresh(); sync()
+    }
+    private fun finishSession(data:JSONObject,uri:Uri?) {
+        runTask("Menyimpan latihan…") { persist(data,uri) }
+    }
+    internal fun gallery() {
+        val uri=source ?: return
+        val data=config()
+        open("")
+        runTask("Membaca video…") {
+            withContext(Dispatchers.IO) {
+                val meta=MediaMetadataRetriever()
+                try {
+                    meta.setDataSource(this@MainActivity,uri)
+                    fun value(k:Int)=meta.extractMetadata(k)?.toInt() ?: 0
+                    val duration=value(9)/1000.0
+                    if(duration !in .2..180.0) {
+                        withContext(Dispatchers.Main){toast("Pilih video antara 0,2 detik dan 3 menit.")}
+                        return@withContext
                     }
+                    val rotate=value(24)%180!=0
+                    val width=value(if(rotate) 19 else 18)
+                    val height=value(if(rotate) 18 else 19)
+                    data.putAll("width" to width,"ratio" to width.toDouble()/height,"duration" to duration)
+                } finally { meta.release() }
+                val frames=JSONArray()
+                val samples=ceil(data.n("duration")*10).toInt()
+                val job=coroutineContext[Job]!!
+                readGallery(this@MainActivity,uri,data.s("model"),samples,{!job.isActive}) { batch ->
+                    batch.rows().forEach {frames.put(it)}
+                    runOnUiThread { if(job.isActive) progress="Menganalisis video · ${frames.length()*100/samples}%" }
                 }
+                data.put("frames",frames)
             }
-        }
-        @JavascriptInterface fun cancelGallery() { generation.incrementAndGet() }
-        @JavascriptInterface fun printReport() = runOnUiThread {
-            getSystemService(PrintManager::class.java).print("Formlab", studio.createPrintDocumentAdapter("Formlab"), null)
-        }
-        @JavascriptInterface fun save(name: String, value: String) {
-            if (!name.matches(Regex("formlab[.](csv|webm|gif)"))) return
-            val bytes = Base64.decode(value,Base64.DEFAULT)
-            runOnUiThread { download = bytes; save.launch(name) }
+            if(data.has("frames")) persist(data,uri)
         }
     }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    override fun onCreate(savedInstanceState: Bundle?) {
+    internal fun export(type:String, index:Int=-1) {
+        val w=workout ?: return
+        playing=false
+        val options=Options(visible,ghost,marks,cm.toIntOrNull() ?: 45,profile)
+        saveTask={ uri ->
+            runTask("Menyiapkan ${type.uppercase()}…") {
+                withContext(Dispatchers.IO) {
+                    val job=coroutineContext[Job]!!
+                    val tmp=File.createTempFile("export-",".$type",cacheDir)
+                    try {
+                        generate(this@MainActivity,tmp,type,w,options,index) { percent ->
+                            job.ensureActive()
+                            runOnUiThread { if(job.isActive) progress="Ekspor · $percent%" }
+                        }
+                        job.ensureActive()
+                        contentResolver.openOutputStream(uri,"wt")!!.use { output ->
+                            tmp.inputStream().use { it.copyTo(output) }
+                        }
+                    } finally { tmp.delete() }
+                }
+                toast("Berkas tersimpan.")
+            }
+        }
+        create.launch(android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(android.content.Intent.CATEGORY_OPENABLE)
+            .setType(when(type) { "gif"->"image/gif"; "csv"->"text/csv"; "pdf"->"application/pdf"; else->"video/$type" })
+            .putExtra(android.content.Intent.EXTRA_TITLE,"Formlab.$type"))
+    }
+    override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
-        recordings.listFiles()?.forEach { it.delete() }
-        studio = WebView(this).apply {
-            // A wrap-content WebView can report a zero CSS viewport height inside AndroidView.
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = false
-            settings.mediaPlaybackRequiresUserGesture = false
-            addJavascriptInterface(Bridge(), "Formlab")
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
-                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                    val url = request.url
-                    val path = url.path.orEmpty()
-                    if (url.toString().startsWith("$ORIGIN/") && !path.contains(".."))
-                        return local(path,request.requestHeaders["Range"])
-                    if(!request.isForMainFrame && url.scheme=="https" && syncPath.matches(path)) return null
-                    return missing()
-                }
-            }
-            webChromeClient = object : WebChromeClient() {
-                override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>,
-                                               params: FileChooserParams): Boolean {
-                    chooser?.onReceiveValue(null)
-                    chooser = callback
-                    pick.launch(arrayOf("video/*"))
-                    return true
-                }
-            }
-            post { if (!isDestroyed) loadUrl("$ORIGIN/") }
-        }
-        setContent {
-            val inCamera = active != null
-            SideEffect {
-                val bars = WindowCompat.getInsetsController(window,window.decorView)
-                bars.isAppearanceLightStatusBars = !inCamera
-                bars.isAppearanceLightNavigationBars = !inCamera
-                studio.importantForAccessibility = if(inCamera)
-                    android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                    else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-            }
-            Box(Modifier.fillMaxSize().background(if(inCamera) Color(0xFF101815) else Color.White).safeDrawingPadding()) {
-                AndroidView(factory = { studio }, modifier = Modifier.fillMaxSize())
-                active?.let { session ->
-                    BackHandler { session.stop() }
-                    CameraScreen(session)
-                }
-            }
-        }
+        recordings.listFiles()?.forEach {it.delete()}
+        profile=prefs.getString("name","Atlet")!!
+        model=prefs.getString("model","lite")!!
+        setContent { App(this) }
+        refresh(); sample()
     }
-
-    private fun missing() = WebResourceResponse("text/plain","UTF-8",404,"Missing",emptyMap(),ByteArrayInputStream(byteArrayOf()))
-
-    // Local assets and private recordings only. Keep range reads bounded even on a long set.
-    private fun local(path: String, range: String?): WebResourceResponse = try {
-        val name = if(path=="/") "index.html" else path.drop(1)
-        val stream = if(recordingPath.matches(path)) FileInputStream(File(recordings,path.substringAfterLast('/')))
-                     else assets.open(name)
-        val size = stream.available().toLong()
-        val ext = name.substringAfterLast('.')
-        val type = when(ext) {
-            "js" -> "text/javascript"
-            "wasm" -> "application/wasm"
-            "woff2" -> "font/woff2"
-            "svg" -> "image/svg+xml"
-            "html" -> "text/html"
-            else -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
-        }
-        val headers = mutableMapOf("Accept-Ranges" to "bytes", "Cache-Control" to "no-store")
-        val match = range?.let { Regex("bytes=([0-9]+)-([0-9]*)").matchEntire(it) }
-        if(match==null) {
-            headers["Content-Length"] = size.toString()
-            WebResourceResponse(type,null,200,"OK",headers,stream)
-        } else stream.use {
-            val start=match.groupValues[1].toLong()
-            val end=minOf(size-1,match.groupValues[2].toLongOrNull()?:size-1,start+1024*1024-1)
-            require(start in 0..end)
-            val data=DataInputStream(it)
-            require(data.skipBytes(start.toInt())==start.toInt())
-            val bytes=ByteArray((end-start+1).toInt())
-            data.readFully(bytes)
-            headers["Content-Range"]="bytes $start-$end/$size"
-            headers["Content-Length"]=bytes.size.toString()
-            WebResourceResponse(type,null,206,"Partial Content",headers,ByteArrayInputStream(bytes))
-        }
-    } catch (_: Exception) { missing() }
-
-    override fun onPause() { active?.stop(); studio.onPause(); super.onPause() }
-    override fun onResume() { super.onResume(); studio.onResume() }
+    override fun onStart() {
+        super.onStart()
+        timer=lifecycleScope.launch { while(isActive) { sync(); delay(60000) } }
+    }
+    override fun onStop() {
+        timer?.cancel()
+        playing=false
+        active?.stop()
+        super.onStop()
+    }
     override fun onDestroy() {
-        generation.incrementAndGet()
+        connection?.disconnect()
         active?.stop()
         worker.shutdown()
-        studio.destroy()
-        recordings.listFiles()?.forEach { it.delete() }
         super.onDestroy()
     }
 }

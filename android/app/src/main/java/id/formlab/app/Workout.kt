@@ -1,0 +1,117 @@
+package id.formlab.app
+
+import android.content.Context
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.*
+import java.util.Locale
+import java.security.SecureRandom
+
+internal fun JSONArray.rows() = List(length()) { getJSONObject(it) }
+internal fun JSONObject.s(key: String) = optString(key,"")
+internal fun JSONObject.n(key: String) = optDouble(key,0.0)
+internal fun JSONObject.i(key: String) = optInt(key,0)
+internal fun JSONObject.putAll(vararg fields: Pair<String, Any>) = apply {
+    fields.forEach { (k,v) -> put(k,v) }
+}
+internal fun json(vararg fields: Pair<String,Any>) = JSONObject().putAll(*fields)
+internal fun Double.fmt() = String.format(Locale.forLanguageTag("id"),"%.1f",this)
+internal fun Double.time() = "%d:%02d".format(toInt()/60,toInt()%60)
+internal fun Double.degree() = if(this < 0) "—" else "${roundToInt()}°"
+internal fun JSONObject.scoreText() = if(isNull("Score")) "—" else s("Score")
+internal val random = SecureRandom()
+internal fun sessionId() = List(4){ random.nextInt().toUInt() }.joinToString("-")
+
+internal object Scorer {
+    init { System.loadLibrary("score") }
+    private external fun dispatch(op: Int, handle: Long, data: ByteArray): ByteArray
+    private fun call(op:Int, obj:JSONObject?=null, handle:Long=0L):String {
+        val text=dispatch(op,handle,obj?.toString()?.toByteArray() ?: ByteArray(0)).decodeToString()
+        require(text!="null") { "Data gerak tidak valid." }
+        return text
+    }
+    val rules by lazy { JSONArray(call(0)).rows() }
+    fun rule(id:String)=rules.first { it.s("ID")==id }
+    fun analyze(session:JSONObject)=JSONObject(call(1,session))
+    fun start(session:JSONObject)=call(2,session).toLong()
+    fun push(handle:Long, frame:JSONObject)=JSONObject(call(3,frame,handle))
+    fun close(handle:Long) { call(4,handle=handle) }
+}
+
+internal class LiveWorkout(private val config:JSONObject): AutoCloseable {
+    private var handle=0L
+    private var reps=0
+    private var completed=0
+    private var waiting=false
+    private val frames=JSONArray()
+    val session=json("id" to config.s("id"),"exercise" to config.s("exercise"),
+        "goal" to config.i("goal"),"sets" to config.i("sets"),"kg" to config.n("kg"),
+        "model" to config.s("model"),"frames" to frames)
+    fun push(event:JSONObject): LiveStats {
+        if (handle==0L) {
+            session.put("width",event.i("width")).put("ratio",event.n("width")/event.n("height"))
+            handle=Scorer.start(session)
+        }
+        val frame=json("t" to event.n("t"),"p" to event.getJSONArray("p"))
+        val result=Scorer.push(handle,frame)
+        frames.put(frame)
+        session.put("duration",frame.n("t"))
+        reps+=result.getJSONArray("Reps").length()
+        val hold=result.s("Unit")=="dtk"
+        val current=result.i("Current")
+        if (hold) {
+            if(current==0) waiting=false
+            if(!waiting && current>=config.i("goal")) { completed++; waiting=true }
+        } else completed=reps/config.i("goal")
+        val reading=result.getJSONArray("Readings").getJSONObject(0)
+        return LiveStats(frame.i("t"),if(hold) current else reps,min(completed+1,config.i("sets")),
+            if(result.isNull("Score")) "—" else result.scoreText()+" · "+result.s("Grade"),
+            if(reading.optBoolean("Valid")) reading.n("Angle").degree() else "—",
+            if(waiting) "Set selesai. Lepas posisi sebelum set berikutnya." else result.s("Hint"),
+            frame.getJSONArray("p"))
+    }
+    val done get() = completed>=config.i("sets")
+    override fun close() { if(handle!=0L) { Scorer.close(handle); handle=0 } }
+}
+
+internal class Workout(val data:JSONObject, val video:Uri?=null) {
+    val report=Scorer.analyze(data)
+    val rule=Scorer.rule(data.s("exercise"))
+    val frames=data.getJSONArray("frames").rows()
+    val reps=report.getJSONArray("Reps").rows()
+    val readings=report.getJSONArray("Readings").rows()
+    val duration=data.n("duration")
+    val ratio=data.n("ratio")
+    val sample=data.s("id")=="sample"
+    val hold=report.s("Unit")=="dtk"
+    val summary=json("id" to data.s("id"),"updated" to data.optLong("updated"),
+        "date" to data.optLong("date"),"exercise" to data.s("exercise"),
+        "kg" to data.n("kg"),"sets" to data.i("sets"),"goal" to data.i("goal"),
+        "model" to data.s("model"),"unit" to report.s("Unit"),"count" to reps.size,
+        "grade" to report.s("Grade"),"score" to report.scoreText())
+    init { require(frames.isNotEmpty() && duration in 0.0..181.0 && data.i("width") in 1..32768) }
+    fun index(t:Double):Int {
+        val i=frames.binarySearchBy(t+.001){it.n("t")}
+        return if(i>=0) i else max(0,-i-2)
+    }
+    fun points(t:Double)=frames[index(t)].getJSONArray("p")
+    fun peak(r:JSONObject)=readings[index(r.n("Peak"))]
+    fun copyWith(vararg changes:Pair<String,Any>)=Workout(JSONObject(data,data.keys().asSequence().toList().toTypedArray()).putAll(*changes),video)
+    companion object {
+        fun sample(context:Context)=Workout(json("id" to "sample","exercise" to "bicep_curl",
+            "duration" to 39.52,"ratio" to 920.0/556,"width" to 920,
+            "frames" to JSONArray(context.assets.open("sample.json").bufferedReader().use { it.readText() })))
+    }
+}
+
+internal fun velocity(w:Workout,marks:List<JSONObject>,cm:Double):Double? {
+    if(marks.size!=4 || cm<=0) return null
+    fun distance(i:Int):Double {
+        val a=marks[i]; val b=marks[i+1]
+        return hypot(a.n("x")-b.n("x"),(a.n("y")-b.n("y"))/w.ratio)*w.data.n("width")
+    }
+    val scale=distance(0)
+    val seconds=marks[3].n("t")-marks[2].n("t")
+    return if(scale<3 || seconds<=0) null else distance(2)*cm/100/scale/seconds
+}

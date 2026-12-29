@@ -2,13 +2,12 @@ package id.formlab.app
 
 import android.Manifest
 import android.net.Uri
-import android.webkit.WebView
+import org.json.JSONObject
+import org.json.JSONArray
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,63 +33,125 @@ class OfflineTest {
         } finally { clip.delete() }
     }
 
+    @Test fun nativeScoringAndLiveMatch() {
+        val sample=Workout.sample(context)
+        assertEquals(18,Scorer.rules.size)
+        assertEquals(19,sample.reps.size)
+        assertEquals(88,sample.report.i("Score"))
+        assertEquals("B+",sample.report.s("Grade"))
+        for(rule in Scorer.rules) {
+            val data=sample.copyWith("exercise" to rule.s("ID"))
+            val handle=Scorer.start(json("exercise" to rule.s("ID"),"ratio" to data.ratio))
+            try {
+                var count=0
+                var last=JSONObject()
+                for(frame in data.frames) {
+                    last=Scorer.push(handle,frame)
+                    count+=last.getJSONArray("Reps").length()
+                }
+                assertEquals(data.reps.size,count)
+                assertEquals(data.report.scoreText(),last.scoreText())
+                assertEquals(data.report.s("Grade"),last.s("Grade"))
+            } finally { Scorer.close(handle) }
+        }
+        val config=json("id" to sessionId(),"exercise" to "bicep_curl","model" to "lite","goal" to 2,"sets" to 2)
+        LiveWorkout(config).use { live ->
+            for(frame in sample.frames) {
+                val update=live.push(frame.put("width",920).put("height",556))
+                if(live.done) { assertEquals(4,update.count); break }
+            }
+            assertTrue(live.done)
+        }
+    }
+
+    @Test fun historySyncAndDeletion() {
+        val id=sessionId()
+        val w=Workout.sample(context).copyWith("id" to id,"model" to "full","name" to "private",
+            "playback" to "file:///private","sets" to 2,"goal" to 10)
+        val journal=Journal(context)
+        val remote=mutableMapOf<String,JSONObject>()
+        fun server(path:String,method:String,body:JSONObject?):JSONObject {
+            val key=path.drop(1)
+            when(method) {
+                "PUT" -> remote[key]=requireNotNull(body)
+                "DELETE" -> remote[key]=json("id" to key,"deleted" to true)
+                "GET" -> if(key.isNotEmpty()) return remote.getValue(key) else return JSONObject(remote)
+            }
+            return JSONObject()
+        }
+        try {
+            journal.save(w)
+            journal.reconcile(::server)
+            val sent=remote.getValue(id)
+            assertFalse(sent.has("name") || sent.has("playback"))
+            assertEquals("full",sent.s("model"))
+            journal.delete(id,false)
+            journal.reconcile(::server)
+            assertEquals(19,Workout(journal.get(id)).reps.size)
+            journal.delete(id,true)
+            journal.reconcile(::server)
+            assertTrue(remote.getValue(id).getBoolean("deleted"))
+        } finally {journal.delete(id,false)}
+    }
+
+    @Test fun exportFormatsAndMeasurement() {
+        val sample=Workout.sample(context)
+        val w=sample.copyWith("duration" to 1.0)
+        val marks=listOf(json("x" to 0,"y" to 0,"t" to 0),json("x" to 1,"y" to 0,"t" to 0),
+            json("x" to 0,"y" to 0,"t" to 0),json("x" to .5,"y" to 0,"t" to 1))
+        assertEquals(.5,velocity(w,marks,100)!!,.00001)
+        for(type in listOf("gif","csv","pdf","mp4","webm")) {
+            val file=File(context.cacheDir,"export.$type")
+            try {
+                generate(context,file,type,w,Options(ghost=1,marks=marks),0){}
+                assertTrue(type,file.length()>100)
+                when(type) {
+                    "gif" -> assertNotNull(android.graphics.BitmapFactory.decodeFile(file.path))
+                    "csv" -> assertEquals(20,file.readLines().size)
+                    "pdf" -> assertTrue(file.readBytes().take(4).toByteArray().decodeToString()=="%PDF")
+                    else -> {
+                        val reader=android.media.MediaMetadataRetriever()
+                        try {
+                            reader.setDataSource(file.path)
+                            assertNotNull(type,reader.getFrameAtTime(0))
+                        } finally { reader.release() }
+                    }
+                }
+            } finally {file.delete()}
+        }
+    }
+
     @Test fun cameraAndStudioShareSession() {
         device.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.CAMERA)
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
-            fun js(script:String):String {
-                val reply=CompletableFuture<String>()
-                activity.onActivity { a ->
-                    val web = MainActivity::class.java.getDeclaredField("studio").apply { isAccessible=true }.get(a) as WebView
-                    web.evaluateJavascript(script){reply.complete(it)}
+            fun until(desc:String,check:(MainActivity)->Boolean) {
+                repeat(120) {
+                    var ok=false
+                    activity.onActivity { ok=check(it) }
+                    if(ok) return
+                    Thread.sleep(350)
                 }
-                return reply.get(10,TimeUnit.SECONDS)
+                fail(desc)
             }
-            fun waitUntil(desc:String, test:()->Boolean) {
-                repeat(120) { if(test()) return; Thread.sleep(350) }
-                fail("$desc — "+js("document.body.innerText"))
-            }
-            fun click(label:String) {
-                waitUntil(label) { js("!!Array.from(document.querySelectorAll('button')).find(b=>b.innerText.trim()==='$label')")=="true" }
-                js("Array.from(document.querySelectorAll('button')).find(b=>b.innerText.trim()==='$label').click()")
-            }
-            waitUntil("Visible video preview") {
-                js("document.querySelector('.screen')?.offsetHeight > 100")=="true"
-            }
-            click("Mulai kamera")
             fun screenshot(name:String) {
-                Thread.sleep(550)
-                val image = device.uiAutomation.takeScreenshot() ?: return
-                File(context.getExternalFilesDir(null),name+".png").outputStream().use {
+                Thread.sleep(950)
+                val image=device.uiAutomation.takeScreenshot() ?: return
+                File(context.getExternalFilesDir(null),"$name.png").outputStream().use {
                     image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)
                 }
                 image.recycle()
             }
-            waitUntil("Visible camera setup") {
-                js("""(() => {
-                  const panel = document.querySelector('dialog[open] .inner');
-                  if(!panel || getComputedStyle(panel).opacity !== '1') return false;
-                  const r=panel.closest('dialog').getBoundingClientRect();
-                  if (r.height < 120 || r.bottom > innerHeight) return false;
-                  if (!panel.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))) return false;
-                  return r.width > 200 && r.top >= 0 && r.top < innerHeight &&
-                    document.querySelectorAll('dialog input[name=model]').length === 3;
-                })()""")=="true"
-            }
-            Thread.sleep(1000)
+            until("Studio") { it.workout!=null && it.progress==null }
+            screenshot("studio")
+            activity.onActivity { it.configure("Mulai kamera") }
             screenshot("setup")
-            click("Mulai latihan")
-            waitUntil("CameraX feedback") {
-                var read=false
-                activity.onActivity { a ->
-                    read=(a.currentWorkout?.stats?.seconds ?: 0)>0
-                }
-                read
-            }
+            activity.onActivity { it.startCamera() }
+            until("CameraX live feedback") { (it.active?.stats?.seconds ?: 0)>0 }
             screenshot("camera")
-            activity.onActivity { it.currentWorkout?.stop() }
-            waitUntil("Pose review") { js("document.body.innerText.includes('Kamera · Lite')")=="true" }
-            click("Riwayat")
-            waitUntil("Saved") { js("document.querySelectorAll('.item').length")=="1" }
+            activity.onActivity { it.active!!.stop() }
+            until("Session saved") { a -> a.active==null && a.workout?.sample==false &&
+                a.history.any {it.s("id")==a.workout?.data?.s("id")} }
+            activity.onActivity { it.journalPage=true }
             screenshot("history")
         }
     }

@@ -2,8 +2,9 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p ../bin
-for name in pose.task pose-full.task pose-heavy.task engine.wasm; do
-  test -s "../web/dist/$name" || { echo "Missing $name. Run ./build.sh in the repository root first." >&2; exit 1; }
+./native.sh
+for name in pose.task pose-full.task pose-heavy.task; do
+  test -s "../web/public/$name" || { echo "Missing $name. Run ./build.sh in the repository root first." >&2; exit 1; }
 done
 gradle="${GRADLE:-./gradlew}"
 "$gradle" :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease

@@ -14,15 +14,25 @@ android {
         minSdk 26
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         targetSdk 35
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
     }
     buildTypes { debug { applicationIdSuffix '.debug' } }
-    sourceSets.main.assets.srcDirs = ['../../web/dist']
-    androidResources { noCompress += ['wasm','task','mp4'] }
+    sourceSets.main.assets.srcDirs = ['build/generated/offline']
+    sourceSets.main.jniLibs.srcDirs = ['build/generated/native']
+    androidResources { noCompress += ['task','mp4'] }
+}
+tasks.register('offlineAssets', Sync) {
+    from('../../web/public') { include '*.task', '*.mp4' }
+    from('../../web/src') { include 'sample.json' }
+    into 'build/generated/offline'
 }
 tasks.named('preBuild') {
-    doFirst { if (!file('../../web/dist/engine.wasm').exists()) throw new GradleException('Run ./build.sh from the repo root first.') }
+    dependsOn 'offlineAssets'
+    doFirst {
+        if (!file('build/generated/native/arm64-v8a/libscore.so').exists())
+            throw new GradleException('Run ./android/native.sh first')
+    }
 }
 
 dependencies {

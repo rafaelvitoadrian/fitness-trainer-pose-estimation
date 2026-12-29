@@ -18,7 +18,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.atomic.AtomicBoolean
+
 
 internal data class LiveStats(
     val seconds: Int = 0,
@@ -35,7 +35,7 @@ internal class CameraSession(
     private val config: JSONObject,
     private val worker: ExecutorService,
     private val file: File,
-    private val send: (JSONObject, (String) -> Unit) -> Unit,
+    private val workout: LiveWorkout,
     private val end: (Boolean, String?) -> Unit
 ) {
     val label = config.getString("label")
@@ -55,7 +55,6 @@ internal class CameraSession(
         private set
     private val handler = Handler(Looper.getMainLooper())
     private val main = ContextCompat.getMainExecutor(host)
-    private val inFlight = AtomicBoolean(false)
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
     private var recording: Recording? = null
@@ -153,7 +152,7 @@ internal class CameraSession(
         val stamp = image.imageInfo.timestamp / 1000000L
         if (origin < 0) origin = stamp
         val ms = stamp-origin
-        if (ms - previous < 95 || ms >= 180000 || !inFlight.compareAndSet(false,true)) return
+        if (ms - previous < 95 || ms >= 180000) return
         previous = ms
         val bitmap = image.upright()
         val width = bitmap.width
@@ -161,22 +160,11 @@ internal class CameraSession(
         val points = requireNotNull(engine).detect(bitmap,ms)
         val frame = JSONObject().put("type","frame").put("id",config.getString("id"))
             .put("width",width).put("height",height).put("t",ms/1000.0).put("p",points)
+        val update=workout.push(frame)
         main.execute {
-            if (stopping) return@execute
-            send(frame) { response ->
-                inFlight.set(false)
-                if (!stopping) {
-                    try {
-                        val r=JSONObject(response)
-                        val total=r.getInt("count")
-                        stats=LiveStats((ms/1000).toInt(), if(hold) r.getInt("seconds") else total,
-                            r.getInt("currentSet"),
-                            if (r.isNull("score")) "—" else "${r.getInt("score")} · ${r.getString("grade")}",
-                            if (r.isNull("angle")) "—" else "${r.getInt("angle")}°",
-                            r.getString("hint"),points)
-                        if (r.optBoolean("done")) stop()
-                    } catch (_: Exception) { stop("Mesin analisis berhenti. Silakan ulangi sesi.") }
-                }
+            if (!stopping) {
+                stats=update
+                if(workout.done) stop()
             }
         }
     }
@@ -188,7 +176,7 @@ internal class CameraSession(
         failure = message
         handler.removeCallbacksAndMessages(null)
         analysis?.clearAnalyzer()
-        if (!worker.isShutdown) worker.execute { engine?.close(); engine=null }
+        if (!worker.isShutdown) worker.execute { engine?.close(); engine=null; workout.close() }
         if (recording != null) {
             recording?.stop()
             handler.postDelayed({ complete(false) },5000)
@@ -200,6 +188,8 @@ internal class CameraSession(
         closed = true
         handler.removeCallbacksAndMessages(null)
         provider?.unbindAll()
-        if(!host.isDestroyed) end(video,failure)
+        if(!worker.isShutdown) worker.execute {
+            main.execute { if(!host.isDestroyed) end(video,failure) }
+        }
     }
 }

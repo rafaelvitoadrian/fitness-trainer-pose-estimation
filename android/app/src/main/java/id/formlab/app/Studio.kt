@@ -1,0 +1,254 @@
+package id.formlab.app
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import org.json.JSONObject
+import kotlin.math.*
+import kotlinx.coroutines.launch
+
+internal val Ink=Color(0xff14231e)
+internal val Lime=Color(0xffc1fa50)
+internal val Green=Color(0xff3e660c)
+internal val Mist=Color(0xfff5f6f3)
+internal val Muted=Color(0xff52625b)
+internal val colors=lightColorScheme(primary=Green,onPrimary=Color.White,surface=Color.White,
+    onSurface=Ink,background=Mist,onBackground=Ink,surfaceVariant=Mist,onSurfaceVariant=Muted,
+    surfaceContainerHigh=Color.White,outlineVariant=Color(0xffdfe5df))
+
+@Composable internal fun Title(text:String) = Text(text,fontWeight=FontWeight.Bold,fontSize=22.sp,lineHeight=28.sp,
+    modifier=Modifier.semantics { heading() })
+@Composable internal fun Note(text:String)=Text(text,color=Muted,style=MaterialTheme.typography.bodyMedium)
+@Composable internal fun Action(text:String,modifier:Modifier=Modifier.fillMaxWidth(),bright:Boolean=false,
+    enabled:Boolean=true,onClick:()->Unit) {
+    Button(onClick=onClick,modifier=modifier.heightIn(min=50.dp),enabled=enabled,
+        contentPadding=PaddingValues(8.dp),shape=RoundedCornerShape(14.dp),
+        colors=ButtonDefaults.buttonColors(containerColor=if(bright) Lime else Ink,
+            contentColor=if(bright) Ink else Color.White)) {Text(text,fontWeight=FontWeight.Bold)}
+}
+@Composable internal fun Line(content:@Composable RowScope.()->Unit) {
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(8.dp),content=content)
+}
+@Composable internal fun Section(content:@Composable ColumnScope.()->Unit) {
+    Column(Modifier.fillMaxWidth().background(Color.White,RoundedCornerShape(18.dp)).padding(16.dp),
+        verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
+}
+@Composable internal fun Choices(names:List<String>,selected:Int,select:(Int)->Unit) {
+    Row(Modifier.fillMaxWidth().background(Color(0xffe8ede7),RoundedCornerShape(15.dp)).padding(4.dp)) {
+        names.forEachIndexed { i,name ->
+            Box(Modifier.weight(1f).heightIn(min=48.dp).clip(RoundedCornerShape(12.dp))
+                .background(if(selected==i) Ink else Color.Transparent)
+                .semantics { this.selected=i==selected }
+                .clickable(role=Role.RadioButton) { select(i) },contentAlignment=Alignment.Center) {
+                Text(name,color=if(selected==i) Lime else Ink,fontWeight=FontWeight.SemiBold,fontSize=14.sp)
+            }
+        }
+    }
+}
+
+@Composable internal fun App(a:MainActivity) {
+    val camera=a.active
+    val w=a.workout
+    SideEffect {
+        val bars=androidx.core.view.WindowCompat.getInsetsController(a.window,a.window.decorView)
+        bars.isAppearanceLightStatusBars=camera==null && !a.fullscreen
+        bars.isAppearanceLightNavigationBars=bars.isAppearanceLightStatusBars
+    }
+    MaterialTheme(colorScheme=colors) {
+        Box(Modifier.fillMaxSize().background(if(camera!=null || a.fullscreen) Ink else Mist).safeDrawingPadding(),
+            contentAlignment=Alignment.TopCenter) {
+            when {
+                camera!=null -> { BackHandler {camera.stop()}; CameraScreen(camera) }
+                w==null -> Column(Modifier.align(Alignment.Center)) {
+                    if(a.progress==null) Action("Muat ulang contoh"){a.sample()}
+                }
+                a.fullscreen -> { BackHandler { a.fullscreen=false }; Player(a,w) }
+                else -> {
+                    BackHandler(a.journalPage) {a.journalPage=false}
+                    Column(Modifier.widthIn(max=800.dp).fillMaxHeight()) {
+                        Line {
+                            Spacer(Modifier.width(4.dp))
+                            Image(painterResource(R.drawable.logo),null,Modifier.size(29.dp))
+                            Text("Formlab",fontSize=21.sp,fontWeight=FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick={a.open("Panduan")}) {Text("Panduan")}
+                            Box(Modifier.size(48.dp).clip(CircleShape).background(Ink)
+                                .clickable(role=Role.Button) { a.open("Profil") }.semantics { contentDescription="Profil" },
+                                contentAlignment=Alignment.Center) {
+                                Text(a.profile.take(2).uppercase(),color=Lime,fontWeight=FontWeight.Bold)
+                            }
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        Box(Modifier.weight(1f)) { if(a.journalPage) History(a) else Studio(a,w) }
+                        Box(Modifier.padding(horizontal=14.dp,vertical=6.dp)) {
+                            Choices(listOf("Studio","Riwayat"),if(a.journalPage) 1 else 0) {
+                                a.playing=false; a.journalPage=it==1
+                            }
+                        }
+                    }
+                    if(a.panel.isNotEmpty()) Panels(a,w)
+                }
+            }
+            a.progress?.let { message ->
+                Dialog(onDismissRequest={}) {
+                    Section {
+                        Title(message)
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if(message.startsWith("Menganalisis") || message.startsWith("Ekspor"))
+                            TextButton(onClick=a::cancel) {Text("Batalkan")}
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun Studio(a:MainActivity,w:Workout) {
+    val scroll=rememberLazyListState()
+    val scope=rememberCoroutineScope()
+    LaunchedEffect(w) { scroll.scrollToItem(0) }
+    fun review(i:Int) { a.jump(i); scope.launch {scroll.scrollToItem(1)} }
+    LazyColumn(state=scroll,contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        item {
+            Title("Analisis gerakan")
+            Note(if(w.sample) "Video contoh · Coba satu repetisi atau mulai latihan." else
+                (if(w.video==null) "Putar pose" else "Video lokal")+"  ·  "+w.data.s("model").replaceFirstChar{it.uppercase()}+
+                    "  ·  "+w.data.n("kg").fmt()+" kg")
+            Spacer(Modifier.height(14.dp))
+            Line {
+                Action("Unggah video",Modifier.weight(1f)){a.pick()}
+                Action("Mulai kamera",Modifier.weight(1f),true){a.configure("Mulai kamera")}
+            }
+        }
+        item { Player(a,w) }
+        if(a.measure) item {
+            Section {
+                Line {
+                    NumberField("Acuan (cm)",a.cm,500,Modifier.weight(1f)){a.cm=it}
+                    TextButton(onClick={a.marks=emptyList()}) {Text("Ulangi")}
+                }
+                Text(listOf("Ketuk awal panjang acuan.","Ketuk ujung acuan.","Tandai posisi awal barbel.",
+                    "Geser waktu maju dan tandai posisi akhir.").getOrNull(a.marks.size)
+                    ?: velocity(w,a.marks,a.cm.toDoubleOrNull() ?: 0.0)?.let { "%.2f m/s · estimasi 2D".format(it) }
+                    ?: "Periksa jarak dan urutan waktu.")
+            }
+        }
+        item {
+            Section {
+                Line {
+                    TextButton(onClick={a.open("Jenis latihan")},modifier=Modifier.weight(1f),contentPadding=PaddingValues(0.dp)) {
+                        Text(w.rule.s("Name")+"  ▾",fontWeight=FontWeight.Bold,fontSize=17.sp,color=Ink)
+                    }
+                    TextButton(onClick=a::save){Text("Simpan")}
+                }
+                Score(w)
+                HorizontalDivider()
+                Chart(a,w)
+                Action("Lihat laporan"){a.open("Laporan sesi")}
+            }
+        }
+        item {
+            Section {
+                Line {
+                    Text(if(w.hold) "Detail per detik" else "Detail repetisi",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+                    TextButton(onClick={a.export("csv")},enabled=w.reps.isNotEmpty()){Text("Unduh CSV")}
+                }
+                if(w.reps.isEmpty()) Note(w.report.s("Hint")+" "+w.rule.s("Cue"))
+                else {
+                    val selected=if(a.chosen>=0) a.chosen else w.reps.indexOfFirst { a.cursor in it.n("Start")..it.n("End") }
+                    LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        itemsIndexed(w.reps) { i,r ->
+                            val on=selected==i
+                            Column(Modifier.clip(RoundedCornerShape(12.dp)).background(if(on) Ink else Mist)
+                                .clickable {review(i)}.padding(12.dp)) {
+                                Text("#${i+1}",color=if(on) Color.White else Muted)
+                                Text(r.scoreText()+" "+r.s("Grade"),color=if(on) Lime else Green,fontWeight=FontWeight.Bold)
+                            }
+                        }
+                    }
+                    w.reps.getOrNull(selected)?.let { r ->
+                        Text("#${selected+1} · "+r.s("Side")+" · "+r.n("Angle").degree()+" · "+(r.n("End")-r.n("Start")).fmt()+" dtk",fontWeight=FontWeight.Bold)
+                        Text(r.s("Cue"))
+                        Note("Lutut "+w.peak(r).n("Knee").degree()+" · Badan "+w.peak(r).n("Back").degree())
+                        val parts=r.getJSONObject("Parts")
+                        Note(parts.keys().asSequence().joinToString("   "){ it+" "+parts.s(it) })
+                        Line {
+                            Action("Putar ulang",Modifier.weight(1f)){a.play(r.n("Start"),r.n("End")); scope.launch {scroll.scrollToItem(1)}}
+                            Action("GIF pose",Modifier.weight(1f),true){a.export("gif",selected)}
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable internal fun Score(w:Workout) {
+    val r=w.report
+    val value=r.i("Score")
+    Line {
+        Box(Modifier.size(96.dp),contentAlignment=Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().padding(5.dp)) {
+                val line=Stroke(7.dp.toPx(),cap=StrokeCap.Round)
+                drawCircle(Mist,style=line)
+                drawArc(Color(0xff92cf32),-90f,value*3.6f,false,style=line)
+            }
+            Text(r.scoreText(),fontSize=32.sp,fontWeight=FontWeight.Bold)
+        }
+        Spacer(Modifier.width(5.dp))
+        Column {
+            Note("Skor teknik / 100")
+            Title("Grade "+r.s("Grade"))
+            Text(when {r.isNull("Score")->"Belum dinilai"; value>=90->"Sangat baik"; value>=80->"Baik"
+                value>=70->"Cukup baik"; else->"Perlu latihan"},color=Green)
+        }
+    }
+    Line {
+        val tempo=if(w.hold) r.s("Current")+" dtk" else if(w.reps.isEmpty()) "—"
+            else w.reps.map{it.n("End")-it.n("Start")}.average().fmt()+" dtk"
+        listOf((if(w.hold) "Valid" else "Repetisi") to "${w.reps.size} ${r.s("Unit")}",
+            "Durasi" to w.duration.time(),(if(w.hold) "Kontinu" else "Tempo") to tempo).forEach { (label,n) ->
+            Column(Modifier.weight(1f)) { Note(label); Text(n,fontSize=18.sp,fontWeight=FontWeight.Bold) }
+        }
+    }
+}
+
+@Composable private fun Chart(a:MainActivity,w:Workout) {
+    var metric by remember {mutableIntStateOf(0)}
+    val name=listOf("Elbow","Knee","Back")[metric]
+    val nums=remember(w,name){w.readings.map { it.n(name).toFloat() }}
+    Line {
+        Box(Modifier.weight(1f)){Choices(listOf("Siku","Lutut","Badan"),metric){metric=it}}
+        Text(nums[w.index(a.cursor)].toDouble().degree(),fontWeight=FontWeight.Bold)
+    }
+    Canvas(Modifier.fillMaxWidth().height(75.dp).pointerInput(w){
+        detectTapGestures { a.playing=false; a.chosen=-1; a.cursor=w.duration*it.x/size.width }
+    }) {
+        val step=size.width/max(1,nums.lastIndex)
+        fun pt(i:Int)=Offset(step*i,size.height*(1-nums[i]/180))
+        for(i in 1..nums.lastIndex) if(nums[i]>=0 && nums[i-1]>=0) drawLine(Green,pt(i-1),pt(i),1.5.dp.toPx())
+        val cur=pt(w.index(a.cursor))
+        drawLine(Ink,Offset(cur.x,0f),Offset(cur.x,size.height),2.dp.toPx())
+        drawCircle(Ink,4.dp.toPx(),cur)
+    }
+}
