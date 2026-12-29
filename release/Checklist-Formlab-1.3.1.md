@@ -2,7 +2,7 @@
 
 ## Sebelum memasang
 
-- Android 8.0 atau lebih baru, dengan ruang untuk APK 106 MiB dan proses pemasangan.
+- Android 9 ke atas menggunakan Formlab-1.3.1-release.apk. Android 8.0 dan 8.1 menggunakan Formlab-1.3.1-Android8.apk. Gunakan hanya satu APK sesuai versi Android. Sediakan ruang untuk berkas sekitar 123 MiB dan proses pemasangan.
 - Jika memakai 1.2 dan perlu menjaga riwayat, lakukan sinkronisasi dari 1.2 ke server pribadi, cek sesi di web, lalu pasang 1.3.1. Buka **Riwayat → Sinkronisasi** dan hubungkan lagi. Model pilihan dan profil perlu diatur ulang. Jika belum dapat mencadangkan riwayat penting, tunda pembaruan di HP itu.
 - Setelah memasang, nonaktifkan lagi izin pemasangan dari sumber luar. Formlab tidak membutuhkan izin mikrofon. Berikan izin kamera hanya saat diperlukan.
 
