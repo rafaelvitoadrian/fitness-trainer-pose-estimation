@@ -1,0 +1,105 @@
+name: Attach offline Docker archives
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published Formlab tag (vX.Y.Z)
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency: docker-archives-${{ inputs.tag }}
+
+env:
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - name: Resolve the published tag to its source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .draft)" = false
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object | select(.type=="commit") | .sha')
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+          echo "SOURCE_SHA=$sha" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Verify manifests and save the three versioned images
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          refs=()
+          for component in latest server web; do
+            target="$image:$component-$TAG"
+            if [[ "$component" == latest ]]; then target="$image:$TAG"; fi
+            digest=$(docker buildx imagetools inspect "$image:$component-$SOURCE_SHA" | awk '$1=="Digest:" {print $2}')
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            docker pull --platform "linux/$ARCH" "$target" | tee pull.log
+            grep -Fx "Digest: $digest" pull.log
+            test "$(docker image inspect "$target" --format '{{.Architecture}}')" = "$ARCH"
+            refs+=("$target")
+          done
+          archive="Formlab-${TAG#v}-docker-linux-$ARCH.tar.gz"
+          docker image save "${refs[@]}" | gzip -2 > "$archive"
+          gzip -t "$archive"
+          tar -xOzf "$archive" manifest.json | jq -e 'length == 3 and all(.[]; (.RepoTags|length) > 0 and (.Layers|length)>0)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docker-archive-${{ matrix.arch }}
+          path: Formlab-*.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 2
+  attach:
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: docker-archive-*
+          merge-multiple: true
+          path: archives
+      - name: Add missing archives and verify the public checksums
+        working-directory: archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="Formlab-${TAG#v}"
+          sums="$base-SHA256SUMS-Docker.txt"
+          files=("$base-docker-linux-amd64.tar.gz" "$base-docker-linux-arm64.tar.gz")
+          release="repos/$GITHUB_REPOSITORY/releases/tags/$TAG"
+          test "$(gh api "$release" --jq .draft)" = false
+          for file in "${files[@]}" "$sums"; do
+            if [[ "$file" == "$sums" ]]; then sha256sum "${files[@]}" > "$sums"; fi
+            digest() { gh api "$release" --jq ".assets[]|select(.name==\"$file\")|.digest"; }
+            if [[ -z "$(digest)" ]]; then gh release upload "$TAG" "$file" --repo "$GITHUB_REPOSITORY"; fi
+            test "$(digest)" = "sha256:$(sha256sum "$file" | cut -d ' ' -f1)"
+          done

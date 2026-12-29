@@ -52,3 +52,9 @@ Periksa log di Actions. Jika gangguan berasal dari emulator atau jaringan, pilih
 - Lakukan [pengujian HP fisik](Checklist.md) untuk setiap kelas perangkat. Ukur FPS, latensi, suhu dan pemakaian baterai untuk Lite, Full dan Heavy.
 - Bandingkan repetisi, durasi dan penilaian teknik dengan rekaman berizin yang diberi label oleh pelatih. Pisahkan hasil per latihan dan sudut kamera.
 - Sebelum rilis Play Store, uji AAB melalui jalur internal, lengkapi kebijakan privasi dan isi formulir keamanan data.
+
+## Arsip Docker untuk pemasangan offline
+
+Setelah rilis terbit, job **archives** mencocokkan digest image dengan commit versi tersebut dan menambahkan dua arsip beserta checksum Docker ke GitHub Release. Untuk versi lama yang sudah diterbitkan, jalankan **Attach offline Docker archives** dari Actions di main dan masukkan tag seperti `v1.8.0`. File yang sudah diterbitkan tidak ditimpa. Jika perlu mengulang unggahan, gunakan **Re-run failed jobs** pada run yang sama agar memakai arsip yang sama.
+
+Untuk memeriksa kedua arsip jalankan `sha256sum -c Formlab-1.8.0-SHA256SUMS-Docker.txt` setelah mengunduh ketiga file. Pada server Linux x86-64 gunakan `docker load -i Formlab-1.8.0-docker-linux-amd64.tar.gz`. Pada ARM64 pilih berkas arm64. Setiap arsip berisi ketiga image aplikasi. Siapkan Caddy secara terpisah untuk HTTPS dan ikuti [panduan deploy](../deploy/README.md).

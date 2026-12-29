@@ -166,3 +166,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CI_RUN: ${{ needs.preflight.outputs.run }}
         run: ./release/publish.sh
+
+  archives:
+    needs: publish
+    permissions:
+      actions: read
+      contents: write
+      packages: read
+    uses: ./.github/workflows/docker-archives.yml
+    with:
+      tag: ${{ github.ref_name }}
