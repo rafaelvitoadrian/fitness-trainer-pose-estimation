@@ -99,7 +99,7 @@ class OfflineTest {
         val w=sample.copyWith("duration" to 1.0)
         val marks=listOf(json("x" to 0,"y" to 0,"t" to 0),json("x" to 1,"y" to 0,"t" to 0),
             json("x" to 0,"y" to 0,"t" to 0),json("x" to .5,"y" to 0,"t" to 1))
-        assertEquals(.5,velocity(w,marks,100)!!,.00001)
+        assertEquals(.5,velocity(w,marks,100.0)!!,.00001)
         for(type in listOf("gif","csv","pdf","mp4","webm")) {
             val file=File(context.cacheDir,"export.$type")
             try {

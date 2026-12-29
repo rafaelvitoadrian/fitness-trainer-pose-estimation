@@ -1,6 +1,6 @@
-# Formlab 1.2
+# Formlab 1.3
 
-Studio analisis gerakan berbahasa Indonesia. Server dan mesin penilaian ditulis dalam Go. Web dan Android menjalankan mesin yang sama sebagai WebAssembly. React 19 mengelola tampilan dan MediaPipe Pose Landmarker Lite, Full atau Heavy membaca 33 titik tubuh. Model dan aset tersedia lokal. Aplikasi tidak mengirim video pengguna ke server.
+Studio analisis gerakan berbahasa Indonesia. Server dan mesin penilaian ditulis dalam Go. Android memakai Jetpack Compose dan memanggil mesin Go melalui JNI. Web memakai React 19 dan menjalankan mesin Go sebagai WebAssembly. MediaPipe Pose Landmarker Lite, Full atau Heavy membaca 33 titik tubuh. Model dan aset tersedia lokal. Aplikasi tidak mengirim video pengguna ke server.
 
 ## Catatan gym pribadi
 
@@ -8,10 +8,12 @@ Pilih latihan, beban tambahan, set dan target. **Riwayat** menampilkan perkemban
 
 ## Pasang di Android
 
-1. Gunakan [**Formlab-1.2-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.2.0/Formlab-1.2-release.apk) pada Android 8.0 atau yang lebih baru dengan Android System WebView terkini. Ini APK uji, belum rilis Play Store. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
+**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.3, sambungkan kembali ke server yang sama. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di 1.3. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
+
+1. Gunakan [**Formlab-1.3-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.3.0/Formlab-1.3-release.apk) pada Android 8.0 atau yang lebih baru. Ini APK uji, belum rilis Play Store. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
 2. Buka APK dan izinkan pemasangan dari aplikasi pengunduh bila diminta. Matikan lagi izin pemasangan setelah selesai.
 3. Buka Formlab. Putar contoh, tekan salah satu repetisi, dan buka laporan. Izinkan kamera hanya ketika memakai kamera langsung. Menu unggah menggunakan pemilih berkas Android.
-4. Uji kamera depan dan belakang, video pribadi, simpan CSV, cetak PDF, lalu buka Riwayat. Nonaktifkan koneksi data untuk mengecek aset lokal. Rekaman WebM memerlukan MediaRecorder dan captureStream pada WebView. Jika kamera ditolak, aktifkan di Setelan → Aplikasi → Formlab → Izin.
+4. Uji kamera depan dan belakang, video pribadi, simpan CSV, cetak PDF, lalu buka Riwayat. Nonaktifkan koneksi data untuk mengecek aset lokal. Ekspor WebM atau MP4 memerlukan codec perangkat yang kompatibel. Jika kamera ditolak, aktifkan di Setelan → Aplikasi → Formlab → Izin.
 
 Versi release menggunakan paket `id.formlab.mobile` dan bisa dipasang berdampingan dengan versi debug 1.1. Data kedua aplikasi terpisah. Hubungkan kedua versi ke server 1.2 dengan kunci yang sama jika ingin memindahkan riwayat. Perbarui server **sebelum** menyinkronkan sesi dari versi baru karena server 1.1 menolak atribut model. Nama berkas dan video asli tetap lokal.
 
@@ -22,14 +24,14 @@ Versi release menggunakan paket `id.formlab.mobile` dan bisa dipasang berdamping
 | Kamera langsung | Kotlin, CameraX, PreviewView dan Compose | MediaDevices dan React |
 | Pemrosesan pose | MediaPipe Android SDK pada utas latar | MediaPipe Tasks Vision pada browser |
 | Video galeri | Pemilih Android dan MediaMetadataRetriever | File API dan video HTML |
-| Penilaian | Go WebAssembly di WebView lokal | Go WebAssembly |
-| Sesi, putar ulang, laporan, pembanding, profil, riwayat, ekspor dan sinkronisasi | Studio React di WebView lokal | Studio React yang sama |
+| Penilaian | Go native via JNI | Go WebAssembly |
+| Sesi, putar ulang, laporan, pembanding, profil, riwayat, ekspor dan sinkronisasi | Compose, MediaPlayer, Canvas, MediaCodec, penyimpanan privat dan HTTPS | React, IndexedDB dan API browser |
 
 Pilih model di **Mulai kamera** atau **Unggah video**. Aplikasi mengingat pilihan di perangkat. Ketiga model bisa digunakan untuk 18 gerakan. Lite paling ringan (5,8 MB), Full menengah (9,4 MB) dan Heavy paling besar (30,7 MB). Android memuat model dari APK. Browser mengambil model yang dipilih dari origin web. Performa dan skor dapat berbeda antar model, kamera dan perangkat. Penilaian identik bila titik, waktu, rasio video dan latihan yang masuk identik.
 
 Kamera Android membatasi analisis hingga sekitar sepuluh sampel per detik. Kamera depan menampilkan pratinjau seperti cermin. Video disimpan sementara tanpa audio di cache privat untuk pemutaran sesi dan dibersihkan saat sesi berikutnya atau aplikasi ditutup/dibuka kembali. Jika perangkat hanya mendukung dua aliran kamera sekaligus, pose dan nilai tetap tersedia tanpa video. Putar ulang dari riwayat menggunakan titik pose. Gunakan Studio setelah sesi untuk perbandingan, detail repetisi dan ekspor. Lihat [catatan audit dan pengujian](DESIGN.md).
 
-## Pasang Docker dari arsip
+## Pasang Docker dari arsip server 1.2
 
 Untuk Intel atau AMD 64-bit jalankan dua perintah berikut.
 
@@ -98,7 +100,7 @@ node web/live-test.mjs
 node web/upload-test.mjs
 ```
 
-Untuk Android gunakan JDK 21, Android SDK Platform 35 dan Build Tools 35.0.0. Atur `ANDROID_HOME`. Setelah `./build.sh`, jalankan `./android/build.sh` untuk membuat APK debug, APK tes dan APK release tanpa tanda tangan di `bin/`. Gradle Wrapper memverifikasi checksum distribusinya.
+Untuk Android gunakan Go 1.24+, JDK 21, Android SDK Platform 35, Build Tools 35.0.0 dan NDK 27.2.12479018. Atur `ANDROID_HOME` serta `ANDROID_NDK_HOME` bila memakai lokasi khusus. Build Android mandiri memakai aset dari `web/public` dan `web/src/sample.json`. Jalankan `./android/build.sh` untuk membuat APK debug, APK tes dan APK release tanpa tanda tangan di `bin/`. Untuk Android Studio, jalankan `./android/native.sh` setelah clean atau perubahan pada Go. Gradle Wrapper memverifikasi checksum distribusinya.
 
 Untuk menandatangani release, set `FORMLAB_KEYSTORE` ke path absolut PKCS12 milik Anda, set `FORMLAB_STORE_PASS` melalui penyimpanan rahasia dan `FORMLAB_ALIAS` ke alias kunci (bawaan `formlab`). Gunakan sandi kunci sama dengan sandi PKCS12. Jalankan `./android/sign.sh`. Verifikasi tanda tangan v2/v3 sebelum membagikan `bin/formlab-release.apk`. Simpan cadangan kunci di luar Git agar pemasangan versi berikutnya dapat memperbarui paket lama. Kunci penandatanganan tidak disertakan dalam repositori atau image.
 
