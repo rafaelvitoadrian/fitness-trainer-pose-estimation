@@ -1,3 +1,5 @@
+import { vault } from "./vault.js";
+import { cameraLimit } from "./coach";
 import React, {
   useEffect,
   useState,
@@ -61,6 +63,8 @@ import { Ring, Graph, Saved } from "./widgets";
 import sample from "./sample.json";
 import "./style.css";
 import "./training.css";
+import "./theme.css";
+import { Privacy } from "./Privacy";
 const Visual = lazy(() => import("./visual"));
 const uid = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
 const initial = {
@@ -110,7 +114,14 @@ function Modal({ title, close, children }) {
     </dialog>
   );
 }
+import { initJournal } from "./core";
 function App({ rules }) {
+  useEffect(() => {
+    const message = () =>
+      toastMsg("Gagal menyimpan data pribadi. Periksa ruang penyimpanan.");
+    window.addEventListener("formlab-storage-error", message);
+    return () => window.removeEventListener("formlab-storage-error", message);
+  }, []);
   const sync = useRef(),
     voice = useRef();
   const rest = useRef(null);
@@ -159,7 +170,7 @@ function App({ rules }) {
     [nav, page] = useState("Studio");
   const [busy, progress] = useState(null),
     [message, notify] = useState(""),
-    [name, setName] = useState(localStorage.getItem("name") || "Atlet");
+    [name, setName] = useState(vault.getItem("name") || "Atlet");
   const [draft, setDraft] = useState(initial.exercise),
     [file, choose] = useState(null),
     [history, reload] = useState([]),
@@ -486,6 +497,12 @@ function App({ rules }) {
         await model(chosen);
       }
       if (token !== cancel.current) return;
+      const limit = cameraLimit(
+        sets,
+        goal,
+        rules.find((m) => m.ID === draft).Mode === "hold",
+        restSeconds,
+      );
       const measurePerf = settings.stats ? meter() : null;
       const base = {
         id: uid(),
@@ -543,14 +560,16 @@ function App({ rules }) {
       };
       function loop() {
         if (!camera.current) return;
+        let rDelay = 100;
         let n = (performance.now() - start) / 1000;
-        if (document.hidden || n >= 180) {
+        if (document.hidden || n >= limit) {
           rec.current();
           return;
         }
         try {
           const before = performance.now();
           const { remaining, resumed } = clock.tick(n);
+          if (remaining) rDelay = 450;
           const frame = remaining
             ? { t: Math.round(n * 1000) / 1000, p: [] }
             : scan(v, n);
@@ -570,7 +589,7 @@ function App({ rules }) {
           r.Hint = state.hint;
           change({
             ...base,
-            frames: frames.slice(),
+            frames,
             duration: n,
             liveReport: r,
             livePoints: frame.p,
@@ -588,7 +607,7 @@ function App({ rules }) {
           rec.current();
           return;
         }
-        run.current = setTimeout(loop, 100);
+        run.current = setTimeout(loop, rDelay);
       }
       loop();
     } catch (e) {
@@ -1001,6 +1020,9 @@ function App({ rules }) {
                       <div role="status">
                         {report.Coach?.Text || report.Hint}
                       </div>
+                    )}
+                    {!session.remaining && report.Coach && (
+                      <div>Visibilitas sendi · {report.Coach.Visibility}%</div>
                     )}
                     {report.Coach?.Detected && (
                       <div>
@@ -1429,15 +1451,16 @@ function App({ rules }) {
                   )}
                   <small>
                     Kamera tetap merekam selama jeda. Penghitungan berhenti
-                    sementara. Batas 3 menit termasuk jeda.
+                    sementara.
                   </small>
                   {(sets - 1) * restSeconds +
                     (rules.find((m) => m.ID === draft).Mode === "hold"
                       ? goal * sets
-                      : 0) >=
-                    180 && (
+                      : 4 * goal * sets) +
+                    15 * sets >
+                    600 && (
                     <p role="alert">
-                      Kurangi jeda atau target agar sesi muat dalam 3 menit.
+                      Kurangi jeda atau target agar sesi muat dalam 10 menit.
                     </p>
                   )}
                 </div>
@@ -1478,7 +1501,14 @@ function App({ rules }) {
                 {rules.find((r) => r.ID === draft).Mode === "arms"
                   ? "Tiap lengan dihitung sendiri. "
                   : ""}
-                Sesi berhenti saat target tercapai atau setelah 3 menit.
+                Sesi berhenti saat target tercapai atau setelah{" "}
+                {cameraLimit(
+                  sets,
+                  goal,
+                  rules.find((m) => m.ID === draft).Mode === "hold",
+                  restSeconds,
+                ) / 60}{" "}
+                menit termasuk jeda.
               </p>
               <div className="start-bar">
                 <button className="green full" onClick={startCamera}>
@@ -1503,8 +1533,8 @@ function App({ rules }) {
               </label>
               <button
                 className="green full"
-                onClick={() => {
-                  localStorage.setItem("name", name.trim() || "Atlet");
+                onClick={async () => {
+                  await vault.setItem("name", name.trim() || "Atlet");
                   setName(name.trim() || "Atlet");
                   open("");
                 }}
@@ -1518,6 +1548,7 @@ function App({ rules }) {
                 <Cloud />
                 Sinkronisasi
               </button>
+              <Privacy />
             </>
           )}
           {panel === "Panduan" && (
@@ -1682,5 +1713,9 @@ function App({ rules }) {
   );
 }
 boot()
+  .then(async (rules) => {
+    await initJournal();
+    return rules;
+  })
   .then((rules) => root.render(<App rules={rules} />))
   .catch((e) => root.render(<p>Mesin analisis gagal dimuat. {e.message}</p>));

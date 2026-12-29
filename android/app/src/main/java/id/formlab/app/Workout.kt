@@ -90,7 +90,7 @@ internal class LiveWorkout(private val config:JSONObject): AutoCloseable {
             if(reading.optBoolean("Valid")) reading.n("Angle").degree() else "—",
             fb.s("Text"), frame.getJSONArray("p"),fb.s("Level"),fb.s("Voice"),
             fb.s("Detected").takeIf{it.isNotEmpty()}?.let { Scorer.rule(it).s("Name") } ?: "",
-            remaining=if(pause)ceil(end-now).toInt().coerceAtLeast(1) else 0,resumed=resumed)
+            visibility=fb.i("Visibility"),remaining=if(pause)ceil(end-now).toInt().coerceAtLeast(1) else 0,resumed=resumed)
     }
     val done get() = completed>=config.i("sets")
     override fun close() { if(handle!=0L) { Scorer.close(handle); handle=0 } }
@@ -113,7 +113,7 @@ internal class Workout(val data:JSONObject, val video:Uri?=null) {
         "grade" to report.s("Grade"),"score" to report.scoreText(),
         "parts" to (report.optJSONObject("Parts") ?: JSONObject()),
         "qualified" to (data.i("sets")>0 && report.i("Completed")>=data.i("sets")))
-    init { require(frames.isNotEmpty() && duration in 0.0..181.0 && data.i("width") in 1..32768) }
+    init { require(frames.isNotEmpty() && duration in 0.0..601.0 && data.i("width") in 1..32768) }
     fun index(t:Double):Int {
         val i=frames.binarySearchBy(t+.001){it.n("t")}
         return if(i>=0) i else max(0,-i-2)

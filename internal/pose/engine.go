@@ -309,7 +309,7 @@ func NewSession(req Request) (*Session, error) {
 			r = v
 		}
 	}
-	if r.ID == "" || req.Ratio < .1 || req.Ratio > 10 || len(req.Frames) > 4000 {
+	if r.ID == "" || req.Ratio < .1 || req.Ratio > 10 || len(req.Frames) > 6600 {
 		return nil, errors.New("latihan, rasio atau jumlah frame tidak valid")
 	}
 	if r.Mode == "hold" {
@@ -424,6 +424,7 @@ func (s *Session) Result() Report {
 func (s *Session) Push(f Frame) (Report, error) {
 	start := len(s.out.Reps)
 	var feedback Feedback
+	raw := f
 	if s.coach != nil {
 		if f.T < 0 || f.T <= s.last || len(f.P) > 33 {
 			return Report{}, errors.New("urutan frame tidak valid")
@@ -441,6 +442,7 @@ func (s *Session) Push(f Frame) (Report, error) {
 	out.Reps = out.Reps[start:]
 	if s.coach != nil {
 		fb := s.coach.guide(s, f, out, feedback)
+		fb.Visibility = visibility(raw)
 		out.Coach = &fb
 	}
 	return out, nil

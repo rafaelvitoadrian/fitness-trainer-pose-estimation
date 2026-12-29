@@ -33,3 +33,5 @@ android/.kotlin/
 *.p12
 *.aab
 device-check/
+*.flb
+!android/app/src/androidTest/assets/web-backup.flb

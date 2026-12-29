@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"gerak/internal/pose"
+	"io"
 	"log"
 	"mime"
 	"net/http"
@@ -31,8 +32,9 @@ func handler() http.Handler {
 	})
 	mux.HandleFunc("POST /api/analyze", func(w http.ResponseWriter, r *http.Request) {
 		var data pose.Request
-		r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
-		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
+		r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
+		decoder := json.NewDecoder(r.Body)
+		if err := decoder.Decode(&data); err != nil || decoder.Decode(&struct{}{}) != io.EOF {
 			http.Error(w, "JSON tidak valid", 400)
 			return
 		}
@@ -49,6 +51,11 @@ func handler() http.Handler {
 		w.Header().Set("Permissions-Policy", "camera=(self), microphone=()")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Content-Security-Policy", "base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-eval'; worker-src 'self' blob:")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		if os.Getenv("FORMLAB_WEB_ONLY") == "1" && strings.HasPrefix(r.URL.Path, "/api/") {
 			http.NotFound(w, r)
 			return

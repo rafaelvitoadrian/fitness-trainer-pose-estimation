@@ -1,3 +1,4 @@
+import { initVault, seal, unseal, database, transaction } from "./vault.js";
 export const time = (n) =>
   Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
 export const degree = (x) => (x >= 0 ? Math.round(x) + "°" : "—");
@@ -64,74 +65,98 @@ function summary(s) {
   };
 }
 
-export function store(op, id, value) {
-  return new Promise((resolve, reject) => {
-    const db = indexedDB.open("formlab-v1", 2);
-    db.onupgradeneeded = (event) => {
-      const index = db.result.createObjectStore("history");
-      if (event.oldVersion === 0) {
-        db.result.createObjectStore("sessions");
-        return;
+let journal;
+const tables = ["sessions", "history"];
+let queue = Promise.resolve();
+function lock(fn) {
+  if (navigator.locks) return navigator.locks.request("formlab-journal", fn);
+  const next = queue.then(fn, fn);
+  queue = next.catch(() => {});
+  return next;
+}
+async function write(id, record, info) {
+  const [body, head] = await Promise.all([
+    seal("sessions:" + id, record),
+    seal("history:" + id, info),
+  ]);
+  await transaction(journal, tables, "readwrite", (s) => {
+    s("sessions").put(body, id);
+    s("history").put(head, id);
+  });
+}
+const get = (table, id) =>
+  transaction(journal, [table], "readonly", (s) => s(table).get(id));
+async function list() {
+  const entries = [];
+  await transaction(journal, ["history"], "readonly", (s) => {
+    const req = s("history").openCursor();
+    req.onsuccess = () => {
+      const c = req.result;
+      if (c) {
+        entries.push([c.key, c.value]);
+        c.continue();
       }
-      // Migrate existing 1.0 workouts one at a time.
-      const cursor = db.transaction.objectStore("sessions").openCursor();
-      cursor.onsuccess = () => {
-        const row = cursor.result;
-        if (!row) return;
-        index.put(summary(row.value), row.key);
-        row.continue();
-      };
     };
-    db.onerror = () => reject(db.error);
-    db.onsuccess = () => {
-      const tx = db.result.transaction(
-        ["sessions", "history"],
-        op === "getAll" || op === "get" ? "readonly" : "readwrite",
-      );
-      const sessions = tx.objectStore("sessions"),
-        index = tx.objectStore("history");
-      let req;
-      if (op === "getAll") req = index.getAll();
-      else if (op === "get") req = sessions.get(id);
-      else if (op === "delete") {
-        req = sessions.delete(id);
-        index.delete(id);
-      } else {
-        req = index.get(id);
-        req.onsuccess = () => {
-          const current = req.result;
-          if (op === "put") {
-            if (current?.deleted) {
-              tx.abort();
-              return;
-            }
-            value = {
-              ...value,
-              date: current?.date || value.date,
-              updated: Math.max(
-                value.updated,
-                (current?.updated || current?.date || 0) + 1,
-              ),
-            };
-          } else if (
-            !value.deleted &&
-            (current?.deleted ||
-              (current?.updated || current?.date) >= value.updated)
-          )
-            return;
-          index.put(summary(value), id);
-          sessions.put(value, id);
-        };
+  });
+  return entries;
+}
+export async function initJournal() {
+  await initVault();
+  journal = await database("formlab-v1", 2, (db, old, tx) => {
+    const index = db.createObjectStore("history");
+    if (!old) {
+      db.createObjectStore("sessions");
+      return;
+    }
+    const req = tx.objectStore("sessions").openCursor();
+    req.onsuccess = () => {
+      const c = req.result;
+      if (c) {
+        index.put(summary(c.value), c.key);
+        c.continue();
       }
-      tx.oncomplete = () => {
-        resolve(req.result);
-        db.result.close();
-      };
-      tx.onabort = () => {
-        db.result.close();
-        reject(tx.error);
-      };
     };
+  });
+  // A crash can only leave whole rows to be migrated on the next launch.
+  await lock(async () => {
+    for (const [id, row] of await list()) {
+      if (row.bytes) continue;
+      const record = await get("sessions", id);
+      if (record) await write(id, record, row);
+    }
+  });
+}
+export async function store(op, id, value) {
+  if (op === "getAll")
+    return Promise.all(
+      (await list()).map(([key, row]) => unseal("history:" + key, row)),
+    );
+  if (op === "get") return unseal("sessions:" + id, await get("sessions", id));
+  return lock(async () => {
+    if (op === "delete")
+      return transaction(journal, tables, "readwrite", (s) => {
+        for (const table of tables) s(table).delete(id);
+      });
+    const current = await unseal("history:" + id, await get("history", id));
+    if (op === "put") {
+      if (current?.deleted) throw Error("Sesi sudah dihapus.");
+      value = {
+        ...value,
+        date: current?.date || value.date,
+        updated: Math.max(
+          value.updated,
+          (current?.updated || current?.date || 0) + 1,
+        ),
+      };
+    } else if (op === "restore") {
+      if (current) return false;
+    } else if (
+      !value.deleted &&
+      (current?.deleted || (current?.updated || current?.date) >= value.updated)
+    )
+      return;
+    await write(id, value, summary(value));
+    return true;
   });
 }
 export async function download(blob, name) {

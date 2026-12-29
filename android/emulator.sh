@@ -46,4 +46,4 @@ adb reverse tcp:$port tcp:"${address##*:}"
 certificate=$(openssl x509 -in "$work/cert.pem" -outform DER | openssl base64 -A)
 adb shell am instrument -w -e fixtureCert "$certificate" -e fixturePort "$port" \
   id.formlab.mobile.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$work/results.txt"
-grep -q 'OK (11 tests)' "$work/results.txt"
+grep -q 'OK (14 tests)' "$work/results.txt"

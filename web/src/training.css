@@ -20,7 +20,7 @@
   border-radius: 24px;
 }
 .train-paper {
-  background: white;
+  background: var(--paper, white);
   border: 1px solid var(--line);
 }
 .train-paper + .train-paper,
@@ -114,7 +114,7 @@
   background: #437700;
 }
 .calendar .planned {
-  background: #eff5e9;
+  background: var(--surface, #eff5e9);
 }
 .calendar .train-day[aria-pressed="true"] {
   color: white;
@@ -126,7 +126,7 @@
 .calendar-head button {
   min-width: 44px;
   min-height: 44px;
-  background: #f4f6f2;
+  background: var(--surface, #f4f6f2);
 }
 .calendar span {
   font-size: 12px;
@@ -149,7 +149,7 @@
   width: 10px;
   height: 10px;
   border-radius: 4px;
-  background: #e1edd4;
+  background: var(--surface, #e1edd4);
   margin-right: 6px;
 }
 .train-legend span + span::before {
@@ -161,7 +161,7 @@
   flex-wrap: wrap;
 }
 .day-heading button {
-  color: #426600;
+  color: var(--hint, #426600);
   min-height: 44px;
 }
 .train-move {
@@ -195,7 +195,7 @@
   margin-top: 5px;
 }
 .train-move .up {
-  color: #3f6900;
+  color: var(--hint, #3f6900);
   font-weight: 750;
 }
 .record-link {
@@ -224,11 +224,11 @@
   padding: 10px;
 }
 .move-options button[aria-pressed="true"] {
-  background: #ebf9d9;
+  background: var(--surface, #ebf9d9);
   margin: 3px 0;
 }
 .edit-days button {
-  background: #f3f5ef;
+  background: var(--surface, #f3f5ef);
 }
 .period,
 .group-options {
@@ -239,7 +239,7 @@
 .period button,
 .group-options button {
   padding: 0 15px;
-  background: #fff;
+  background: var(--paper, #fff);
   min-height: 44px;
   border: 1px solid var(--line);
 }
@@ -281,7 +281,7 @@
 }
 .tech thead,
 .tech tbody td:last-child {
-  color: #4b6b10;
+  color: var(--hint, #4b6b10);
 }
 .tech tbody tr:first-child {
   font-weight: 800;
@@ -296,10 +296,10 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  color: #58645e;
+  color: var(--text, #58645e);
 }
 .badges .won {
-  color: #345600;
+  color: var(--hint, #345600);
 }
 .badges .won svg {
   background: var(--lime);
@@ -485,7 +485,7 @@ nav button {
 .body-log summary {
   min-height: 44px;
   cursor: pointer;
-  color: #3e660c;
+  color: var(--hint, #3e660c);
   padding: 10px 0;
 }
 .plan-link small,
@@ -515,7 +515,7 @@ nav button {
 }
 .coach-focus {
   padding: 16px 18px;
-  background: #eff7e3;
+  background: var(--surface, #eff7e3);
   border-left: 4px solid #6a932c;
   border-radius: 5px 14px 14px 5px;
   margin: 15px 0;
@@ -525,10 +525,10 @@ nav button {
 }
 .coach-focus p {
   margin: 6px 0;
-  color: #203422;
+  color: var(--text, #203422);
 }
 .coach-focus small {
-  color: #405438;
+  color: var(--text, #405438);
 }
 @media (max-width: 520px) {
   .plan-conflict {
@@ -536,7 +536,7 @@ nav button {
   }
 }
 .rest-options {
-  background: #f0f4ed;
+  background: var(--surface, #f0f4ed);
   padding: 14px;
   border-radius: 14px;
 }

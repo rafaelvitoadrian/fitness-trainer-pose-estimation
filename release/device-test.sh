@@ -31,4 +31,18 @@ mkdir -p "$out"
   device shell dumpsys package id.formlab.mobile | grep -E 'versionCode=|versionName='
   device shell dumpsys meminfo id.formlab.mobile | grep -E 'TOTAL PSS|TOTAL:|TOTAL +[0-9]' || true
 } | tee "$out/start.txt"
-echo 'Launch check only. Complete release/Checklist.md before reporting physical-device results.'
+echo 'Complete release/Checklist.md before reporting physical-device results.'
+# Optional time series, collected only when explicitly requested. No logcat,
+# identifiers, media or other apps' memory dumps.
+samples=${SAMPLES:-0}
+[[ "$samples" =~ ^[0-9]{1,2}$ ]] && (( samples<=30 )) || exit 2
+for ((i=0;i<samples;i++));do
+  {
+    date -u +%FT%TZ
+    device shell dumpsys battery | grep -E 'level:|temperature:|status:' || true
+    device shell dumpsys thermalservice | grep -i 'thermal status' || true
+    device shell dumpsys meminfo id.formlab.mobile | grep -E 'TOTAL PSS|TOTAL:|TOTAL +[0-9]' || true
+    device shell dumpsys gfxinfo id.formlab.mobile | grep -E 'Total frames rendered|Janky frames|percentile:' || true
+  } | tee -a "$out/metrics.txt"
+  if (( i+1 < samples ));then sleep 30;fi
+done

@@ -1,0 +1,158 @@
+import React, { useRef, useState } from "react";
+import { backup, restore } from "./backup";
+import { download } from "./core";
+import { settings } from "./sync";
+
+const root = document.documentElement;
+root.dataset.theme = localStorage.getItem("theme") || "light";
+const diagnostics = () => localStorage.getItem("diagnostics") === "yes";
+const failures = () => Number(localStorage.getItem("failures")) || 0;
+function count() {
+  try {
+    if (diagnostics()) localStorage.setItem("failures", String(failures() + 1));
+  } catch {}
+}
+window.addEventListener("error", count);
+window.addEventListener("unhandledrejection", count);
+
+export function Privacy() {
+  const [dark, theme] = useState(root.dataset.theme === "dark");
+  const [consent, record] = useState(diagnostics);
+  const [pass, password] = useState("");
+  const [busy, wait] = useState(false);
+  const [message, status] = useState("");
+  const input = useRef(null);
+  async function run(file) {
+    if (file && settings()) return;
+    wait(true);
+    status(file ? "Memulihkan…" : "Mengenkripsi…");
+    try {
+      if (file) {
+        const n = await restore(pass, file);
+        status("Dipulihkan · " + n + " sesi baru.");
+        location.reload();
+      } else {
+        await download(await backup(pass), "Formlab.flb");
+        status("Cadangan siap. Simpan kata sandi secara terpisah.");
+      }
+      password("");
+    } catch (e) {
+      status(
+        file ? "Periksa kata sandi, berkas dan ruang penyimpanan." : e.message,
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <section className="privacy">
+      <label>
+        Mode gelap
+        <input
+          type="checkbox"
+          role="switch"
+          checked={dark}
+          onChange={(e) => {
+            const value = e.target.checked;
+            theme(value);
+            root.dataset.theme = value ? "dark" : "light";
+            localStorage.setItem("theme", root.dataset.theme);
+          }}
+        />
+      </label>
+      <h3>Cadangan terenkripsi</h3>
+      <p>
+        Pindahkan sesi, program dan ukuran tubuh ke Android atau web. Tanpa
+        video dan kunci server. Maksimal 16 MiB per cadangan.
+      </p>
+      <label className="field">
+        Kata sandi · minimal 12 karakter
+        <input
+          type="password"
+          autoComplete="off"
+          maxLength={128}
+          value={pass}
+          onChange={(e) => password(e.target.value)}
+        />
+      </label>
+      <small>
+        Simpan kata sandi sendiri. Data yang sudah ada tetap dipertahankan.
+      </small>
+      <button
+        className="dark full"
+        disabled={busy || pass.length < 12}
+        onClick={() => run()}
+      >
+        Buat cadangan
+      </button>
+      <button
+        className="white full"
+        disabled={busy || pass.length < 12 || !!settings()}
+        onClick={() => input.current.click()}
+      >
+        Pulihkan cadangan
+      </button>
+      <input
+        hidden
+        type="file"
+        accept=".flb,application/octet-stream"
+        ref={input}
+        onChange={(e) => {
+          const file = e.target.files[0];
+          e.target.value = "";
+          if (file) run(file);
+        }}
+      />
+      {settings() && (
+        <small>Putuskan sinkronisasi sebelum memulihkan data.</small>
+      )}
+      <p role="status">{message}</p>
+      <label>
+        Catat kegagalan aplikasi
+        <input
+          type="checkbox"
+          role="switch"
+          checked={consent}
+          onChange={(e) => {
+            record(e.target.checked);
+            if (!e.target.checked) localStorage.removeItem("failures");
+            localStorage.setItem(
+              "diagnostics",
+              e.target.checked ? "yes" : "no",
+            );
+          }}
+        />
+      </label>
+      <small>
+        Hanya jumlah kegagalan di perangkat. Matikan untuk menghapusnya.
+      </small>
+      {consent && (
+        <button
+          className="white full"
+          onClick={() =>
+            download(
+              new Blob(
+                [JSON.stringify({ platform: "web", failures: failures() })],
+                { type: "application/json" },
+              ),
+              "Formlab-diagnostik.json",
+            )
+          }
+        >
+          Ekspor laporan · {failures()}
+        </button>
+      )}
+      <details>
+        <summary>Privasi dan data</summary>
+        <p>
+          Kamera diproses di perangkat. Rekaman sementara hilang saat halaman
+          ditutup. Riwayat dan ukuran tersimpan terenkripsi. Hapus melalui
+          Riwayat atau Progres. Saat disambungkan, koordinat pose dan data sesi
+          dikirim ke server pribadi. Jadwal perlu izin terpisah. Ukuran tubuh
+          tetap lokal. Berkas ekspor biasa tidak terenkripsi. Formlab bukan alat
+          medis.
+        </p>
+      </details>
+    </section>
+  );
+}

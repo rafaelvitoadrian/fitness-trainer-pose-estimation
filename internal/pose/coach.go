@@ -8,6 +8,7 @@ import (
 // Feedback uses bundled voice IDs. Only Ready frames enter the counter and history.
 type Feedback struct {
 	Ready                        bool
+	Visibility                   int
 	Level, Text, Voice, Detected string
 }
 type Advice struct {
@@ -16,6 +17,7 @@ type Advice struct {
 }
 type Coach struct {
 	ready                     bool
+	aspect, legRatio, torso   float64
 	since, last, cx, cy, span float64
 	goal                      int
 	candidates                recognizer
@@ -28,7 +30,7 @@ type Coach struct {
 }
 
 func (s *Session) Configure(check bool, goal int) {
-	s.coach = &Coach{ready: !check, since: -1, last: -1, goal: goal}
+	s.coach = &Coach{aspect: s.ratio, ready: !check, since: -1, last: -1, goal: goal}
 }
 
 func point(f Frame, i int) Point {
@@ -79,7 +81,11 @@ func (c *Coach) calibration(f Frame) Feedback {
 	if math.Abs(cx-.5) > .24 || math.Abs(cy-.5) > .24 {
 		return wait("Geser tubuh ke tengah bingkai.", "center")
 	}
-	if c.since < 0 || f.T-c.last > .75 || math.Abs(cx-c.cx) > .09 || math.Abs(cy-c.cy) > .09 || math.Abs(span-c.span) > .14 {
+	// Learn projected proportions while still. Restart on a large change in
+	// leg/torso ratio (turning or moving), without imposing a population norm.
+	torso, ratio := proportions(f, c.aspect)
+	if c.since < 0 || (ratio > 0 && c.legRatio > 0 && math.Abs(ratio/c.legRatio-1) > .35) || f.T-c.last > .75 || math.Abs(cx-c.cx) > .09 || math.Abs(cy-c.cy) > .09 || math.Abs(span-c.span) > .14 {
+		c.legRatio, c.torso = ratio, torso
 		c.since, c.cx, c.cy, c.span = f.T, cx, cy, span
 	}
 	c.last = f.T
@@ -146,7 +152,9 @@ func (c *Coach) guide(s *Session, f Frame, delta Report, fb Feedback) Feedback {
 		c.nextCheck = f.T + 1
 	}
 	fb.Detected = c.detected
-	cue := func(level, text, voice string) Feedback { return Feedback{true, level, text, voice, c.detected} }
+	cue := func(level, text, voice string) Feedback {
+		return Feedback{Ready: true, Level: level, Text: text, Voice: voice, Detected: c.detected}
+	}
 	reps := s.out.Reps
 	hold := s.rule.Mode == "hold"
 	if hold && delta.Current == 0 {
@@ -177,6 +185,9 @@ func (c *Coach) guide(s *Session, f Frame, delta Report, fb Feedback) Feedback {
 	r, _ := measure(f, s.ratio, s.rule, 1)
 	if !l.valid && !r.valid {
 		return cue("frame", "Perlihatkan sendi dan periksa arah kamera.", "frame")
+	}
+	if t, _ := proportions(f, c.aspect); c.torso > 0 && t > 0 && (t > c.torso*1.8 || t < c.torso*.45) {
+		return cue("frame", "Kembali ke jarak awal dan periksa arah kamera.", "frame")
 	}
 	if max(l.post, r.post) > 12 || hold && s.hold < 0 {
 		return cue("warn", s.rule.Cue, s.rule.ID)
@@ -403,4 +414,37 @@ func (i Input) Analyze() (Report, error) {
 		}
 	}
 	return r, nil
+}
+
+// Visibility is landmark coverage weighted by MediaPipe visibility. It
+// describes framing, never the probability of a correct rep or grade.
+func visibility(f Frame) int {
+	sum := 0.
+	for _, i := range []int{11, 13, 15, 23, 25, 27} {
+		best := 0.
+		for _, j := range []int{i, i + 1} {
+			if p := point(f, j); p != nil {
+				best = max(best, min(1, p[2]))
+			}
+		}
+		sum += best
+	}
+	return int(math.Round(sum * 100 / 6))
+}
+
+func proportions(f Frame, aspect float64) (torso, ratio float64) {
+	if aspect <= 0 {
+		aspect = 1
+	}
+	length := func(a, b Point) float64 { return math.Hypot((a[0]-b[0])*aspect, a[1]-b[1]) }
+	for i := 0; i < 2; i++ {
+		a, b, c, d := point(f, 11+i), point(f, 23+i), point(f, 25+i), point(f, 27+i)
+		if a == nil || b == nil || c == nil || d == nil {
+			continue
+		}
+		if n := length(a, b); n > max(.02, torso) {
+			torso, ratio = n, (length(b, c)+length(c, d))/n
+		}
+	}
+	return
 }

@@ -7,8 +7,8 @@ import java.io.File
 import java.net.URI
 import javax.net.ssl.HttpsURLConnection
 
-private val sessionIdPattern=Regex("[0-9]{1,10}(-[0-9]{1,10}){3}")
-private val fields=arrayOf("id","updated","date","exercise","model","frames","width","ratio",
+internal val sessionIdPattern=Regex("[0-9]{1,10}(-[0-9]{1,10}){3}")
+internal val sessionFields=arrayOf("id","updated","date","exercise","model","frames","width","ratio",
     "duration","sets","goal","kg","marks","cm")
 
 internal class Journal(context:Context) {
@@ -20,23 +20,37 @@ internal class Journal(context:Context) {
     private fun head(id:String):JSONObject? {
         val f=file(id)
         if(!f.baseFile.exists() && !File(f.baseFile.path+".bak").exists()) return null
-        return f.openRead().bufferedReader().use { JSONObject(it.readLine()) }
+        var legacy:JSONObject?=null
+        val summary=f.openRead().bufferedReader().use {
+            val line=it.readLine() ?: error("Riwayat tidak lengkap.")
+            if(line.startsWith("v1."))return JSONObject(DeviceVault.decrypt("history:$id",line.drop(3)))
+            val row=JSONObject(line)
+            require(row.s("id")==id)
+            if(!row.optBoolean("deleted"))legacy=JSONObject(requireNotNull(it.readLine()))
+            row
+        }
+        write(summary,legacy)
+        return summary
     }
     // One atomic record. Listing history only reads the first line.
     @Synchronized fun index():List<JSONObject> = folder.listFiles().orEmpty()
         .map { it.name.removeSuffix(".bak") }.distinct().filter { it.endsWith(".log") }
         .mapNotNull { head(it.removeSuffix(".log")) }
         .sortedByDescending { it.optLong("date") }
-    @Synchronized fun get(id:String):JSONObject = file(id).openRead().bufferedReader().use {
-        it.readLine()
-        JSONObject(it.readLine() ?: error("Sesi sudah dihapus."))
+    @Synchronized fun get(id:String):JSONObject {
+        require(head(id)?.optBoolean("deleted")==false)
+        return file(id).openRead().bufferedReader().use {
+            it.readLine()
+            JSONObject(DeviceVault.decrypt("sessions:$id",requireNotNull(it.readLine())))
+        }
     }
     @Synchronized private fun write(head:JSONObject, body:JSONObject?=null) {
         val f=file(head.s("id"))
         val stream=f.startWrite()
         try {
-            stream.write((head.toString()+"\n").toByteArray())
-            body?.let { stream.write(it.toString().toByteArray()) }
+            val id=head.s("id")
+            stream.write(("v1."+DeviceVault.encrypt("history:$id",head.toString())+"\n").toByteArray())
+            body?.let { stream.write(DeviceVault.encrypt("sessions:$id",it.toString()).toByteArray()) }
             f.finishWrite(stream)
         } catch(e:Exception) { f.failWrite(stream); throw e }
     }
@@ -50,7 +64,12 @@ internal class Journal(context:Context) {
         val date=if(remote) w.data.getLong("date") else old?.optLong("date") ?: updated
         require(date in 1..updated && updated<=8640000000000000L)
         write(JSONObject(w.summary.toString()).put("updated",updated).put("date",date),
-            JSONObject(w.data,fields).put("updated",updated).put("date",date))
+            JSONObject(w.data,sessionFields).put("updated",updated).put("date",date))
+    }
+    @Synchronized fun restore(w:Workout):Boolean {
+        if(head(w.data.s("id"))!=null)return false
+        save(w,true)
+        return true
     }
     @Synchronized fun delete(id:String,connected:Boolean) {
         if (connected && id!="sample") write(json("id" to id,"deleted" to true))
@@ -80,9 +99,9 @@ internal class Journal(context:Context) {
                 b?.optBoolean("deleted")==true -> if(a!=null && !a.optBoolean("deleted")) delete(id,true)
                 a?.optBoolean("deleted")==true -> request("/$id","DELETE",null)
                 b==null || (a!=null && a.getLong("updated")>b.getLong("updated")) ->
-                    request("/$id","PUT",JSONObject(get(id),fields))
+                    request("/$id","PUT",JSONObject(get(id),sessionFields))
                 a==null || a.getLong("updated")<b.getLong("updated") -> {
-                    val data=JSONObject(request("/$id","GET",null),fields)
+                    val data=JSONObject(request("/$id","GET",null),sessionFields)
                     if(cancelled()) return
                     require(data.s("id")==id && data.getLong("updated")==b.getLong("updated"))
                     require(!data.has("model") || data.s("model") in models)
@@ -141,7 +160,7 @@ internal class Connection(server:String,private val token:String) {
                 while(true) {
                     val n=input.read(block)
                     if(n<0) break
-                    check(buf.size()+n<=8*1024*1024 && !cancelled)
+                    check(buf.size()+n<=16*1024*1024 && !cancelled)
                     buf.write(block,0,n)
                 }
             }

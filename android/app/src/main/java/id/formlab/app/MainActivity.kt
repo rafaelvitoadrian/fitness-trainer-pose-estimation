@@ -22,8 +22,9 @@ import kotlin.math.ceil
 
 class MainActivity : ComponentActivity() {
     private val worker=Executors.newSingleThreadExecutor()
-    private val journal by lazy { Journal(this) }
-    internal val prefs by lazy { getSharedPreferences("studio",MODE_PRIVATE) }
+    internal val journal by lazy { Journal(this) }
+    internal val prefs by lazy { PrivateSettings(getSharedPreferences("studio",MODE_PRIVATE)) }
+    internal var dark by mutableStateOf(false)
     internal var active by mutableStateOf<CameraSession?>(null)
     internal var workout by mutableStateOf<Workout?>(null)
     internal var history by mutableStateOf(emptyList<JSONObject>())
@@ -116,7 +117,7 @@ class MainActivity : ComponentActivity() {
             try { action() }
             catch(e:CancellationException) { throw e }
             catch(e:Exception) {
-                android.util.Log.e("Formlab",label,e)
+                android.util.Log.e("Formlab","Operasi lokal gagal.")
                 toast("Tidak berhasil. Periksa berkas, format media, dan ruang penyimpanan.")
             } finally { if(task==coroutineContext[Job]) progress=null }
         }
@@ -307,9 +308,48 @@ class MainActivity : ComponentActivity() {
             .setType(when(type) { "gif"->"image/gif"; "csv"->"text/csv"; "pdf"->"application/pdf"; else->"video/$type" })
             .putExtra(android.content.Intent.EXTRA_TITLE,"Formlab.$type"))
     }
+    private var restorePass:String?=null
+    private val restoreFile=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        val pass=restorePass
+        restorePass=null
+        if(pass!=null && uri!=null && !connected)runTask("Memulihkan cadangan…"){
+            try {
+                val count=withContext(Dispatchers.IO){
+                    requireNotNull(contentResolver.openInputStream(uri)).use {Backup.restore(it,pass,journal,prefs)}
+                }
+                toast("Dipulihkan · $count sesi baru.")
+            }catch(e:CancellationException){throw e}
+            catch(_:Exception){toast("Periksa kata sandi, berkas dan ruang penyimpanan.")}
+            finally {programVersion++;refresh()}
+        }
+    }
+    internal fun backup(pass:String,restore:Boolean){
+        if(restore){
+            restorePass=pass
+            restoreFile.launch(arrayOf("*/*"))
+        } else document("Formlab.flb","application/octet-stream"){Backup.create(pass,journal,prefs)}
+    }
+    internal fun exportDiagnostics()=document("Formlab-diagnostik.json","application/json"){
+        require(prefs.getBoolean("diagnostics",false))
+        json("platform" to "android","failures" to prefs.getInt("crashes",0)).toString().toByteArray()
+    }
+    private fun document(filename:String,type:String,bytes:()->ByteArray){
+        saveTask={uri-> runTask("Menyimpan berkas…"){
+            withContext(Dispatchers.IO){
+                val data=bytes()
+                requireNotNull(contentResolver.openOutputStream(uri,"wt")).use{ it.write(data) }
+            }
+            toast("Berkas tersimpan.")
+        }}
+        create.launch(android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType(type)
+            .putExtra(android.content.Intent.EXTRA_TITLE,filename))
+    }
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         recordings.listFiles()?.forEach {it.delete()}
+        Diagnostics.install(prefs)
+        dark=prefs.getBoolean("dark",false)
         connected=prefs.contains("server")
         profile=prefs.getString("name","Atlet")!!
         calibrate=prefs.getBoolean("calibrate",true)

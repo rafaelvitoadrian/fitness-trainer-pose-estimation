@@ -28,12 +28,17 @@ import kotlinx.coroutines.launch
 
 internal val Ink=Color(0xff14231e)
 internal val Lime=Color(0xffc1fa50)
-internal val Green=Color(0xff3e660c)
-internal val Mist=Color(0xfff5f6f3)
-internal val Muted=Color(0xff52625b)
-internal val colors=lightColorScheme(primary=Green,onPrimary=Color.White,surface=Color.White,
-    onSurface=Ink,background=Mist,onBackground=Ink,surfaceVariant=Mist,onSurfaceVariant=Muted,
+internal val Green @Composable get()=MaterialTheme.colorScheme.primary
+internal val Mist @Composable get()=MaterialTheme.colorScheme.background
+internal val Muted @Composable get()=MaterialTheme.colorScheme.onSurfaceVariant
+internal val colors=lightColorScheme(primary=Color(0xff3e660c),onPrimary=Color.White,surface=Color.White,
+    onSurface=Ink,background=Color(0xfff5f6f3),onBackground=Ink,surfaceVariant=Color(0xfff5f6f3),onSurfaceVariant=Color(0xff52625b),
     surfaceContainerHigh=Color.White,outlineVariant=Color(0xffdfe5df))
+
+private val night=darkColorScheme(primary=Lime,onPrimary=Ink,onSurface=Color(0xffedf5ee),
+    background=Color(0xff0e1714),onBackground=Color(0xffedf5ee),surface=Color(0xff1c2b25),
+    surfaceVariant=Color(0xff293c32),onSurfaceVariant=Color(0xffb8c9bf),
+    surfaceContainerHigh=Color(0xff25372e),outlineVariant=Color(0xff455c50))
 
 @Composable internal fun Title(text:String) = Text(text,fontWeight=FontWeight.Bold,fontSize=22.sp,lineHeight=28.sp,
     modifier=Modifier.semantics { heading() })
@@ -50,7 +55,7 @@ internal val colors=lightColorScheme(primary=Green,onPrimary=Color.White,surface
         horizontalArrangement=Arrangement.spacedBy(8.dp),content=content)
 }
 @Composable internal fun Section(content:@Composable ColumnScope.()->Unit) {
-    Column(Modifier.fillMaxWidth().background(Color.White,RoundedCornerShape(18.dp)).padding(16.dp),
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface,RoundedCornerShape(18.dp)).padding(16.dp),
         verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
 }
 @Composable internal fun Choices(names:List<String>,selected:Int,select:(Int)->Unit) {
@@ -71,10 +76,11 @@ internal val colors=lightColorScheme(primary=Green,onPrimary=Color.White,surface
     val w=a.workout
     SideEffect {
         val bars=androidx.core.view.WindowCompat.getInsetsController(a.window,a.window.decorView)
-        bars.isAppearanceLightStatusBars=camera==null && !a.fullscreen
+        bars.isAppearanceLightStatusBars=camera==null && !a.fullscreen && !a.dark
         bars.isAppearanceLightNavigationBars=bars.isAppearanceLightStatusBars
     }
-    MaterialTheme(colorScheme=colors) {
+    MaterialTheme(colorScheme=if(a.dark)night else colors) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface){
         Box(Modifier.fillMaxSize().background(if(camera!=null || a.fullscreen) Ink else Mist).safeDrawingPadding(),
             contentAlignment=Alignment.TopCenter) {
             when {
@@ -121,6 +127,7 @@ internal val colors=lightColorScheme(primary=Green,onPrimary=Color.White,surface
             }
         }
     }
+    }
 }
 
 @Composable private fun Studio(a:MainActivity,w:Workout) {
@@ -157,7 +164,7 @@ internal val colors=lightColorScheme(primary=Green,onPrimary=Color.White,surface
             Section {
                 Line {
                     TextButton(onClick={a.open("Jenis latihan")},modifier=Modifier.weight(1f),contentPadding=PaddingValues(0.dp)) {
-                        Text(w.rule.s("Name")+"  ▾",fontWeight=FontWeight.Bold,fontSize=17.sp,color=Ink)
+                        Text(w.rule.s("Name")+"  ▾",fontWeight=FontWeight.Bold,fontSize=17.sp,color=MaterialTheme.colorScheme.onSurface)
                     }
                     TextButton(onClick=a::save){Text("Simpan")}
                 }
@@ -219,11 +226,12 @@ internal val colors=lightColorScheme(primary=Green,onPrimary=Color.White,surface
 @Composable internal fun Score(w:Workout) {
     val r=w.report
     val value=r.i("Score")
+    val ring=Mist
     Line {
         Box(Modifier.size(96.dp),contentAlignment=Alignment.Center) {
             Canvas(Modifier.fillMaxSize().padding(5.dp)) {
                 val line=Stroke(7.dp.toPx(),cap=StrokeCap.Round)
-                drawCircle(Mist,style=line)
+                drawCircle(ring,style=line)
                 drawArc(Color(0xff92cf32),-90f,value*3.6f,false,style=line)
             }
             Text(r.scoreText(),fontSize=32.sp,fontWeight=FontWeight.Bold)
@@ -256,14 +264,16 @@ internal val colors=lightColorScheme(primary=Green,onPrimary=Color.White,surface
         Box(Modifier.weight(1f)){Choices(listOf("Siku","Lutut","Badan"),metric){metric=it}}
         Text(nums[w.index(a.cursor)].toDouble().degree(),fontWeight=FontWeight.Bold)
     }
+    val trace=Green
+    val cursor=MaterialTheme.colorScheme.onSurface
     Canvas(Modifier.fillMaxWidth().height(75.dp).pointerInput(w){
         detectTapGestures { a.playing=false; a.chosen=-1; a.cursor=w.duration*it.x/size.width }
     }) {
         val step=size.width/max(1,nums.lastIndex)
         fun pt(i:Int)=Offset(step*i,size.height*(1-nums[i]/180))
-        for(i in 1..nums.lastIndex) if(nums[i]>=0 && nums[i-1]>=0) drawLine(Green,pt(i-1),pt(i),1.5.dp.toPx())
+        for(i in 1..nums.lastIndex) if(nums[i]>=0 && nums[i-1]>=0) drawLine(trace,pt(i-1),pt(i),1.5.dp.toPx())
         val cur=pt(w.index(a.cursor))
-        drawLine(Ink,Offset(cur.x,0f),Offset(cur.x,size.height),2.dp.toPx())
-        if(nums[w.index(a.cursor)]>=0) drawCircle(Ink,4.dp.toPx(),cur)
+        drawLine(cursor,Offset(cur.x,0f),Offset(cur.x,size.height),2.dp.toPx())
+        if(nums[w.index(a.cursor)]>=0) drawCircle(cursor,4.dp.toPx(),cur)
     }
 }

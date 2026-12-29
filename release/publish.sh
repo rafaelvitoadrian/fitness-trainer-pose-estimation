@@ -19,7 +19,7 @@ cat > ../notes.md <<NOTES
 
 Pasang di atas versi 1.3.x, 1.4.x atau 1.5.x tanpa menghapus aplikasi. Jika masih di 1.2, sinkronkan ke server pribadi dan cek riwayat melalui web **sebelum** memperbarui. Penyimpanan WebView lama tidak dapat dibaca langsung oleh aplikasi native.
 
-**Sprint 9** mencakup pelatih pribadi berbasis riwayat, catatan ukuran tubuh lokal, sinkronisasi program opsional dengan penanganan konflik, serta jeda antarset bersuara. [AAB](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Formlab-$version-play.aab) untuk uji internal Google Play. Gunakan APK untuk instalasi langsung. [Status dan validasi](https://github.com/$GITHUB_REPOSITORY/blob/$tag/release/Play.md).
+**Sprint 10 dan 11** membawa kalibrasi proporsi dan visibilitas sendi, kamera 3–10 menit, mode gelap, penyimpanan terenkripsi dan cadangan .flb antara Android dan web. Tutup tab versi lama sebelum membuka pembaruan. Lihat [privasi](https://github.com/$GITHUB_REPOSITORY/blob/$tag/release/Privacy.md). [AAB](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Formlab-$version-play.aab) untuk uji internal Google Play. Gunakan APK untuk instalasi langsung. [Status dan validasi](https://github.com/$GITHUB_REPOSITORY/blob/$tag/release/Play.md).
 
 Lite, Full dan Heavy tersedia offline. Di web, tunggu **Siap offline** saat pertama terhubung. Perbarui Caddyfile agar cache dan suara dapat diakses. Paket server berisi Docker Compose untuk Linux AMD64 dan ARM64. [Panduan](https://github.com/$GITHUB_REPOSITORY/blob/$tag/deploy/README.md) · [Hasil CI](https://github.com/$GITHUB_REPOSITORY/actions/runs/$CI_RUN) · [Verifikasi APK](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
 

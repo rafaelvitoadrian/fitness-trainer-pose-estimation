@@ -70,6 +70,7 @@ jobs:
           node web/check.mjs
           node web/training-test.mjs
           node web/personal-test.mjs
+          node web/backup-test.mjs
           node web/rest-test.mjs
           node web/android-parity.mjs
           for model in lite full heavy; do MODEL=$model node web/live-test.mjs; done

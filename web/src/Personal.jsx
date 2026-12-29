@@ -1,3 +1,4 @@
+import { vault } from "./vault.js";
 import React, { useState, useEffect } from "react";
 import { settings } from "./sync";
 import { planLink, setLink, planKey } from "./program";
@@ -42,7 +43,7 @@ export function ProgramSync({ run, status }) {
           {conflict ? (
             <div className="plan-conflict">
               {[
-                ["Perangkat", JSON.parse(localStorage.getItem(planKey))],
+                ["Perangkat", JSON.parse(vault.getItem(planKey))],
                 ["Server", conflict.plan],
               ].map(([source, p], i) => (
                 <div key={source}>
@@ -66,7 +67,7 @@ export function ProgramSync({ run, status }) {
                   <button
                     className="white"
                     disabled={status.busy}
-                    onClick={() => {
+                    onClick={async () => {
                       if (
                         !confirm(
                           "Gunakan jadwal " +
@@ -75,8 +76,8 @@ export function ProgramSync({ run, status }) {
                         )
                       )
                         return;
-                      if (i) localStorage.setItem(planKey, JSON.stringify(p));
-                      setLink({
+                      if (i) await vault.setItem(planKey, JSON.stringify(p));
+                      await setLink({
                         revision: conflict.revision,
                         saved: i ? JSON.stringify(p) : null,
                       });
@@ -145,7 +146,7 @@ const label = (d) =>
 export function BodyLog({ today, Modal }) {
   const [log, set] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(bodyKey) || "{}");
+      return JSON.parse(vault.getItem(bodyKey) || "{}");
     } catch {
       return {};
     }
@@ -154,9 +155,9 @@ export function BodyLog({ today, Modal }) {
     [error, fail] = useState(""),
     [all, expand] = useState(false);
   const dates = Object.keys(log).sort().reverse();
-  function save(next) {
+  async function save(next) {
     try {
-      localStorage.setItem(bodyKey, JSON.stringify(next));
+      await vault.setItem(bodyKey, JSON.stringify(next));
       set(next);
       select(null);
       fail("");

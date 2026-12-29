@@ -80,6 +80,7 @@ internal fun CameraScreen(camera: CameraSession) {
                     if(stats.remaining>0){
                         Text("Istirahat · "+stats.remaining+" dtk",color=gym.primary,fontSize=20.sp,fontWeight=FontWeight.Bold)
                     } else Text(stats.hint,Modifier.semantics { liveRegion=LiveRegionMode.Polite },color=tint)
+                    if(stats.remaining==0)Text("Visibilitas sendi · "+stats.visibility+"%",color=gym.onSurfaceVariant,fontSize=13.sp)
                     if(stats.detected.isNotEmpty())Text("Mirip "+stats.detected)
                     if(stats.metrics.isNotEmpty())Text(stats.metrics,fontSize=12.sp,color=gym.onSurfaceVariant)
                 }

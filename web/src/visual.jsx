@@ -33,7 +33,7 @@ export default function Visual({ p, ratio }) {
   }, []);
   return (
     <>
-      <div ref={ref} />
+      <div className="angle-guide" ref={ref} />
       <p>
         Sudut sendi diukur dari tiga titik. Kemiringan punggung memakai garis
         bahu–pinggul terhadap vertikal. Putar titik pose di bawah untuk melihat

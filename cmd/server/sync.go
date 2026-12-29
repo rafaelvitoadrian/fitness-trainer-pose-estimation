@@ -44,7 +44,7 @@ func (s workout) valid() bool {
 		return false
 	}
 	if s.Deleted || s.Date <= 0 || s.Updated < s.Date || s.Updated > 8640000000000000 ||
-		s.Duration < 0 || s.Duration > 181 || s.Width < 1 || s.Width > 32768 ||
+		s.Duration < 0 || s.Duration > 601 || s.Width < 1 || s.Width > 32768 ||
 		s.Sets < 0 || s.Sets > 10 || s.Goal < 0 || s.Goal > 150 ||
 		s.Kg < 0 || s.Kg > 1500 || s.CM < 0 || s.CM > 10000 || len(s.Marks) > 4 || s.Frames == nil {
 		return false
@@ -165,7 +165,7 @@ func (j *journal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var s workout
 	if id != "" && r.Method == http.MethodPut {
-		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20))
+		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<20))
 		d.DisallowUnknownFields()
 		if d.Decode(&s) != nil || d.Decode(&struct{}{}) != io.EOF || s.ID != id || !s.valid() {
 			http.Error(w, "invalid session", 400)

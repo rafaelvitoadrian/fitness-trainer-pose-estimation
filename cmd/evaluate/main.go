@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sort"
 )
 
 type Clip struct {
@@ -15,16 +16,19 @@ type Clip struct {
 	Ratio          float64
 	Count          int
 	Score          *float64
+	Ends           []float64
 }
 type Metrics struct {
-	Clips, Missing, Pairs   int
-	Recognized, Uncertain   int
-	RecognitionFraction     float64
-	Unit                    string
-	CountMAE, ExactFraction float64
-	ScoreMAE                *float64
-	GradeAgreement          *float64
-	CountBias               float64
+	Clips, Missing, Pairs                                  int
+	Recognized, Uncertain                                  int
+	RecognitionFraction                                    float64
+	Unit                                                   string
+	CountMAE, ExactFraction                                float64
+	ScoreMAE                                               *float64
+	GradeAgreement                                         *float64
+	CountBias                                              float64
+	TimedClips, TruePositive, FalsePositive, FalseNegative int
+	Precision, Recall                                      *float64
 }
 
 func run(path string) (map[string]*Metrics, error) {
@@ -58,6 +62,17 @@ func run(path string) (map[string]*Metrics, error) {
 			m = &Metrics{Unit: r.Unit}
 			results[clip.Exercise] = m
 		}
+		if clip.Ends != nil {
+			if len(clip.Ends) != clip.Count || len(frames) == 0 {
+				return nil, fmt.Errorf("time labels for %s", clip.File)
+			}
+			for i, end := range clip.Ends {
+				if end < 0 || end > frames[len(frames)-1].T+.25 || i > 0 && end < clip.Ends[i-1] {
+					return nil, fmt.Errorf("out of order or out of range: %s", clip.File)
+				}
+			}
+			m.match(r.Reps, clip.Ends)
+		}
 		m.Clips++
 		if r.Detected == clip.Exercise {
 			m.Recognized++
@@ -84,6 +99,8 @@ func run(path string) (map[string]*Metrics, error) {
 		}
 	}
 	for _, m := range results {
+		m.Precision = fraction(m.TruePositive, m.TruePositive+m.FalsePositive)
+		m.Recall = fraction(m.TruePositive, m.TruePositive+m.FalseNegative)
 		m.RecognitionFraction = float64(m.Recognized) / float64(m.Clips)
 		m.CountMAE /= float64(m.Clips)
 		m.CountBias /= float64(m.Clips)
@@ -100,10 +117,57 @@ func main() {
 		fmt.Fprintln(os.Stderr, "go run ./cmd/evaluate labels.json")
 		os.Exit(2)
 	}
+	if os.Args[1] == "--template" {
+		var rows []map[string]any
+		for _, rule := range pose.Rules {
+			for _, kind := range []string{"movement", "negative"} {
+				rows = append(rows, map[string]any{"exercise": rule.ID, "video": rule.ID + "-" + kind + ".mp4", "coach": "", "angle": "", "consent": false, "count": nil, "ends": []float64{}, "score": nil})
+			}
+		}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(rows); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	results, e := run(os.Args[1])
 	if e != nil {
 		fmt.Fprintln(os.Stderr, e)
 		os.Exit(1)
 	}
 	json.NewEncoder(os.Stdout).Encode(results)
+}
+
+func fraction(n, d int) *float64 {
+	if d == 0 {
+		return nil
+	}
+	v := float64(n) / float64(d)
+	return &v
+}
+
+// Match chronological end events once within a fixed half-second window.
+// For holds, the ground truth has one event per completed second.
+func (m *Metrics) match(reps []pose.Rep, ends []float64) {
+	predicted := make([]float64, len(reps))
+	for i, r := range reps {
+		predicted[i] = r.End
+	}
+	sort.Float64s(predicted)
+	hit, j := 0, 0
+	for _, p := range predicted {
+		for j < len(ends) && ends[j] < p-.5 {
+			j++
+		}
+		if j < len(ends) && ends[j] <= p+.5 {
+			hit++
+			j++
+		}
+	}
+	m.TimedClips++
+	m.TruePositive += hit
+	m.FalsePositive += len(reps) - hit
+	m.FalseNegative += len(ends) - hit
 }

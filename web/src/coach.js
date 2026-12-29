@@ -82,3 +82,8 @@ export function meter() {
     return summary;
   };
 }
+
+export function cameraLimit(sets, goal, hold, rest) {
+  const budget = sets * (goal * (hold ? 1 : 4) + 15) + (sets - 1) * rest;
+  return Math.min(10, Math.max(3, Math.ceil(budget / 60))) * 60;
+}

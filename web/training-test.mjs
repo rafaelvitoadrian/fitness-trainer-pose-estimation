@@ -164,6 +164,7 @@ try {
   await monday();
   await click("Ubah latihan");
   await click("Gunakan susunan otomatis");
+  await p.locator("dialog").waitFor({state:"hidden"});
   assert.equal(await p.locator(".train-move").count(), 3);
   assert.deepEqual(errors, []);
   console.log(

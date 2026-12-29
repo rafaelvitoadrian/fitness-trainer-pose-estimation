@@ -1,23 +1,25 @@
+import { vault } from "./vault.js";
 export const planKey = "formlab-plan-v1";
 export const linkKey = "formlab-plan-link";
-export const planLink = () =>
-  JSON.parse(localStorage.getItem(linkKey) || "null");
-export function setLink(value) {
-  if (value) localStorage.setItem(linkKey, JSON.stringify(value));
-  else localStorage.removeItem(linkKey);
+export const planLink = () => JSON.parse(vault.getItem(linkKey) || "null");
+export async function setLink(value) {
+  const saved = value
+    ? vault.setItem(linkKey, JSON.stringify(value))
+    : vault.removeItem(linkKey);
   window.dispatchEvent(new Event("formlab-plan"));
+  await saved;
 }
 const canonical = (p) =>
   p && JSON.stringify([p.level, p.focus, [...p.days].sort(), p.custom || {}]);
 export async function syncProgram(request, signal) {
-  const start = localStorage.getItem(linkKey);
+  const start = vault.getItem(linkKey);
   if (!start) return;
   const state = JSON.parse(start),
-    snapshot = localStorage.getItem(planKey);
+    snapshot = vault.getItem(planKey);
   const current = () =>
     !signal.aborted &&
-    localStorage.getItem(linkKey) === start &&
-    localStorage.getItem(planKey) === snapshot;
+    vault.getItem(linkKey) === start &&
+    vault.getItem(planKey) === snapshot;
   const remote = await request("/plan");
   if (!current()) return;
   const { plan, revision } = remote;
@@ -38,14 +40,14 @@ export async function syncProgram(request, signal) {
   if (plan && canonical(plan) === canonical(snapshot && JSON.parse(snapshot))) {
     // Identical plans can have different weekday selection order.
   } else if (plan && (!snapshot || state.saved === snapshot)) {
-    localStorage.setItem(planKey, JSON.stringify(plan));
+    await vault.setItem(planKey, JSON.stringify(plan));
   } else if (snapshot && (!plan || revision === state.revision)) {
     await request("/plan", "PUT", { revision, plan: JSON.parse(snapshot) });
     if (!current()) return;
     next++;
   } else if (snapshot && plan) {
-    setLink({ ...state, conflict: remote });
+    await setLink({ ...state, conflict: remote });
     return;
   }
-  setLink({ revision: next, saved: localStorage.getItem(planKey) });
+  await setLink({ revision: next, saved: vault.getItem(planKey) });
 }

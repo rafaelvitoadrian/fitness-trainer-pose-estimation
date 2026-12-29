@@ -33,8 +33,13 @@ internal data class LiveStats(
     val detected:String="",
     val remaining:Int=0,
     val resumed:Boolean=false,
-    val metrics:String=""
+    val metrics:String="",val visibility:Int=0
 )
+
+internal fun cameraLimit(sets:Int,goal:Int,hold:Boolean,rest:Int):Int {
+    val budget=sets*(goal*(if(hold)1 else 4)+15)+(sets-1)*rest
+    return ((budget+59)/60).coerceIn(3,10)*60
+}
 
 internal class CameraSession(
     private val host: ComponentActivity,
@@ -57,6 +62,11 @@ internal class CameraSession(
     val hold = config.getBoolean("hold")
     val goal = config.getInt("goal")
     val sets = config.getInt("sets")
+    private val limitMs=cameraLimit(sets,goal,hold,config.i("rest"))*1000L
+    private val power=host.getSystemService(android.os.PowerManager::class.java)
+    private var nextCheck=0L
+    private var hot=false
+    private var paused=false
     val preview = PreviewView(host).apply {
         implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         scaleType = PreviewView.ScaleType.FIT_CENTER
@@ -141,7 +151,7 @@ internal class CameraSession(
             catch (_: Exception) { main.execute { stop("Pelacakan gagal. Coba model Lite.") } }
             finally { image.close() }
         }
-        handler.postDelayed({ stop() },180000)
+        handler.postDelayed({ stop() },limitMs)
     }
 
     @SuppressLint("MissingPermission")
@@ -165,13 +175,22 @@ internal class CameraSession(
         val stamp = image.imageInfo.timestamp / 1000000L
         if (origin < 0) origin = stamp
         val ms = stamp-origin
-        if (ms - previous < 95 || ms >= 180000) return
+        if (ms >= limitMs) return
+        if(ms>=nextCheck && android.os.Build.VERSION.SDK_INT>=29){
+            nextCheck=ms+5000
+            hot=(power?.currentThermalStatus ?: 0)>=android.os.PowerManager.THERMAL_STATUS_MODERATE
+        }
+        val resting=workout.resting(ms/1000.0)
+        val interval=when { resting && paused->450; hot->160; else->95 }
+        if (ms - previous < interval) return
         previous = ms
-        val bitmap = image.upright()
-        val width = bitmap.width
-        val height = bitmap.height
+        paused=resting
         val startNs=System.nanoTime()
-        val points = if(workout.resting(ms/1000.0))JSONArray() else requireNotNull(engine).detect(bitmap,ms)
+        // LiveWorkout already has the stream dimensions during a break.
+        val bitmap=if(resting)null else image.upright()
+        val width=bitmap?.width ?: image.width
+        val height=bitmap?.height ?: image.height
+        val points=if(bitmap==null)JSONArray() else requireNotNull(engine).detect(bitmap,ms)
         val latency=(System.nanoTime()-startNs)/1000000.0
         probe?.let { test->
             val choice=test.record(latency)

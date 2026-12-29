@@ -101,7 +101,7 @@ internal fun trainingRows(history:List<JSONObject>,zone:ZoneId=ZoneId.systemDefa
                 planned->if(compact)Color(0xffecf4e7) else Color(0xff2b4139)
                 else->Color.Transparent
             }
-            val color=if(compact==on)Color.White else Ink
+            val color=if(compact && !on && !planned) MaterialTheme.colorScheme.onSurface else if(compact==on)Color.White else Ink
             val today=date==r.s("Today")
             Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(bg)
                 .then(if(today) Modifier.border(1.dp,Green,RoundedCornerShape(10.dp)) else Modifier)
@@ -204,7 +204,7 @@ internal fun trainingRows(history:List<JSONObject>,zone:ZoneId=ZoneId.systemDefa
                 val on=i in days
                 Box(Modifier.weight(1f).heightIn(min=48.dp).clip(RoundedCornerShape(8.dp)).background(if(on)Lime else Mist)
                     .clickable {days=if(on) days-i else days+i}.semantics{this.selected=on},contentAlignment=Alignment.Center){
-                    Text(d.s("Label"),fontSize=12.sp)
+                    Text(d.s("Label"),fontSize=12.sp,color=if(on)Ink else MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -257,7 +257,7 @@ internal fun trainingRows(history:List<JSONObject>,zone:ZoneId=ZoneId.systemDefa
         Exercise(r.s("Exercise"),select=choose)
         val c=r.getJSONObject("Coach")
         val learned=c.optBoolean("Learned")
-        Column(Modifier.fillMaxWidth().background(Color(0xffeff7e3),shape).padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant,shape).padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Note("Pelatih pribadi · "+if(learned)c.s("Samples")+" sesi terakhir" else "Panduan gerakan")
             Text(c.s("Focus")+if(learned)" · "+c.s("Mean")+"/100" else "",fontWeight=FontWeight.Bold,fontSize=18.sp)
             Text(c.s("Advice"))
@@ -305,7 +305,7 @@ internal fun trainingRows(history:List<JSONObject>,zone:ZoneId=ZoneId.systemDefa
             val won=b.optBoolean("Earned")
             Line{
                 Box(Modifier.size(38.dp).background(if(won)Lime else Mist,shape),contentAlignment=Alignment.Center){
-                    Text(if(won)"✓" else "○",fontWeight=FontWeight.Bold,fontSize=20.sp)
+                    Text(if(won)"✓" else "○",color=if(won)Ink else MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.Bold,fontSize=20.sp)
                 }
                 Column{
                     Text(b.s("Title"),fontWeight=FontWeight.Bold)
@@ -325,7 +325,7 @@ internal fun trainingRows(history:List<JSONObject>,zone:ZoneId=ZoneId.systemDefa
         for((i,s) in listOf(name,prev,now,delta).withIndex()){
             Text(s,Modifier.weight(when(i){0->2f;3->1.25f;else->1f}),
                 fontSize=14.sp,fontWeight=if(header||i==2)FontWeight.Bold else FontWeight.Normal,
-                textAlign=if(i==0) TextAlign.Start else TextAlign.End,color=if(s.startsWith("+")) Green else Ink)
+                textAlign=if(i==0) TextAlign.Start else TextAlign.End,color=if(s.startsWith("+")) Green else MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -431,7 +431,7 @@ internal fun bodyEntry(input:Map<String,String>):JSONObject {
 }
 
 @Composable private fun BodyLog(a:MainActivity,today:String){
-    var log by remember{mutableStateOf(JSONObject(a.prefs.getString(bodyKey,"{}")!!))}
+    var log by remember(a.programVersion){mutableStateOf(JSONObject(a.prefs.getString(bodyKey,"{}")!!))}
     var date by remember{mutableStateOf("")}
     var open by remember{mutableStateOf(false)}
     val dates=log.keys().asSequence().sortedDescending().toList()

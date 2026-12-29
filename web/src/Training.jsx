@@ -1,3 +1,4 @@
+import { vault } from "./vault.js";
 import React, { useState, useMemo, useEffect } from "react";
 import {
   ArrowUpRight,
@@ -30,7 +31,7 @@ const dateLabel = (s) =>
   });
 function saved() {
   try {
-    const plan = JSON.parse(localStorage.getItem(key));
+    const plan = JSON.parse(vault.getItem(key));
     if (
       focus[plan?.focus] &&
       level[plan.level] &&
@@ -85,11 +86,11 @@ function Schedule({
   const ids = r.Targets?.map((t) => t.ID) || [];
   const custom = plan.custom[weekday];
   const name = (id) => rules.find((m) => m.ID === id)?.Name;
-  const saveChoices = (useDefault) => {
+  const saveChoices = async (useDefault) => {
     const changed = { ...plan.custom };
     if (useDefault) delete changed[weekday];
     else changed[weekday] = choices;
-    if (save({ ...plan, custom: changed })) setChoices(null);
+    if (await save({ ...plan, custom: changed })) setChoices(null);
   };
   return (
     <>
@@ -285,7 +286,7 @@ function Schedule({
           <button
             disabled={!edit.days.length}
             className="green full"
-            onClick={() => save(edit) && setEdit(null)}
+            onClick={async () => (await save(edit)) && setEdit(null)}
           >
             Simpan program
           </button>
@@ -632,9 +633,9 @@ export function Training({
       toast("Sesi tidak tersedia.");
     }
   };
-  function save(p) {
+  async function save(p) {
     try {
-      localStorage.setItem(key, JSON.stringify(p));
+      await vault.setItem(key, JSON.stringify(p));
       update(p);
       if (planLink()) run();
       return true;

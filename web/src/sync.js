@@ -1,10 +1,10 @@
+import { vault } from "./vault.js";
 import { syncProgram, setLink } from "./program";
 import { store } from "./core";
 
 const configKey = "formlab-sync-v1";
 const idPattern = /^\d{1,10}(-\d{1,10}){3}$/;
-export const settings = () =>
-  JSON.parse(localStorage.getItem(configKey) || "null");
+export const settings = () => JSON.parse(vault.getItem(configKey) || "null");
 export const android =
   location.origin === "https://appassets.androidplatform.net";
 
@@ -35,7 +35,7 @@ export function connection(server, key) {
 
 // Only pose data and workout settings cross the network. Never include media,
 // local filenames, the display name, or cached scores in an outgoing request.
-function payload({
+export function payload({
   id,
   updated,
   date,
@@ -113,12 +113,18 @@ async function reconcile(cfg, signal, connected) {
     if (
       !idPattern.test(id) ||
       rev?.id !== id ||
-      !Number.isSafeInteger(rev.updated)
+      !Number.isSafeInteger(rev.updated) ||
+      rev.updated < 0 ||
+      rev.updated > 8640000000000000 ||
+      (!rev.deleted && !rev.updated) ||
+      (rev.deleted !== undefined && typeof rev.deleted !== "boolean")
     )
       throw Error("Indeks sesi tidak valid.");
   }
   signal.throwIfAborted();
-  localStorage.setItem(configKey, JSON.stringify(cfg));
+  if (JSON.stringify(cfg) !== vault.getItem(configKey))
+    await vault.setItem(configKey, JSON.stringify(cfg));
+  signal.throwIfAborted();
   connected();
   const local = new Map(
     (await store("getAll")).filter((s) => !s.example).map((s) => [s.id, s]),
@@ -144,6 +150,12 @@ async function reconcile(cfg, signal, connected) {
           s.id !== id ||
           !Number.isSafeInteger(s.date) ||
           !Number.isSafeInteger(s.updated) ||
+          s.updated !== there.updated ||
+          s.date <= 0 ||
+          s.date > s.updated ||
+          s.duration < 0 ||
+          s.duration > 601 ||
+          !s.frames?.length ||
           !Array.isArray(s.frames) ||
           !s.width ||
           !Number.isFinite(s.duration) ||
@@ -222,7 +234,7 @@ export function startSync(refresh, status) {
     run,
     disconnect() {
       cancel();
-      localStorage.removeItem(configKey);
+      vault.removeItem(configKey);
       setLink(null);
       status({});
     },

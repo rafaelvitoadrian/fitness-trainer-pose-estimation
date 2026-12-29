@@ -275,4 +275,58 @@ class OfflineTest {
             screenshot("history")
         }
     }
+    @Test fun cameraDurationAndProfile(){
+        assertEquals(180,cameraLimit(1,10,false,15))
+        assertEquals(300,cameraLimit(3,12,false,30))
+        assertEquals(240,cameraLimit(3,45,true,30))
+        assertEquals(600,cameraLimit(10,150,false,60))
+        val sample=Workout.sample(context)
+        val session=LiveWorkout(sample.data.putAll("goal" to 10,"sets" to 3,"model" to "lite"))
+        try {
+            val best=sample.frames.take(30).maxOf {
+                session.push(it.putAll("width" to 920,"height" to 556)).visibility
+            }
+            assertTrue(best in 1..100)
+        }finally{ session.close() }
+    }
+
+    @Test fun privateJournalAndSettingsUpgrade(){
+        val id=sessionId()
+        val w=Workout.sample(context).copyWith("id" to id,"date" to 1,"updated" to 2)
+        val j=Journal(context)
+        val log=File(context.filesDir,"workouts/$id.log")
+        val raw=context.getSharedPreferences("migration",0)
+        try{
+            log.writeText(w.summary.toString()+"\n"+w.data)
+            raw.edit().putString("key","secret-value").putString("name","private-name").commit()
+            val prefs=PrivateSettings(raw)
+            assertEquals("secret-value",prefs.getString("key",null))
+            prefs.edit().putString("server","private-origin").putString("key","different-secret").commit()
+            assertFalse(raw.all.values.any{it.toString().contains("secret") || it.toString().contains("private-")})
+            assertEquals("different-secret",prefs.getString("key",null))
+            assertEquals(19,Workout(j.get(id)).reps.size)
+            assertTrue(log.readText().startsWith("v1."))
+            assertFalse(log.readText().contains("bicep_curl"))
+            val bytes=Backup.create("kata-sandi-uji",j,prefs)
+            j.delete(id,false)
+            assertTrue(Backup.restore(bytes.inputStream(),"kata-sandi-uji",j,prefs)>=1)
+            assertEquals(19,Workout(j.get(id)).reps.size)
+            assertEquals(0,Backup.restore(bytes.inputStream(),"kata-sandi-uji",j,prefs))
+        }finally{j.delete(id,false);raw.edit().clear().commit()}
+    }
+
+    @Test fun restoreWebCryptoAndRejectModifiedBackup(){
+        val bytes=device.context.assets.open("web-backup.flb").use{it.readBytes()}
+        val raw=context.getSharedPreferences("interop",0)
+        val p=PrivateSettings(raw)
+        try{
+            val pass="uji-lintas-perangkat"
+            assertTrue(runCatching{Backup.open("kata-sandi-salah",bytes)}.isFailure)
+            assertEquals(0,Backup.restore(bytes.inputStream(),pass,Journal(context),p))
+            assertEquals(73.5,JSONObject(p.getString(bodyKey,null)!!).getJSONObject("2026-02-18").n("kg"),0.01)
+            assertEquals(2,JSONObject(p.getString(planKey,null)!!).i("focus"))
+            bytes[bytes.lastIndex]=(bytes.last()+1).toByte()
+            assertTrue(runCatching{Backup.open(pass,bytes)}.isFailure)
+        }finally{raw.edit().clear().commit()}
+    }
 }

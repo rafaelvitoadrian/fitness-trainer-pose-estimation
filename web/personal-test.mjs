@@ -1,3 +1,4 @@
+import { readLocal } from "./vault-test-helper.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 const url = process.env.URL,
@@ -51,6 +52,7 @@ async function edit(p, focus) {
   await click(p, "Atur program");
   await p.locator("dialog select").first().selectOption(String(focus));
   await click(p, "Simpan program");
+  await p.locator("dialog").waitFor({ state: "hidden" });
 }
 async function synced(p) {
   await p.waitForFunction(() =>
@@ -67,12 +69,7 @@ try {
   await synced(a);
   assert.equal((await plan()).plan.focus, f);
   const c = await page();
-  assert.equal(
-    await c.evaluate(
-      () => JSON.parse(localStorage.getItem("formlab-plan-v1")).focus,
-    ),
-    f,
-  );
+  assert.equal((await c.evaluate(readLocal, "formlab-plan-v1")).focus, f);
   await c.context().setOffline(true);
   await edit(c, (f + 1) % 3);
   await edit(a, (f + 2) % 3);
@@ -87,9 +84,7 @@ try {
   await click(a, "Sinkronkan sekarang");
   await synced(a);
   assert.equal(
-    await a.evaluate(
-      () => JSON.parse(localStorage.getItem("formlab-plan-v1")).focus,
-    ),
+    (await a.evaluate(readLocal, "formlab-plan-v1")).focus,
     (f + 1) % 3,
   );
   await a.context().setOffline(true);

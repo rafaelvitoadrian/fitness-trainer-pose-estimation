@@ -106,3 +106,11 @@ test("Jeda antarset, lewati, dan set terakhir", () => {
   clock.enter(25, { currentSet: 4, done: true });
   assert.equal(clock.tick(26).remaining, 0);
 });
+
+import { cameraLimit } from "./src/coach.js";
+test("batas kamera adaptif memasukkan durasi jeda", () => {
+  assert.equal(cameraLimit(1, 10, false, 15), 180);
+  assert.equal(cameraLimit(3, 12, false, 30), 300);
+  assert.equal(cameraLimit(3, 45, true, 30), 240);
+  assert.equal(cameraLimit(10, 150, false, 60), 600);
+});

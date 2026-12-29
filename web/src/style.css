@@ -102,7 +102,7 @@ svg.lucide {
   justify-content: space-between;
 }
 header {
-  background: white;
+  background: var(--paper, white);
   border-bottom: 1px solid var(--line);
 }
 header .wrap {
@@ -119,7 +119,7 @@ header .actions {
   width: 39px;
 }
 nav {
-  background: #f2f4f1;
+  background: var(--surface, #f2f4f1);
   border: 1px solid #e9ebe7;
   padding: 4px;
   border-radius: 15px;
@@ -128,12 +128,12 @@ nav {
 nav button {
   height: 37px;
   padding: 0 20px;
-  color: #707672;
+  color: var(--text, #707672);
   font-size: 13px;
 }
 nav button.on {
-  background: white;
-  color: #141a17;
+  background: var(--paper, white);
+  color: var(--text, #141a17);
   box-shadow: 0 2px 5px #1112;
 }
 .avatar {
@@ -195,7 +195,7 @@ em {
   padding: 0 21px;
 }
 .white {
-  background: white;
+  background: var(--paper, white);
   border: 1px solid #dce0da;
 }
 .green {
@@ -218,7 +218,7 @@ em {
 .card,
 .player,
 dialog {
-  background: #fff;
+  background: var(--paper, #fff);
   border-radius: 24px;
   border: 1px solid var(--line);
   box-shadow: 0 3px 6px #1f301608;
@@ -302,7 +302,7 @@ dialog {
   border-radius: 8px;
 }
 .icon {
-  background: #f4f5f2;
+  background: var(--surface, #f4f5f2);
 }
 .tools button[aria-pressed="true"] {
   background: var(--lime);
@@ -433,7 +433,7 @@ dialog {
 }
 .summarybody p {
   margin: 2px 0 0;
-  color: #4b7017;
+  color: var(--hint, #4b7017);
   font-size: 13px;
   font-weight: 750;
 }
@@ -549,14 +549,14 @@ dialog {
 .detail h2 span {
   font: 700 13px Manrope;
   border-radius: 8px;
-  background: #f1f3ee;
+  background: var(--surface, #f1f3ee);
   padding: 4px 8px;
   vertical-align: middle;
   letter-spacing: 0;
 }
 .detail .row > button {
   font-size: 13px;
-  color: #49534f;
+  color: var(--text, #49534f);
 }
 .strip {
   display: flex;
@@ -573,7 +573,7 @@ dialog {
   padding: 12px;
   gap: 2px;
   border: 1px solid #e1e6e0;
-  background: #fafbf9;
+  background: var(--surface, #fafbf9);
 }
 .strip small {
   font-size: 11px;
@@ -605,7 +605,7 @@ dialog {
 }
 .review .actions span,
 .tip {
-  background: #f1f6ea;
+  background: var(--surface, #f1f6ea);
   border-radius: 8px;
   padding: 8px 12px;
   font-size: 13px;
@@ -652,7 +652,7 @@ dialog::backdrop,
 .field select {
   width: 100%;
   display: block;
-  background: white;
+  background: var(--paper, white);
   border: 1px solid #dfe3da;
   border-radius: 10px;
   padding: 12px;
@@ -950,10 +950,10 @@ dialog::backdrop,
 .coltitles {
   position: sticky;
   top: 0;
-  background: white;
+  background: var(--paper, white);
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
-  color: #5e6c63;
+  color: var(--text, #5e6c63);
   font-weight: 700;
 }
 @media (max-width: 450px) {
@@ -1057,7 +1057,7 @@ dialog::backdrop,
 }
 .connection {
   width: 100%;
-  background: #f2f6ed;
+  background: var(--surface, #f2f6ed);
   padding: 16px;
   text-align: left;
 }
@@ -1116,7 +1116,7 @@ small.failure {
 .models div {
   display: flex;
   border-radius: 14px;
-  background: #eff1ec;
+  background: var(--surface, #eff1ec);
   padding: 4px;
   gap: 4px;
 }
@@ -1152,7 +1152,7 @@ small.failure {
 .models small {
   display: block;
   margin-top: 7px;
-  color: #47534a;
+  color: var(--text, #47534a);
   line-height: 1.5;
 }
 .inner .field {
@@ -1259,8 +1259,8 @@ small.failure {
 }
 .coach-match,
 .coach-tips {
-  background: #edf4e6;
-  color: #21462b;
+  background: var(--surface, #edf4e6);
+  color: var(--text, #21462b);
   border-radius: 12px;
   font-size: 14px;
   line-height: 1.5;
@@ -1293,7 +1293,7 @@ small.failure {
 .start-bar {
   position: sticky;
   bottom: -1px;
-  background: white;
+  background: var(--paper, white);
   padding: 8px 0;
   z-index: 2;
 }

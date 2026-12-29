@@ -1,3 +1,4 @@
+import { readLocal } from "./vault-test-helper.mjs";
 // Use the production offline upload route. Only the extracted landmarks are
 // transferred to the local evaluator. This command never uploads any clip.
 import { chromium } from "playwright-core";
@@ -30,14 +31,16 @@ for (const row of input) {
   assert.ok(
     demo ||
       (row.consent === true &&
+        Array.isArray(row.ends) &&
+        row.ends.length === row.count &&
+        row.ends.every(Number.isFinite) &&
         typeof row.coach === "string" &&
         row.coach.trim() &&
         typeof row.angle === "string" &&
         row.angle.trim() &&
-        Number.isFinite(row.score) &&
-        row.score >= 0 &&
-        row.score <= 100),
-    "Missing consent, coach, angle or score",
+        ((row.count === 0 && row.score === null) ||
+          (Number.isFinite(row.score) && row.score >= 0 && row.score <= 100))),
+    "Missing end timestamps, consent, coach, angle or score",
   );
   const file = realpathSync(resolve(dirname(manifest), row.video));
   const rel = relative(dirname(manifest), file);
@@ -87,33 +90,12 @@ try {
       const deadline = Date.now() + 300000;
       while (!session && Date.now() < deadline) {
         await page.waitForTimeout(500);
-        session = await page.evaluate(
-          (expected) =>
-            new Promise((resolve, reject) => {
-              const failure = document.querySelector(".toast")?.innerText;
-              if (failure) return reject(Error(failure));
-              const r = indexedDB.open("formlab-v1", 2);
-              r.onerror = () => reject(r.error);
-              r.onsuccess = () => {
-                const db = r.result;
-                const tx = db.transaction(["history", "sessions"]);
-                tx.onabort = () => reject(tx.error);
-                tx.oncomplete = () => db.close();
-                const h = tx.objectStore("history").getAll();
-                h.onsuccess = () => {
-                  if (h.result.length !== expected) return resolve(null);
-                  const last = h.result.sort((a, b) => b.date - a.date)[0];
-                  const req = tx.objectStore("sessions").get(last.id);
-                  req.onsuccess = () => {
-                    if (!req.result) return reject(Error("Session missing"));
-                    const { ratio, frames, exercise, model } = req.result;
-                    resolve({ ratio, frames, exercise, model });
-                  };
-                };
-              };
-            }),
-          index + 1,
-        );
+        const error = await page
+          .locator(".toast")
+          .textContent({ timeout: 100 })
+          .catch(() => null);
+        if (error) throw Error(error);
+        session = await page.evaluate(readLocal, index + 1);
       }
       assert.ok(session, "Video analysis timed out");
       assert.ok(
@@ -131,6 +113,7 @@ try {
         file,
         ratio: session.ratio,
         count: row.count,
+        ends: row.ends,
         score: row.score,
         exercise: row.exercise,
       });

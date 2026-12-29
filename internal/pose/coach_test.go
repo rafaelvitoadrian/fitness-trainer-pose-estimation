@@ -112,3 +112,27 @@ func TestContinuousHoldSets(t *testing.T) {
 		}
 	}
 }
+
+func TestVisibilityProfileAndCalibration(t *testing.T) {
+	f := Frame{P: make([]Point, 33)}
+	for i, y := range map[int]float64{0: .1, 11: .2, 13: .3, 15: .4, 23: .5, 25: .65, 27: .9} {
+		f.P[i] = Point{.5, y, .9, 0}
+	}
+	c := Coach{since: -1}
+	if visibility(f) != 90 || c.calibration(f).Ready {
+		t.Fatal("profile")
+	}
+	f.P[23][1] = .37
+	f.T = .6
+	if c.calibration(f).Ready {
+		t.Fatal("unstable")
+	}
+	f.T = 1.2
+	if !c.calibration(f).Ready || c.legRatio < 3 {
+		t.Fatal("personal reference")
+	}
+	f.P[27] = nil
+	if visibility(f) != 75 || visibility(Frame{}) != 0 {
+		t.Fatal("occlusion")
+	}
+}

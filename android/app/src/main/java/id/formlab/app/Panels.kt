@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
     Box {
         OutlinedButton(modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),shape=RoundedCornerShape(12.dp),
             onClick={expanded=true}) {
-            Text(if(id=="") "Semua latihan" else Scorer.rule(id).s("Name"),Modifier.weight(1f),color=Ink)
+            Text(if(id=="") "Semua latihan" else Scorer.rule(id).s("Name"),Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurface)
             Text("▾")
         }
         DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
     val name=a.panel
     Dialog(onDismissRequest={a.open("")},properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.padding(12.dp).widthIn(max=520.dp).fillMaxWidth()
-            .background(Color.White,RoundedCornerShape(24.dp)).padding(18.dp)) {
+            .background(MaterialTheme.colorScheme.surface,RoundedCornerShape(24.dp)).padding(18.dp)) {
             Line { Box(Modifier.weight(1f)) { Title(name) }; TextButton(onClick={a.open("")}){Text("Tutup")} }
             Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
                     "Mulai kamera","Unggah video" -> Setup(a,name=="Mulai kamera")
                     "Jenis latihan" -> Scorer.rules.forEach { rule ->
                         TextButton(onClick={a.changeExercise(rule.s("ID"))},modifier=Modifier.fillMaxWidth()) {
-                            Text(rule.s("Name"),Modifier.weight(1f),color=Ink)
+                            Text(rule.s("Name"),Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurface)
                         }
                     }
                     "Profil" -> {
@@ -76,6 +76,7 @@ import kotlinx.coroutines.launch
                             a.open("")
                         }
                         TextButton(onClick={a.open("Sinkronisasi")}) {Text("Sinkronisasi")}
+                        Privacy(a)
                     }
                     "Panduan" -> {
                         Text("Posisi kamera",fontWeight=FontWeight.Bold)
@@ -135,17 +136,17 @@ import kotlinx.coroutines.launch
             }
             if(a.restSeconds>0){
                 option("restAudio","Suara saat jeda selesai",a.restAudio){a.restAudio=it}
-                Note("Kamera tetap merekam selama jeda. Penghitungan berhenti sementara. Batas 3 menit termasuk jeda.")
+                Note("Kamera tetap merekam selama jeda. Penghitungan berhenti sementara.")
             }
             val sets=a.sets.toIntOrNull()?:0
-            if(a.restSeconds*(sets-1)+(if(rule.s("Mode")=="hold")sets*(a.goal.toIntOrNull()?:0) else 0)>=180)
-                Text("Kurangi jeda atau target agar sesi muat dalam 3 menit.",color=MaterialTheme.colorScheme.error)
+            if(a.restSeconds*(sets-1)+(if(rule.s("Mode")=="hold")sets*(a.goal.toIntOrNull()?:0) else sets*4*(a.goal.toIntOrNull()?:0))+sets*15>600)
+                Text("Kurangi jeda atau target agar sesi muat dalam 10 menit.",color=MaterialTheme.colorScheme.error)
         }
         option("calibrate","Kalibrasi seluruh tubuh",a.calibrate){a.calibrate=it}
         option("voice","Suara bahasa Indonesia",a.voice){a.voice=it}
         option("stats","Tampilkan performa",a.stats){a.stats=it}
         Choices(listOf("Kamera depan","Belakang"),if(a.front) 0 else 1){a.front=it==0}
-        Note((if(rule.s("Mode")=="arms") "Tiap lengan dihitung sendiri. " else "")+"Sesi berhenti saat target tercapai atau setelah 3 menit.")
+        Note((if(rule.s("Mode")=="arms") "Tiap lengan dihitung sendiri. " else "")+"Sesi berhenti saat target tercapai atau setelah "+cameraLimit(a.sets.toIntOrNull()?:1,a.goal.toIntOrNull()?:1,rule.s("Mode")=="hold",a.restSeconds)/60+" menit termasuk jeda.")
         Action("Mulai latihan",bright=true,enabled=(a.sets.toIntOrNull() ?: 0)>0 && (a.goal.toIntOrNull() ?: 0)>0){a.startCamera()}
     } else {
         Note("Video maksimal 3 menit. Rekaman tetap di perangkat.")
@@ -267,4 +268,39 @@ import kotlinx.coroutines.launch
             HorizontalDivider()
         }
     }
+}
+
+@Composable private fun Privacy(a:MainActivity) {
+    var pass by remember {mutableStateOf("")}
+    var details by remember {mutableStateOf(false)}
+    var consent by remember {mutableStateOf(a.prefs.getBoolean("diagnostics",false))}
+    @Composable fun option(text:String,on:Boolean,toggle:(Boolean)->Unit){
+        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(on,role=Role.Switch,onValueChange=toggle),
+            verticalAlignment=Alignment.CenterVertically){
+            Text(text,Modifier.weight(1f))
+            Switch(on,null)
+        }
+    }
+    HorizontalDivider()
+    option("Mode gelap",a.dark){a.dark=it;a.prefs.edit().putBoolean("dark",it).apply()}
+    Title("Cadangan terenkripsi")
+    Note("Pindahkan sesi, program dan ukuran tubuh ke Android atau web. Tanpa video dan kunci server. Maksimal 16 MiB per cadangan.")
+    OutlinedTextField(pass,{pass=it.take(128)},Modifier.fillMaxWidth(),singleLine=true,
+        label={Text("Kata sandi · minimal 12 karakter")},visualTransformation=PasswordVisualTransformation(),
+        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
+    Note("Simpan kata sandi sendiri. Data yang sudah ada tetap dipertahankan.")
+    Action("Buat cadangan",enabled=pass.length>=12){a.backup(pass,false);pass=""}
+    Action("Pulihkan cadangan",enabled=pass.length>=12 && !a.connected){a.backup(pass,true);pass=""}
+    if(a.connected)Note("Putuskan sinkronisasi sebelum memulihkan data.")
+    HorizontalDivider()
+    option("Catat kegagalan aplikasi",consent){
+        consent=it
+        val edit=a.prefs.edit().putBoolean("diagnostics",it)
+        if(!it)edit.remove("crashes")
+        edit.apply()
+    }
+    Note("Hanya jumlah kegagalan di perangkat. Matikan untuk menghapusnya.")
+    if(consent)TextButton(onClick={a.exportDiagnostics()}){Text("Ekspor laporan · "+a.prefs.getInt("crashes",0))}
+    TextButton(onClick={details=!details}){Text("Privasi dan data")}
+    if(details)Note("Kamera diproses di perangkat. Rekaman kamera sementara dihapus saat aplikasi dibuka kembali. Riwayat dan ukuran tersimpan terenkripsi. Hapus melalui Riwayat atau Progres. Saat disambungkan, koordinat pose dan data sesi dikirim ke server pribadi. Jadwal perlu izin terpisah. Ukuran tubuh tetap lokal. Berkas ekspor biasa tidak terenkripsi. Formlab bukan alat medis.")
 }

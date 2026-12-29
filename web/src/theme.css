@@ -1,0 +1,98 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  color: #edf5ee;
+  background: #0e1714;
+  --paper: #1c2b25;
+  --surface: #293c32;
+  --text: #edf5ee;
+  --muted: #bdcbc1;
+  --hint: #c0ec89;
+  --line: #455c50;
+  --aui-border: #547163;
+  --aui-ink: #edf5ee;
+}
+:root[data-theme="dark"] :is(input, select, dialog, textarea) {
+  color: var(--text);
+  border-color: var(--line);
+}
+:root[data-theme="dark"] :is(.green, .badges .won svg) {
+  color: #14231e;
+}
+:root[data-theme="dark"] .white {
+  border-color: var(--line);
+}
+:root[data-theme="dark"] .space {
+  background: #14231e;
+}
+:root[data-theme="dark"] .angle-guide {
+  background: #edf5ee;
+  border-radius: 14px;
+}
+:focus-visible {
+  outline: 3px solid var(--hint, #537919);
+  outline-offset: 3px;
+}
+.privacy {
+  border-top: 1px solid var(--line);
+  margin-top: 24px;
+  padding-top: 10px;
+}
+.privacy > label:not(.field),
+.privacy summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  min-height: 48px;
+  cursor: pointer;
+  gap: 8px;
+}
+.privacy summary {
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+.privacy summary::after {
+  content: "＋";
+}
+.privacy details[open] summary::after {
+  content: "−";
+}
+.privacy h3 {
+  margin: 16px 0 0;
+}
+.privacy small {
+  display: block;
+  line-height: 1.55;
+  margin-top: 10px;
+}
+.privacy input[role="switch"] {
+  appearance: none;
+  cursor: pointer;
+  width: 46px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 18px;
+  border: 2px solid var(--muted);
+  padding: 3px;
+}
+.privacy input[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.privacy input[role="switch"]:checked {
+  background: var(--lime);
+  border-color: #58821a;
+}
+.privacy input[role="switch"]:checked::before {
+  background: #15241f;
+  transform: translateX(18px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .privacy input[role="switch"]::before {
+    transition: transform 150ms ease-out;
+  }
+}

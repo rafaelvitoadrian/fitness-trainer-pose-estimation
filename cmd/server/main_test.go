@@ -19,3 +19,12 @@ func TestAPI(t *testing.T) {
 		}
 	}
 }
+
+func TestRejectTrailingAndPrivateCache(t *testing.T) {
+	req := httptest.NewRequest("POST", "/api/analyze", strings.NewReader(`{"exercise":"plank","ratio":1,"frames":[]} {}`))
+	w := httptest.NewRecorder()
+	handler().ServeHTTP(w, req)
+	if w.Code != 400 || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Referrer-Policy") != "no-referrer" || w.Header().Get("Content-Security-Policy") == "" {
+		t.Fatal(w.Code, w.Header())
+	}
+}

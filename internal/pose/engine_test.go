@@ -181,7 +181,7 @@ func TestInterrupted(t *testing.T) {
 	}
 }
 func TestRejected(t *testing.T) {
-	for _, r := range []Request{{"unknown", 1, nil}, {"plank", 0, nil}, {"squat", 1, []Frame{{1, nil}, {1, nil}}}, {"squat", 1, make([]Frame, 4001)}} {
+	for _, r := range []Request{{"unknown", 1, nil}, {"plank", 0, nil}, {"squat", 1, []Frame{{1, nil}, {1, nil}}}, {"squat", 1, make([]Frame, 6601)}} {
 		if _, err := Analyze(r); err == nil {
 			t.Fatal("invalid request accepted")
 		}
