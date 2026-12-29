@@ -26,15 +26,18 @@ def tap(label):
                 if label in (el.get("text"),el.get("content-desc")):
                     x,y,x2,y2 = map(int,re.findall("[0-9]+",el.get("bounds")))
                     if (x2==x or y2==y) and label=="Mulai latihan":
-                        adb("shell","input","swipe","545","1910","545","740","410")
-                        sleep(1)
-                        screen("scrolled")
                         break
                     if x2>x and y2>y:
                         adb("shell","input","tap",str((x+x2)//2),str((y+y2)//2))
                         return
         except (ET.ParseError,subprocess.SubprocessError):
             pass
+        if label=="Mulai latihan":
+            if b"mInputShown=true" in adb("shell","dumpsys","input_method"):
+                adb("shell","input","keyevent","KEYCODE_BACK")
+                sleep(1)
+            adb("shell","input","swipe","550","1075","550","310","430")
+            screen("scrolled")
         if label=="Lihat laporan":
             adb("shell","input","swipe","480","1900","480","1270","500")
             screen("summary")
@@ -54,6 +57,11 @@ if adb("shell","getprop","ro.build.version.sdk").strip()==b"26":
     screen("studio")
     tap("Mulai kamera")
     screen("setup")
+    if b"mInputShown=true" in adb("shell","dumpsys","input_method"):
+        adb("shell","input","keyevent","KEYCODE_BACK")
+        sleep(1)
+    adb("shell","input","swipe","550","1075","550","310","430")
+    screen("ready")
     tap("Mulai latihan")
     sleep(12)
     screen("camera")
