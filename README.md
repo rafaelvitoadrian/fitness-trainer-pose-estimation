@@ -54,10 +54,10 @@ Buka **http://localhost:8080**. Cek `http://localhost:8080/health`. Jalankan han
 - Pilih latihan yang sesuai sebelum merekam atau mengunggah. Mesin menilai latihan yang dipilih dan tidak mengenali jenis latihan secara otomatis. Durasi maksimal 180 detik. Untuk kompatibilitas gunakan MP4 H.264. Pengambilan sampel video dilakukan tiap 100 ms dengan waktu media. Kamera memakai jam monoton.
 - Rekam satu orang dari posisi kamera tetap setinggi pinggul. Usahakan semua sendi terlihat. Mulai dengan ekstensi penuh untuk squat, curl, push up, dan deadlift. Deadlift dimulai berdiri, turun, lalu berdiri lagi. Shoulder press dimulai dengan siku menekuk. Latihan yang dilihat dari samping perlu satu sisi tubuh yang jelas.
 - Ketuk kartu repetisi untuk menuju puncak gerak, melihat bagian skor, memutar ulang dan mengekspor GIF pose. Label sudut mengikuti sendi utama. Menu grafik memilih siku, lutut atau kemiringan badan terhadap vertikal. Punggung diwakili garis bahu–pinggul, bukan pengukuran kelengkungan tulang belakang.
-- Tombol lapisan pertama menampilkan simulasi sudut sasaran 2D sepanjang repetisi. Tekanan kedua menampilkan repetisi lain dengan skor tertinggi pada sisi yang sama, bila tersedia. Tekanan ketiga menonaktifkan lapisan. Simulasi geometris ini belum dikalibrasi oleh pelatih dan tidak menyatakan postur ideal seseorang.
-- Untuk kecepatan barbel, tekan ikon bidik dekat tombol layar penuh. Masukkan panjang benda acuan dalam cm. Tandai kedua ujungnya, lalu posisi pusat barbel saat mulai. Geser waktu dan tandai pusat yang sama saat selesai. Nilainya adalah jarak lurus terkalibrasi dibagi selisih waktu dalam m/s. Pilih benda acuan di bidang yang sama dan kamera diam. Ini pengukuran manual perpindahan 2D rata-rata, tanpa pelacakan barbel otomatis.
-- Laporan dapat dicetak atau disimpan sebagai PDF. CSV memuat waktu, sisi, sudut utama, lutut, kemiringan badan, skor, grade dan saran. Ekspor video WebM tanpa suara berjalan selama pemutaran. Tunggu hingga selesai untuk menyimpan seluruh video.
-- Video pribadi dan rekaman kamera hanya tersedia selama sesi aktif. Titik pose, metadata sesi dan penanda yang disimpan berada di IndexedDB lokal. Riwayat memutar kerangka tanpa berkas video pribadi. Profil hanya nama tampilan. Pengguna yang berbagi profil browser juga berbagi riwayat. Hapus sesi lewat ikon tempat sampah atau bersihkan data situs. Data SQLite versi Python tidak diimpor otomatis.
+- Di Android gunakan **Bandingkan** di bawah video. Tombol lapisan pertama menampilkan simulasi sudut sasaran 2D sepanjang repetisi. Tekanan kedua menampilkan repetisi lain dengan skor tertinggi pada sisi yang sama, bila tersedia. Tekanan ketiga menonaktifkan lapisan. Simulasi geometris ini belum dikalibrasi oleh pelatih dan tidak menyatakan postur ideal seseorang.
+- Untuk kecepatan barbel, tekan **Ukur** di Android atau ikon bidik dekat tombol layar penuh di web. Masukkan panjang benda acuan dalam cm. Tandai kedua ujungnya, lalu posisi pusat barbel saat mulai. Geser waktu dan tandai pusat yang sama saat selesai. Nilainya adalah jarak lurus terkalibrasi dibagi selisih waktu dalam m/s. Pilih benda acuan di bidang yang sama dan kamera diam. Ini pengukuran manual perpindahan 2D rata-rata, tanpa pelacakan barbel otomatis.
+- Laporan dapat dicetak atau disimpan sebagai PDF. CSV memuat waktu, sisi, sudut utama, lutut, kemiringan badan, skor, grade dan saran. Di web, ekspor video WebM tanpa suara berjalan selama pemutaran. Android memakai MediaCodec untuk menulis anotasi WebM atau MP4 tanpa suara secara lokal. Tunggu hingga selesai untuk menyimpan seluruh video.
+- Video pribadi dan rekaman kamera hanya tersedia selama sesi aktif. Titik pose, metadata sesi dan penanda yang disimpan berada di IndexedDB pada web atau berkas privat pada Android. Riwayat memutar kerangka tanpa berkas video pribadi. Profil hanya nama tampilan. Pengguna yang berbagi profil browser juga berbagi riwayat. Hapus sesi lewat tombol Hapus di HP atau ikon tempat sampah di web atau bersihkan data situs. Data SQLite versi Python tidak diimpor otomatis.
 
 ## Cara penilaian
 
@@ -96,6 +96,7 @@ Dockerfile menyalin binary dan web hasil build. Untuk menjalankan tanpa Docker, 
 ```sh
 export URL=http://127.0.0.1:8080 CHROMIUM=/usr/bin/chromium
 node web/check.mjs
+node web/android-parity.mjs
 node web/live-test.mjs
 node web/upload-test.mjs
 ```
@@ -103,6 +104,8 @@ node web/upload-test.mjs
 Untuk Android gunakan Go 1.24+, JDK 21, Android SDK Platform 35, Build Tools 35.0.0 dan NDK 27.2.12479018. Atur `ANDROID_HOME` serta `ANDROID_NDK_HOME` bila memakai lokasi khusus. Build Android mandiri memakai aset dari `web/public` dan `web/src/sample.json`. Jalankan `./android/build.sh` untuk membuat APK debug, APK tes dan APK release tanpa tanda tangan di `bin/`. Untuk Android Studio, jalankan `./android/native.sh` setelah clean atau perubahan pada Go. Gradle Wrapper memverifikasi checksum distribusinya.
 
 Untuk menandatangani release, set `FORMLAB_KEYSTORE` ke path absolut PKCS12 milik Anda, set `FORMLAB_STORE_PASS` melalui penyimpanan rahasia dan `FORMLAB_ALIAS` ke alias kunci (bawaan `formlab`). Gunakan sandi kunci sama dengan sandi PKCS12. Jalankan `./android/sign.sh`. Verifikasi tanda tangan v2/v3 sebelum membagikan `bin/formlab-release.apk`. Simpan cadangan kunci di luar Git agar pemasangan versi berikutnya dapat memperbarui paket lama. Kunci penandatanganan tidak disertakan dalam repositori atau image.
+
+Data uji sintetis di `android/app/src/androidTest/assets/web-scores.json` mencakup 18 gerakan lengkap. Tes WebAssembly dan JNI membaca urutan titik dan waktu yang identik lalu memeriksa jumlah, satuan, skor serta grade. Data sintetis menguji konsistensi dan belum membuktikan akurasi pada rekaman pengguna.
 
 Tes Android pada emulator khusus yang boleh dinonaktifkan koneksinya dapat dijalankan melalui `./android/emulator.sh` setelah build. Skrip mematikan Wi-Fi dan data seluler emulator. Untuk uji web tiap model, jalankan `MODEL=full node web/live-test.mjs`, ganti dengan `lite` dan `heavy` sesuai kebutuhan.
 

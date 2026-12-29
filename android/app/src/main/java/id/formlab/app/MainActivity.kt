@@ -72,7 +72,11 @@ class MainActivity : ComponentActivity() {
     internal fun configure(name:String,id:String?=null) {
         exercise=id ?: workout?.rule?.s("ID") ?: "bicep_curl"
         kg="0"
+        if(name=="Mulai kamera") defaultTarget(exercise)
         open(name)
+    }
+    internal fun defaultTarget(id:String) {
+        goal=if(Scorer.rule(id).s("Mode")=="hold") "30" else "10"
     }
     internal fun pick() { playing=false; select.launch(arrayOf("video/*")) }
     internal fun play(start:Double=cursor, end:Double=Double.MAX_VALUE) {
@@ -125,8 +129,12 @@ class MainActivity : ComponentActivity() {
         open("")
         runTask("Menghitung ulang…") {
             val w=workout!!
-            val next=withContext(Dispatchers.Default){w.copyWith("exercise" to id)}
-            workout=next; chosen=-1
+            if(id==w.rule.s("ID")) return@runTask
+            // Re-scoring a saved workout must leave the original session intact.
+            val next=withContext(Dispatchers.Default) {
+                w.copyWith("exercise" to id, "id" to if(w.sample) "sample" else sessionId())
+            }
+            workout=next; chosen=-1; cursor=0.0; ghost=0
         }
     }
     internal fun save() {

@@ -58,17 +58,14 @@ jobs:
           export URL=http://127.0.0.1:8080 CHROMIUM=$(which google-chrome)
           node web/sync-test.mjs
           node web/check.mjs
+          node web/android-parity.mjs
           for model in lite full heavy; do MODEL=$model node web/live-test.mjs; done
           node web/upload-test.mjs
   android:
-    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: runtime
-          path: .
+      - run: sha256sum -c models.sha256
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

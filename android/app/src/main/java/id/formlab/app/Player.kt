@@ -140,7 +140,7 @@ internal fun Player(a:MainActivity,w:Workout) = key(w,a.fullscreen) {
             PlayerButton(if(a.playing) "Jeda" else "Putar",true,::toggle)
             Text(a.cursor.time()+" / "+w.duration.time(),color=Color.White,style=MaterialTheme.typography.labelMedium)
             PlayerButton("${a.rate.toString().removeSuffix(".0")}×",false) {
-                val rates=listOf(1f,1.5f,2f,.25f,.5f,.75f)
+                val rates=listOf(1f,.5f,.25f,1.5f,2f,.75f)
                 a.rate=rates[(rates.indexOf(a.rate)+1)%rates.size]
             }
             PlayerButton(if(full) "Tutup" else "Penuh",false){ a.fullscreen=!full }

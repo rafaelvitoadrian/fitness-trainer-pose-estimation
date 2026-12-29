@@ -33,6 +33,22 @@ class OfflineTest {
         } finally { clip.delete() }
     }
 
+    @Test fun matchesWebAssemblyForEveryExercise() {
+        val fixture=device.context.assets.open("web-scores.json").bufferedReader().use { it.readText() }
+        val cases=JSONArray(fixture).rows()
+        assertEquals(Scorer.rules.map { it.s("ID") }.sorted(),
+            cases.map { it.getJSONObject("input").s("exercise") }.sorted())
+        for(test in cases) {
+            val data=test.getJSONObject("input")
+            val id=data.s("exercise")
+            val report=Scorer.analyze(data)
+            assertEquals(id,test.i("count"),report.getJSONArray("Reps").length())
+            assertEquals(id,test.i("score"),report.getInt("Score"))
+            assertEquals(id,test.s("grade"),report.s("Grade"))
+            assertEquals(id,test.s("unit"),report.s("Unit"))
+        }
+    }
+
     @Test fun nativeScoringAndLiveMatch() {
         val sample=Workout.sample(context)
         assertEquals(18,Scorer.rules.size)

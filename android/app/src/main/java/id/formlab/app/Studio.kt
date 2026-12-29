@@ -236,7 +236,9 @@ internal val colors=lightColorScheme(primary=Green,onPrimary=Color.White,surface
 @Composable private fun Chart(a:MainActivity,w:Workout) {
     var metric by remember {mutableIntStateOf(0)}
     val name=listOf("Elbow","Knee","Back")[metric]
-    val nums=remember(w,name){w.readings.map { it.n(name).toFloat() }}
+    val nums=remember(w,name) {
+        w.readings.map { if(it.optBoolean("Valid")) it.n(name).toFloat() else -1f }
+    }
     Line {
         Box(Modifier.weight(1f)){Choices(listOf("Siku","Lutut","Badan"),metric){metric=it}}
         Text(nums[w.index(a.cursor)].toDouble().degree(),fontWeight=FontWeight.Bold)
@@ -249,6 +251,6 @@ internal val colors=lightColorScheme(primary=Green,onPrimary=Color.White,surface
         for(i in 1..nums.lastIndex) if(nums[i]>=0 && nums[i-1]>=0) drawLine(Green,pt(i-1),pt(i),1.5.dp.toPx())
         val cur=pt(w.index(a.cursor))
         drawLine(Ink,Offset(cur.x,0f),Offset(cur.x,size.height),2.dp.toPx())
-        drawCircle(Ink,4.dp.toPx(),cur)
+        if(nums[w.index(a.cursor)]>=0) drawCircle(Ink,4.dp.toPx(),cur)
     }
 }

@@ -83,7 +83,7 @@ import kotlinx.coroutines.launch
                         HorizontalDivider()
                         Text("Pose 3D",fontWeight=FontWeight.Bold)
                         var yaw by remember { mutableFloatStateOf(0f) }
-                        Canvas(Modifier.fillMaxWidth().heightIn(max=280.dp).aspectRatio(w.ratio.toFloat())
+                        Canvas(Modifier.heightIn(max=280.dp).aspectRatio(w.ratio.toFloat()).align(Alignment.CenterHorizontally)
                             .clip(RoundedCornerShape(16.dp)).background(Ink)) {
                             drawContext.canvas.nativeCanvas.pose(w,a.cursor,size.width,size.height,Options(),yaw.toDouble())
                         }
@@ -102,7 +102,7 @@ import kotlinx.coroutines.launch
     val rule=Scorer.rule(a.exercise)
     val keys=models.keys.toList()
     Note("Jenis latihan")
-    Exercise(a.exercise){a.exercise=it}
+    Exercise(a.exercise){a.exercise=it; a.defaultTarget(it)}
     Text("Model pose",fontWeight=FontWeight.Bold)
     Choices(listOf("Lite","Full","Heavy"),keys.indexOf(a.model)) {
         a.model=keys[it]
