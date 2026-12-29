@@ -73,7 +73,14 @@ async function open(mobile) {
     await p.route(app + "/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
       const response = await p.request.get(url + path);
-      await route.fulfill({ response });
+      // Simulate the legacy packaged origin with its explicitly selected
+      // HTTPS server. The normal web page must keep the real server CSP.
+      const headers = response.headers();
+      if (headers["content-security-policy"])
+        headers["content-security-policy"] = headers[
+          "content-security-policy"
+        ].replace("connect-src 'self'", "connect-src 'self' " + server);
+      await route.fulfill({ response, headers });
     });
   if (mobile) {
     await p.goto(app + "/health");
@@ -140,9 +147,9 @@ try {
   assert.ok(!("name" in put[0] || "blob" in put[0]));
   await connect(web, false);
   for (const p of [phone, web]) {
-    await p.getByText(/Bicep Curl · 19 rep · B\+/).waitFor();
+    await p.getByText(/Bicep Curl · 19 rep · A/).waitFor();
     assert.match(await p.locator(".item").first().innerText(), /12.5 kg/);
-    assert.match(await p.locator(".item").first().innerText(), /88\/100/);
+    assert.match(await p.locator(".item").first().innerText(), /91\/100/);
     assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
     await p.screenshot({
       path: p === phone ? "/tmp/sync-phone.png" : "/tmp/sync-desktop.png",
@@ -169,7 +176,7 @@ try {
   assert.equal(put.length, 1);
   assert.deepEqual(errors, []);
   console.log(
-    "OK: Android origin via HTTPS, web, 19 reps / 88 / B+, offline delete, media excluded",
+    "OK: Android origin via HTTPS, web, 19 reps / 91 / A, offline delete, media excluded",
   );
 } finally {
   await b.close();

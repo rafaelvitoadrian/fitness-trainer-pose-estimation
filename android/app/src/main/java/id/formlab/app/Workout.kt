@@ -106,7 +106,7 @@ internal class Workout(val data:JSONObject, val video:Uri?=null) {
     val ratio=data.n("ratio")
     val sample=data.s("id")=="sample"
     val hold=report.s("Unit")=="dtk"
-    val summary=json("id" to data.s("id"),"updated" to data.optLong("updated"),
+    val summary=json("scoring" to 2,"id" to data.s("id"),"updated" to data.optLong("updated"),
         "date" to data.optLong("date"),"exercise" to data.s("exercise"),
         "kg" to data.n("kg"),"sets" to data.i("sets"),"goal" to data.i("goal"),
         "model" to data.s("model"),"unit" to report.s("Unit"),"count" to reps.size,
@@ -137,4 +137,14 @@ internal fun velocity(w:Workout,marks:List<JSONObject>,cm:Double):Double? {
     val scale=distance(0)
     val seconds=marks[3].n("t")-marks[2].n("t")
     return if(scale<3 || seconds<=0) null else distance(2)*cm/100/scale/seconds
+}
+
+fun JSONObject.qualityLabel()=when(s("Kind")) {
+    "perfect" -> "Sangat baik"
+    "good" -> "Baik"
+    "assisted" -> "Indikasi ayunan"
+    "review" -> "Perlu ditinjau"
+    "partial" -> "Sebagian"
+    "uncertain" -> "Pelacakan terputus"
+    else -> "Tidak valid"
 }

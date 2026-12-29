@@ -28,3 +28,20 @@ func TestRejectTrailingAndPrivateCache(t *testing.T) {
 		t.Fatal(w.Code, w.Header())
 	}
 }
+
+func TestBrowserPolicy(t *testing.T) {
+	for _, path := range []string{"/", "/health", "/api/exercises", "/api/sessions"} {
+		w := httptest.NewRecorder()
+		handler().ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		h := w.Header()
+		policy := h.Get("Content-Security-Policy")
+		for _, v := range []string{"default-src 'self'", "script-src 'self' 'wasm-unsafe-eval';", "frame-ancestors 'none'", "object-src 'none'", "connect-src 'self' blob: data:;"} {
+			if !strings.Contains(policy, v) || strings.Contains(policy, "'unsafe-eval'") {
+				t.Fatal(path, policy)
+			}
+		}
+		if h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Permissions-Policy") != "camera=(self), microphone=()" || (strings.HasPrefix(path, "/api/") && h.Get("Cache-Control") != "no-store") {
+			t.Fatal(path, h)
+		}
+	}
+}

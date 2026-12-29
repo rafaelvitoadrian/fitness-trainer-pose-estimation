@@ -58,18 +58,20 @@ func estimate(values []int) (float64, int) {
 func personalize(id string, rows []Entry) Coaching {
 	cue := rules[id].Cue
 	tips := map[string]string{
-		"Postur":     cue,
-		"Tempo":      "Jaga tempo dari awal sampai akhir. Hindari mempercepat repetisi terakhir.",
-		"Rentang":    "Gunakan rentang yang nyaman dan konsisten. " + cue,
-		"Simetri":    "Periksa posisi kiri dan kanan di depan kamera. Hindari bertumpu pada satu sisi.",
-		"Stabilitas": "Kurangi ayunan dan kendalikan titik balik. Bila perlu, kurangi beban.",
+		"Postur":      cue,
+		"Tempo":       "Jaga tempo dari awal sampai akhir. Hindari mempercepat repetisi terakhir.",
+		"Rentang":     "Gunakan rentang yang nyaman dan konsisten. " + cue,
+		"Kontrol":     "Perlambat titik balik dan kendalikan kedua fase gerakan.",
+		"Konsistensi": "Ulangi rentang dan durasi yang sama selama satu set.",
+		"Simetri":     "Periksa posisi kiri dan kanan di depan kamera. Hindari bertumpu pada satu sisi.",
+		"Stabilitas":  "Kurangi ayunan dan kendalikan titik balik. Bila perlu, kurangi beban.",
 	}
 	if unit(id) == "dtk" {
 		tips["Stabilitas"] = "Jaga posisi tetap stabil sambil bernapas teratur. Akhiri set bila posisi mulai berubah."
 	}
 	out := Coaching{Focus: "Fokus awal", Advice: cue}
 	var best = math.Inf(1)
-	for _, key := range []string{"Postur", "Rentang", "Stabilitas", "Tempo", "Simetri"} {
+	for _, key := range []string{"Postur", "Rentang", "Stabilitas", "Tempo", "Simetri", "Kontrol", "Konsistensi"} {
 		var v []int
 		for _, row := range rows {
 			if row.Exercise != id || row.Score == nil {

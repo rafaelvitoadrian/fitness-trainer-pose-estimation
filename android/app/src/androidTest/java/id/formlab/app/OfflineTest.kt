@@ -143,8 +143,10 @@ class OfflineTest {
         val sample=Workout.sample(context)
         assertEquals(18,Scorer.rules.size)
         assertEquals(19,sample.reps.size)
-        assertEquals(88,sample.report.i("Score"))
-        assertEquals("B+",sample.report.s("Grade"))
+        assertEquals(91,sample.report.i("Score"))
+        assertTrue(sample.reps.all { it.getJSONObject("Parts").has("Kontrol") && it.s("Kind").isNotEmpty() })
+        assertTrue(sample.reps.any { it.getJSONObject("Parts").has("Konsistensi") })
+        assertEquals("A",sample.report.s("Grade"))
         for(rule in Scorer.rules) {
             val data=sample.copyWith("exercise" to rule.s("ID"))
             val handle=Scorer.start(json("exercise" to rule.s("ID"),"ratio" to data.ratio))

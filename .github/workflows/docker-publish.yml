@@ -188,7 +188,6 @@ jobs:
         id: meta
         run: |
           IMAGE_NAME=$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
-          echo "channel=$(cat release/channel)" >> "$GITHUB_OUTPUT"
           echo "image=${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Build and push multi-arch image
@@ -201,6 +200,5 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
           tags: |
-            ${{ steps.meta.outputs.channel == 'stable' && format('{0}:{1}', steps.meta.outputs.image, matrix.tag) || '' }}
             ${{ steps.meta.outputs.image }}:${{ matrix.tag }}-${{ github.sha }}
             ${{ matrix.target == 'combined' && format('{0}:{1}', steps.meta.outputs.image, github.sha) || '' }}

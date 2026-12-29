@@ -23,14 +23,20 @@ internal class Journal(context:Context) {
         var legacy:JSONObject?=null
         val summary=f.openRead().bufferedReader().use {
             val line=it.readLine() ?: error("Riwayat tidak lengkap.")
-            if(line.startsWith("v1."))return JSONObject(DeviceVault.decrypt("history:$id",line.drop(3)))
-            val row=JSONObject(line)
+            val encrypted=line.startsWith("v1.")
+            val row=JSONObject(if(encrypted) DeviceVault.decrypt("history:$id",line.drop(3)) else line)
             require(row.s("id")==id)
-            if(!row.optBoolean("deleted"))legacy=JSONObject(requireNotNull(it.readLine()))
+            if(encrypted && (row.optBoolean("deleted") || row.i("scoring")==2)) return row
+            if(!row.optBoolean("deleted")) {
+                val body=requireNotNull(it.readLine())
+                legacy=JSONObject(if(encrypted) DeviceVault.decrypt("sessions:$id",body) else body)
+                require(legacy?.s("id")==id)
+            }
             row
         }
-        write(summary,legacy)
-        return summary
+        val next=legacy?.let { Workout(it).summary } ?: summary
+        write(next,legacy)
+        return next
     }
     // One atomic record. Listing history only reads the first line.
     @Synchronized fun index():List<JSONObject> = folder.listFiles().orEmpty()

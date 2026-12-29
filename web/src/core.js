@@ -56,6 +56,7 @@ function summary(s) {
     kg,
     sets,
     goal,
+    scoring: 2,
     count: a.Reps.length,
     unit: a.Unit,
     grade: a.Grade,
@@ -120,9 +121,10 @@ export async function initJournal() {
   // A crash can only leave whole rows to be migrated on the next launch.
   await lock(async () => {
     for (const [id, row] of await list()) {
-      if (row.bytes) continue;
-      const record = await get("sessions", id);
-      if (record) await write(id, record, row);
+      const head = await unseal("history:" + id, row);
+      if (row.bytes && (head.deleted || head.scoring === 2)) continue;
+      const record = await unseal("sessions:" + id, await get("sessions", id));
+      if (record) await write(id, record, summary(record));
     }
   });
 }

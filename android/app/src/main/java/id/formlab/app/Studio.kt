@@ -208,6 +208,10 @@ private val night=darkColorScheme(primary=Lime,onPrimary=Ink,onSurface=Color(0xf
                     }
                     w.reps.getOrNull(selected)?.let { r ->
                         Text("#${selected+1} · "+r.s("Side")+" · "+r.n("Angle").degree()+" · "+(r.n("End")-r.n("Start")).fmt()+" dtk",fontWeight=FontWeight.Bold)
+                        if(!w.hold) {
+                            Text(r.qualityLabel(),color=Green,fontWeight=FontWeight.Bold)
+                            Note("Menuju titik balik "+r.n("Inbound").fmt()+" · Jeda "+r.n("Pause").fmt()+" · Kembali "+r.n("Return").fmt()+" dtk")
+                        }
                         Text(r.s("Cue"))
                         Note("Lutut "+w.peak(r).n("Knee").degree()+" · Badan "+w.peak(r).n("Back").degree())
                         val parts=r.getJSONObject("Parts")

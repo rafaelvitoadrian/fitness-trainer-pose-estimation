@@ -21,7 +21,7 @@ func TestCoachSample(t *testing.T) {
 	if e != nil || r.Completed != 1 || compact.Completed != 1 || len(r.Parts) == 0 || r.Parts["Postur"] != compact.Parts["Postur"] {
 		t.Fatal(e, r.Parts, compact.Parts, r.Completed)
 	}
-	if err != nil || r.Detected != "bicep_curl" || len(r.Advice) != 2 || r.Advice[1].Count != 9 || *r.Score != 88 {
+	if err != nil || r.Detected != "bicep_curl" || len(r.Advice) != 2 || r.Advice[1].Count != 9 || *r.Score != 91 {
 		t.Fatal(err, r.Detected, r.Advice)
 	}
 	s, _ := NewSession(q)

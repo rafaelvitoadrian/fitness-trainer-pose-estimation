@@ -177,6 +177,14 @@ import kotlinx.coroutines.launch
     Score(w)
     Note(w.report.s("Visible")+" dari ${w.frames.size} sampel terdeteksi. "+
         if(w.hold) "Pertahankan posisi." else "Target tempo ${w.rule.s("Min")}–${w.rule.s("Max")} detik.")
+    if(!w.hold) {
+        Note(w.reps.groupingBy { it.qualityLabel() }.eachCount().entries.joinToString("  ·  ") { "${it.key} ${it.value}" })
+        w.reps.firstOrNull { it.optBoolean("Decline") }?.let { Text(it.s("Cue"),color=Green) }
+        w.report.optJSONArray("Skipped")?.rows()?.let { rows ->
+            Text("Tidak dihitung (${rows.size})",fontWeight=FontWeight.Bold)
+            rows.groupBy { it.s("Cue") }.forEach { (cue,items) -> Note("${items.size} × $cue") }
+        }
+    }
     w.reps.minByOrNull { it.i("Score") }?.let {
         Text("Fokus #${w.reps.indexOf(it)+1} · "+it.s("Cue"),color=Green)
     }

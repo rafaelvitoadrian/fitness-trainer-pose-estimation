@@ -99,7 +99,7 @@ func (c *Coach) calibration(f Frame) Feedback {
 func advice(rule Rule, reps []Rep, set int) Advice {
 	a := Advice{set, len(reps), "Pertahankan kontrol gerakan ini.", "good"}
 	lowest := 80.
-	for i, key := range []string{"Rentang", "Postur", "Stabilitas", "Tempo", "Simetri"} {
+	for i, key := range dimensions {
 		sum, n := 0, 0
 		for _, rep := range reps {
 			if v, ok := rep.Parts[key]; ok {
@@ -112,8 +112,8 @@ func advice(rule Rule, reps []Rep, set int) Advice {
 		}
 		if avg := float64(sum) / float64(n); avg < lowest {
 			lowest = avg
-			a.Text = []string{"Sesuaikan rentang gerak dengan target.", rule.Cue, "Hindari pantulan di titik balik.", "Jaga tempo sesuai durasi sasaran.", "Seimbangkan sisi kiri dan kanan."}[i]
-			a.Voice = []string{"range", rule.ID, "steady", "tempo", "balance"}[i]
+			a.Text = cues(rule)[i]
+			a.Voice = []string{"range", rule.ID, "steady", "tempo", "balance", "steady", "tempo"}[i]
 		}
 	}
 	return a
@@ -159,6 +159,17 @@ func (c *Coach) guide(s *Session, f Frame, delta Report, fb Feedback) Feedback {
 	hold := s.rule.Mode == "hold"
 	if hold && delta.Current == 0 {
 		c.holdWaiting = false
+	}
+	for _, rep := range delta.Reps {
+		if rep.Decline || rep.Kind == "assisted" {
+			c.lastCue = cue("warn", rep.Cue, "steady")
+			c.cueUntil = f.T + 2
+			if !hold && c.goal > 0 && len(reps)/c.goal > c.lastSet {
+				c.lastSet = len(reps) / c.goal
+				c.lastCue.Level = "set"
+			}
+			return c.lastCue
+		}
 	}
 	if c.goal > 0 && len(delta.Reps) > 0 {
 		if hold && !c.holdWaiting && delta.Current >= c.goal {

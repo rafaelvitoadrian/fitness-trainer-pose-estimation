@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import Two from "two.js";
-import "lume";
+
 export default function Visual({ p, ratio }) {
   const ref = useRef();
   const [turn, set] = useState(25);
@@ -31,6 +31,27 @@ export default function Visual({ p, ratio }) {
       node.replaceChildren();
     };
   }, []);
+  // Rotate on the vertical axis before projecting to the guide plane.
+  const rad = (turn * Math.PI) / 180;
+  const points = p
+    .flatMap(([x, y, v, z = 0], i) => {
+      if (!(v > 0.49) || i < 11) return [];
+      const dx = (x - 0.5) * 181 * ratio,
+        dz = -z * 110;
+      const depth = dz * Math.cos(rad) - dx * Math.sin(rad);
+      const scale = 480 / Math.max(240, 480 - depth);
+      return [
+        {
+          i,
+          x: 150 + (dx * Math.cos(rad) + dz * Math.sin(rad)) * scale,
+          y: 115 + (y - 0.55) * 181 * scale,
+          depth,
+          scale,
+        },
+      ];
+    })
+    .sort((a, b) => a.depth - b.depth);
+  const byId = new Map(points.map((j) => [j.i, j]));
   return (
     <>
       <div className="angle-guide" ref={ref} />
@@ -40,30 +61,57 @@ export default function Visual({ p, ratio }) {
         perkiraan kedalaman.
       </p>
       <div className="space">
-        <lume-scene
-          webgl="true"
-          size-mode="proportional proportional"
-          size="1 1"
-          style={{ width: "100%", height: "230px", display: "block" }}
+        <svg
+          viewBox="0 0 300 230"
+          width="100%"
+          height="230"
+          role="img"
+          aria-label="Proyeksi pose dari samping dan depan"
         >
-          <lume-node align-point="0.5 0.5 0.5" rotation={"0 " + turn + " 0"}>
-            {p.map(([x, y, v, z], i) =>
-              v > 0.49 && i >= 11 ? (
-                <lume-sphere
-                  key={i}
-                  size="7 7 7"
-                  color="#bcf853"
-                  has="basic-material"
-                  position={[
-                    (x - 0.5) * 181 * ratio,
-                    (y - 0.61) * 181,
-                    -(z || 0) * 110,
-                  ].join(" ")}
+          {[
+            [11, 12],
+            [11, 13],
+            [13, 15],
+            [12, 14],
+            [14, 16],
+            [11, 23],
+            [12, 24],
+            [23, 24],
+            [23, 25],
+            [25, 27],
+            [24, 26],
+            [26, 28],
+            [27, 31],
+            [28, 32],
+          ].map(([i, j]) => {
+            const a = byId.get(i),
+              b = byId.get(j);
+            return (
+              a &&
+              b && (
+                <line
+                  key={i + "-" + j}
+                  x1={a.x}
+                  y1={a.y}
+                  x2={b.x}
+                  y2={b.y}
+                  stroke="#99af8e"
+                  strokeWidth="2"
                 />
-              ) : null,
-            )}
-          </lume-node>
-        </lume-scene>
+              )
+            );
+          })}
+          {points.map((j) => (
+            <circle
+              key={j.i}
+              cx={j.x}
+              cy={j.y}
+              r={3.5 * j.scale}
+              fill="#bcf853"
+              stroke="#314132"
+            />
+          ))}
+        </svg>
       </div>
       <input
         type="range"

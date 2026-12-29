@@ -79,6 +79,20 @@ const initial = {
 };
 const fmt = (n) => n.toFixed(1).replace(".", ",");
 const root = createRoot(document.getElementById("root"));
+const quality = {
+  perfect: "Sangat baik",
+  good: "Baik",
+  assisted: "Indikasi ayunan",
+  review: "Perlu ditinjau",
+};
+function groups(rows, label) {
+  const counts = new Map();
+  for (const row of rows) {
+    const name = label(row);
+    counts.set(name, (counts.get(name) || 0) + 1);
+  }
+  return [...counts];
+}
 function Modal({ title, close, children }) {
   const ref = useRef();
   const reduced =
@@ -1320,6 +1334,14 @@ function App({ rules }) {
                     </span>
                   </div>
                   <p>
+                    {!held && (
+                      <>
+                        <b>{quality[active.Kind]}</b> · Menuju titik balik{" "}
+                        {active.Inbound} · Jeda {active.Pause} · Kembali{" "}
+                        {active.Return} dtk
+                        <br />
+                      </>
+                    )}
                     {active.Cue} Pada titik puncak, sudut lutut{" "}
                     {degree(jointAt(active)?.Knee)} dan kemiringan punggung{" "}
                     {degree(jointAt(active)?.Back)}.
@@ -1602,6 +1624,28 @@ function App({ rules }) {
                   ? "Pertahankan posisi."
                   : "Target tempo " + rule.Min + "–" + rule.Max + " dtk."}
               </p>
+              {!held && (
+                <>
+                  <p>
+                    {groups(reps, (r) => quality[r.Kind])
+                      .map(([key, n]) => key + " " + n)
+                      .join(" · ")}
+                  </p>
+                  {reps.some((r) => r.Decline) && (
+                    <p>{reps.find((r) => r.Decline).Cue}</p>
+                  )}
+                  {report.Skipped?.length > 0 && (
+                    <section>
+                      <b>Tidak dihitung ({report.Skipped.length})</b>
+                      {groups(report.Skipped, (r) => r.Cue).map(([cue, n]) => (
+                        <p key={cue}>
+                          {n} × {cue}
+                        </p>
+                      ))}
+                    </section>
+                  )}
+                </>
+              )}
               {worst && (
                 <div className="tip">
                   <Lightbulb />

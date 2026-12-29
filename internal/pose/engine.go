@@ -45,6 +45,9 @@ type Request struct {
 	Frames   []Frame `json:"frames"`
 }
 type Rep struct {
+	Kind                    string `json:",omitempty"`
+	Decline                 bool   `json:",omitempty"`
+	Inbound, Pause, Return  float64
 	Start, End, Peak, Angle float64
 	Side, Grade, Cue        string
 	Score                   int
@@ -56,6 +59,7 @@ type Reading struct {
 	Valid                    bool
 }
 type Report struct {
+	Skipped           []Attempt      `json:",omitempty"`
 	Parts             map[string]int `json:",omitempty"`
 	Completed         int            `json:",omitempty"`
 	Coach             *Feedback      `json:",omitempty"`
@@ -170,7 +174,7 @@ func measure(f Frame, ratio float64, r Rule, i int) (sample, Reading) {
 			if e == nil || e[1] <= s[1] {
 				return sample{}, read
 			}
-			post = max(0, angle(e, s, Point{s[0], s[1] + 1})-8)
+			post = max(post, angle(e, s, Point{s[0], s[1] + 1})-8)
 		}
 	case "leg_raise":
 		if knee < 0 || math.Abs(s[0]-h[0]) < math.Abs(s[1]-h[1]) {
@@ -202,68 +206,6 @@ func measure(f Frame, ratio float64, r Rule, i int) (sample, Reading) {
 	return sample{value, post, 0, read.Valid}, read
 }
 
-type cycle struct {
-	last, ext, start, peak, low, post, sym, travel, first, prev float64
-	n                                                           int
-	active                                                      bool
-}
-
-func (c *cycle) step(p sample, t float64, r Rule, side string) *Rep {
-	if t-c.last > .75 {
-		*c = cycle{}
-	}
-	c.last = t
-	if !p.valid {
-		*c = cycle{}
-		return nil
-	}
-	if !c.active {
-		if p.a >= r.Ready {
-			c.ext = max(c.ext, p.a)
-		}
-		if c.ext == 0 || p.a > c.ext-min(25, (r.Ready-r.Bottom)*.5) {
-			return nil
-		}
-		c.active = true
-		c.start = t
-		c.low = p.a
-		c.peak = t
-		c.first = p.a
-		c.prev = p.a
-	}
-	if p.a < c.low {
-		c.low = p.a
-		c.peak = t
-	}
-	c.n++
-	c.travel += math.Abs(c.prev - p.a)
-	c.prev = p.a
-	c.post = max(c.post, p.post)
-	if p.sym < 0 || c.sym < 0 {
-		c.sym = -1
-	} else {
-		c.sym = max(c.sym, p.sym)
-	}
-	d := t - c.start
-	if d > max(4, r.Max*3) {
-		*c = cycle{}
-		return nil
-	}
-	if p.a < max(r.Ready, c.ext-min(12, (r.Ready-r.Bottom)*.32)) {
-		return nil
-	}
-	defer func() { *c = cycle{ext: p.a, last: t} }()
-	if c.low > r.Bottom || d < min(.5, r.Min*.55) || c.n < 3 {
-		return nil
-	}
-	extra := c.travel - (c.first + p.a - 2*c.low)
-	metrics := []float64{quality(c.low-r.Ideal, 8, min(30, r.Ready-r.Bottom)), quality(c.post, 0, 30), quality(extra, 9, 45), quality(max(0, r.Min-d, d-r.Max), 0, max(.45, r.Min)), quality(c.sym, 9, 28)}
-	weights := []int{30, 25, 15, 15, 15}
-	if r.Mode != "both" || c.sym < 0 {
-		weights[4] = 0
-	}
-	return result(r, side, c.start, t, c.peak, c.low, metrics, weights)
-}
 func result(r Rule, side string, start, end, peak, low float64, m []float64, w []int) *Rep {
 	rep := &Rep{Start: round(start), End: round(end), Peak: round(peak), Angle: round(low), Side: side, Parts: map[string]int{}}
 	if r.Joint == "raise" || r.Joint == "bridge" || r.Joint == "press" || r.Joint == "ankle" {
@@ -271,7 +213,7 @@ func result(r Rule, side string, start, end, peak, low float64, m []float64, w [
 	}
 	var total, weight float64
 	worst := 75.
-	for i, label := range []string{"Rentang", "Postur", "Stabilitas", "Tempo", "Simetri"} {
+	for i, label := range dimensions[:len(w)] {
 		if w[i] == 0 {
 			continue
 		}
@@ -280,7 +222,7 @@ func result(r Rule, side string, start, end, peak, low float64, m []float64, w [
 		weight += float64(w[i])
 		if m[i] < worst {
 			worst = m[i]
-			rep.Cue = []string{"Sesuaikan rentang gerak dengan target.", r.Cue, "Hindari pantulan di titik balik.", "Jaga tempo sesuai durasi sasaran.", "Seimbangkan sisi kiri dan kanan."}[i]
+			rep.Cue = cues(r)[i]
 		}
 	}
 	rep.Score = int(math.Round(total / weight))
@@ -296,6 +238,7 @@ type Session struct {
 	rule                    Rule
 	ratio, last, hold, prev float64
 	cycles                  [2]cycle
+	history                 [2]series
 	sum, n                  int
 	accum                   [5]float64
 	out                     Report
@@ -366,8 +309,8 @@ func (s *Session) step(f Frame) error {
 	out.Readings = append(out.Readings, read)
 	switch r.Mode {
 	case "single", "arms":
-		add(s.cycles[0].step(l, f.T, r, "Kiri"))
-		add(s.cycles[1].step(b, f.T, r, "Kanan"))
+		add(s.cycles[0].step(l, f.T, lr.Back, r, "Kiri", &out.Skipped, &s.history[0]))
+		add(s.cycles[1].step(b, f.T, br.Back, r, "Kanan", &out.Skipped, &s.history[1]))
 	case "hold":
 		if !p.valid || p.a < r.Ready || p.a > r.Bottom || p.post > 35 {
 			s.hold = -1
@@ -406,7 +349,7 @@ func (s *Session) step(f Frame) error {
 			s.accum = [5]float64{}
 		}
 	default:
-		add(s.cycles[0].step(p, f.T, r, "Tubuh"))
+		add(s.cycles[0].step(p, f.T, read.Back, r, "Tubuh", &out.Skipped, &s.history[0]))
 	}
 	return nil
 }
@@ -422,7 +365,7 @@ func (s *Session) Result() Report {
 
 // Push returns just the latest reading and the reps added since the last call.
 func (s *Session) Push(f Frame) (Report, error) {
-	start := len(s.out.Reps)
+	start, skipped := len(s.out.Reps), len(s.out.Skipped)
 	var feedback Feedback
 	raw := f
 	if s.coach != nil {
@@ -440,6 +383,7 @@ func (s *Session) Push(f Frame) (Report, error) {
 	out := s.Result()
 	out.Readings = out.Readings[len(out.Readings)-1:]
 	out.Reps = out.Reps[start:]
+	out.Skipped = out.Skipped[skipped:]
 	if s.coach != nil {
 		fb := s.coach.guide(s, f, out, feedback)
 		fb.Visibility = visibility(raw)

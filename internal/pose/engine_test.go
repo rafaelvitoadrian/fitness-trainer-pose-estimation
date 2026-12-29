@@ -27,7 +27,7 @@ func TestSample(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, err := Analyze(Request{"bicep_curl", 920. / 556., frames})
-	if err != nil || len(a.Reps) != 19 || a.Score == nil || *a.Score != 88 || a.Grade != "B+" {
+	if err != nil || len(a.Reps) != 19 || a.Score == nil || *a.Score != 91 || a.Grade != "A" {
 		t.Fatal(err, len(a.Reps), a.Grade)
 	}
 	right := 0
@@ -71,7 +71,7 @@ func TestCycles(t *testing.T) {
 					if kind == "gap" && j >= 3 {
 						stamp += 2
 					}
-					if x := c.step(sample{v, 0, 0, kind != "missing" || j != 3}, stamp, r, "body"); x != nil {
+					if x := c.step(sample{v, 0, 0, kind != "missing" || j != 3}, stamp, 0, r, "body", &[]Attempt{}, &series{}); x != nil {
 						count++
 						if x.Score < 0 || x.Score > 100 || x.Grade != Grade(x.Score) {
 							t.Fatal(x)

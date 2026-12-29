@@ -1,4 +1,4 @@
-# Privasi Formlab 1.7.0
+# Privasi Formlab 1.8.0
 
 Dokumen kandidat untuk pengujian. Sebelum publikasi, operator harus menyediakan identitas pengelola, kontak dukungan, tanggal berlaku, URL publik dan kebijakan penyimpanan server yang sebenarnya.
 
@@ -17,4 +17,4 @@ Profil, sesi, titik pose, jadwal, ukuran tubuh dan kunci sinkronisasi disimpan t
 
 ## Catatan pengamanan operator
 
-Pasang pada origin khusus melalui HTTPS. Jangan masukkan skrip pihak ketiga. Kebijakan konten mengunci sumber skrip ke origin sendiri, tetapi komponen panduan 3D memakai kompilasi templat dinamis. Batasi akses volume sinkronisasi, aktifkan enkripsi disk dan cadangan pada host. Server menyimpan sesi dan program dalam JSON yang dapat dibaca operator. Jangan membagikan token atau mencatat header Authorization. Batasi permintaan melalui reverse proxy. Audit keamanan independen dan persetujuan dokumen ini masih diperlukan sebelum distribusi publik penuh.
+Pasang pada origin khusus melalui HTTPS. Jangan masukkan skrip pihak ketiga. Kebijakan konten mengunci sumber skrip ke origin sendiri, mengizinkan kompilasi WebAssembly untuk pemrosesan lokal dan membatasi koneksi web ke origin yang sama serta data lokal. Batasi akses volume sinkronisasi, aktifkan enkripsi disk dan cadangan pada host. Server menyimpan sesi dan program dalam JSON yang dapat dibaca operator. Jangan membagikan token atau mencatat header Authorization. Batasi permintaan melalui reverse proxy. Audit keamanan independen dan persetujuan dokumen ini masih diperlukan sebelum distribusi publik penuh.

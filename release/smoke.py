@@ -118,7 +118,7 @@ tap("Riwayat")
 screen("upgraded")
 adb("shell","uiautomator","dump","/sdcard/view.xml")
 tree=adb("exec-out","cat","/sdcard/view.xml")
-assert b"19 rep" in tree and b"B+" in tree, "Saved example was lost during upgrade"
+assert "19 rep · A".encode() in tree, "Saved example was lost during upgrade"
 tap("Studio")
 sleep(1)
 tap("Mulai kamera")

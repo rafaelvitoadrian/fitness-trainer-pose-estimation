@@ -1,9 +1,9 @@
 # Optional overlay for independent API and web containers.
 services:
   formlab:
-    image: ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:server-v1.7.0
+    image: ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:server-v1.8.0
   web:
-    image: ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:web-v1.7.0
+    image: ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:web-v1.8.0
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]

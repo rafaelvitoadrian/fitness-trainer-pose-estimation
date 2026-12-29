@@ -87,7 +87,7 @@ class ServerTest {
             assertFalse(remote.has("name") || remote.has("playback"))
             val loaded=Workout(remote)
             assertEquals(19,loaded.reps.size)
-            assertEquals("B+",loaded.report.s("Grade"))
+            assertEquals("A",loaded.report.s("Grade"))
             b.save(loaded.copyWith("kg" to 8.5))
             b.reconcile(conn::request)
             a.reconcile(conn::request)

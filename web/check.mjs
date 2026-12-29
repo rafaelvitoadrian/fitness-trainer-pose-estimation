@@ -41,20 +41,19 @@ try {
   await click("Riwayat");
   await p.getByText("Bicep Curl · 19 rep", { exact: false }).first().click();
   await click("Lihat laporan");
+  await p
+    .locator("dialog")
+    .getByText(/Sangat baik/)
+    .first()
+    .waitFor();
   await click("Tutup");
   await click("Panduan");
   await p.waitForTimeout(1800);
-  console.log(
-    await p.evaluate(() => {
-      const l = document.querySelector("lume-scene");
-      return [
-        l?.constructor.name,
-        l?.webgl,
-        l?.clientHeight,
-        l?.calculatedSize,
-      ];
-    }),
-  );
+  const pose = p.locator(".space svg");
+  const before = await pose.innerHTML();
+  assert.ok((await pose.locator("circle").count()) > 0);
+  await p.getByLabel("Rotasi 3D").press("ArrowRight");
+  assert.notEqual(await pose.innerHTML(), before);
   await p.screenshot({ path: "/tmp/guide.png" });
   await click("Tutup");
   await click("Mulai kamera");

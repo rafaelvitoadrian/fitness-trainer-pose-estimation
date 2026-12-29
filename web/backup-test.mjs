@@ -147,7 +147,7 @@ try {
   assert.equal((await other.evaluate(readLocal, "formlab-plan-v1")).focus, 2);
   await button(other, "Riwayat").click();
   await other
-    .getByText(/Bicep Curl · 19 rep · B\+/)
+    .getByText(/Bicep Curl · 19 rep · A/)
     .first()
     .waitFor();
   assert.deepEqual(errors, []);

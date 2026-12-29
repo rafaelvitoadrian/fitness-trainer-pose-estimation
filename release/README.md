@@ -2,7 +2,9 @@
 
 [Unduh versi stabil](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/latest) · [CI](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/actions/workflows/docker-publish.yml) · [CD](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/actions/workflows/android-release.yml)
 
-## Kandidat uji
+## Kanal rilis
+
+Push main menerbitkan image dengan SHA commit. Publikasi tag stabil latest, server dan web dilakukan setelah pengujian paket bertanda tangan dan pemeriksaan digest ketiga image multiarsitektur. Lihat [pengamanan](Security.md).
 
 `release/channel` berisi `candidate` untuk prarilis GitHub tanpa memperbarui latest, server dan web stabil. Gunakan tag versi yang tepat untuk menguji. Setelah validasi, gunakan nomor versi baru, kode versi lebih tinggi dan kanal `stable` untuk rilis produksi. Lihat [persiapan Google Play](Play.md).
 
@@ -49,4 +51,4 @@ Periksa log di Actions. Jika gangguan berasal dari emulator atau jaringan, pilih
 
 - Lakukan [pengujian HP fisik](Checklist.md) untuk setiap kelas perangkat. Ukur FPS, latensi, suhu dan pemakaian baterai untuk Lite, Full dan Heavy.
 - Bandingkan repetisi, durasi dan penilaian teknik dengan rekaman berizin yang diberi label oleh pelatih. Pisahkan hasil per latihan dan sudut kamera.
-- Sebelum rilis Play Store, siapkan AAB, uji internal, kebijakan privasi dan formulir keamanan data. Pertimbangkan enkripsi penyimpanan sesi dan kunci sinkronisasi.
+- Sebelum rilis Play Store, uji AAB melalui jalur internal, lengkapi kebijakan privasi dan isi formulir keamanan data.

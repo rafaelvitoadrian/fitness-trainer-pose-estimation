@@ -388,7 +388,7 @@ func Project(in Input) (Result, error) {
 		}
 	}
 	out.CurrentCount, out.PreviousCount = len(current), len(previous)
-	for _, name := range []string{"Skor teknik", "Rentang", "Postur", "Stabilitas", "Tempo", "Simetri"} {
+	for _, name := range []string{"Skor teknik", "Rentang", "Postur", "Stabilitas", "Tempo", "Simetri", "Kontrol", "Konsistensi"} {
 		avg := func(entries []Entry) *int {
 			sum, n := 0, 0
 			for _, r := range entries {
