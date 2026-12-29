@@ -6,6 +6,19 @@ import { Ruler, RefreshCw } from "lucide-react";
 
 export function ProgramSync({ run, status }) {
   const [link, reload] = useState(planLink);
+  const [saving, setSaving] = useState(false);
+  async function changeLink(value, plan) {
+    setSaving(true);
+    try {
+      if (plan) await vault.setItem(planKey, JSON.stringify(plan));
+      await setLink(value);
+      if (value) await run();
+    } catch {
+      reload(planLink());
+    } finally {
+      setSaving(false);
+    }
+  }
   useEffect(() => {
     const update = () => reload(planLink());
     window.addEventListener("formlab-plan", update);
@@ -25,10 +38,9 @@ export function ProgramSync({ run, status }) {
         <input
           type="checkbox"
           checked={!!link}
-          disabled={!!status.busy}
+          disabled={saving || !!status.busy}
           onChange={(e) => {
-            setLink(e.target.checked ? {} : null);
-            if (e.target.checked) run();
+            changeLink(e.target.checked ? {} : null);
           }}
         />{" "}
         Sinkronkan program dengan server pribadi
@@ -36,9 +48,11 @@ export function ProgramSync({ run, status }) {
       {link && (
         <>
           <small role="status">
-            {conflict
-              ? "Jadwal berubah di kedua perangkat. Pilih versi yang ingin dipertahankan."
-              : status.text || "Menunggu koneksi"}
+            {saving
+              ? "Menyinkronkan…"
+              : conflict
+                ? "Jadwal berubah di kedua perangkat. Pilih versi yang ingin dipertahankan."
+                : status.text || "Menunggu koneksi"}
           </small>
           {conflict ? (
             <div className="plan-conflict">
@@ -66,7 +80,7 @@ export function ProgramSync({ run, status }) {
                   ))}
                   <button
                     className="white"
-                    disabled={status.busy}
+                    disabled={saving || status.busy}
                     onClick={async () => {
                       if (
                         !confirm(
@@ -76,12 +90,13 @@ export function ProgramSync({ run, status }) {
                         )
                       )
                         return;
-                      if (i) await vault.setItem(planKey, JSON.stringify(p));
-                      await setLink({
-                        revision: conflict.revision,
-                        saved: i ? JSON.stringify(p) : null,
-                      });
-                      run();
+                      await changeLink(
+                        {
+                          revision: conflict.revision,
+                          saved: i ? JSON.stringify(p) : null,
+                        },
+                        i ? p : null,
+                      );
                     }}
                   >
                     Pilih {source.toLowerCase()}
@@ -90,7 +105,7 @@ export function ProgramSync({ run, status }) {
               ))}
             </div>
           ) : (
-            <button disabled={status.busy} onClick={run}>
+            <button disabled={saving || status.busy} onClick={run}>
               <RefreshCw />
               Sinkronkan sekarang
             </button>

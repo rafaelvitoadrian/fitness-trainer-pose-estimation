@@ -78,7 +78,12 @@ try {
   await c.locator(".plan-conflict").waitFor();
   assert.equal((await plan()).plan.focus, (f + 2) % 3);
   c.once("dialog", (d) => d.accept());
+  const published = c.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/sessions/plan") && r.request().method() === "PUT",
+  );
   await click(c, "Pilih perangkat");
+  assert.equal((await published).status(), 204);
   await synced(c);
   assert.equal((await plan()).plan.focus, (f + 1) % 3);
   await click(a, "Sinkronkan sekarang");
@@ -99,6 +104,7 @@ try {
   await a.locator("dialog input[type=date]").fill("2020-01-01");
   await a.getByLabel("Berat (kg)").fill("70.0");
   await click(a, "Simpan ukuran");
+  await a.locator("dialog").waitFor({ state: "hidden" });
   await a.reload();
   await click(a, "Progres");
   assert.match(await a.locator(".body-log").innerText(), /\+1.5 kg/);
@@ -107,6 +113,7 @@ try {
   await a.locator(".body-log .record-link").first().click();
   a.once("dialog", (d) => d.accept());
   await click(a, "Hapus catatan");
+  await a.locator("dialog").waitFor({ state: "hidden" });
   assert.doesNotMatch(await a.locator(".body-log").innerText(), /71.5/);
   assert.ok(writes.length >= 3);
   for (const w of writes)
