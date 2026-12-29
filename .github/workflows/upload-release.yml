@@ -21,7 +21,7 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs Formlab-1.2-release.apk | grep -F 'e42206bdf025c4f7b6b98c170f50e87b12168d81f1a097b55285065aefc09d5f'
           test "$(gh release view v1.2.0 --json isDraft --jq .isDraft)" = true
-          gh release view v1.2.0 --json url
+          gh release upload v1.2.0 Formlab-1.2-release.apk SHA256SUMS.txt --clobber
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
