@@ -1,4 +1,6 @@
-# Formlab 1.3.1
+# Formlab 1.3.2
+
+[**Unduh APK stabil**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/latest) · [Status pengujian](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/actions/workflows/docker-publish.yml) · [CI/CD dan rilis Android](release/README.md) · [Uji di HP](release/Checklist.md)
 
 Studio analisis gerakan berbahasa Indonesia. Server dan mesin penilaian ditulis dalam Go. Android memakai Jetpack Compose dan memanggil mesin Go melalui JNI. Web memakai React 19 dan menjalankan mesin Go sebagai WebAssembly. MediaPipe Pose Landmarker Lite, Full atau Heavy membaca 33 titik tubuh. Model dan aset tersedia lokal. Aplikasi tidak mengirim video pengguna ke server.
 
@@ -8,9 +10,9 @@ Pilih latihan, beban tambahan, set dan target. **Riwayat** menampilkan perkemban
 
 ## Pasang di Android
 
-**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.3.1, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.0, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
+**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.3.2, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.0 atau 1.3.1, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
 
-1. Gunakan [**Formlab-1.3.1-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.3.1/Formlab-1.3.1-release.apk) untuk Android 9 ke atas. **Khusus Android 8.0 atau 8.1**, gunakan [Formlab-1.3.1-Android8.apk](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.3.1/Formlab-1.3.1-Android8.apk). Rilis stabil ini tersedia langsung dari GitHub. Distribusi Play Store belum tersedia. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
+1. Gunakan [**Formlab-1.3.2-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.3.2/Formlab-1.3.2-release.apk) untuk Android 9 ke atas. **Khusus Android 8.0 atau 8.1**, gunakan [Formlab-1.3.2-Android8.apk](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.3.2/Formlab-1.3.2-Android8.apk). Rilis stabil ini tersedia langsung dari GitHub. Distribusi Play Store belum tersedia. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
 2. Buka APK dan izinkan pemasangan dari aplikasi pengunduh bila diminta. Matikan lagi izin pemasangan setelah selesai.
 3. Buka Formlab. Putar contoh, tekan salah satu repetisi, dan buka laporan. Izinkan kamera hanya ketika memakai kamera langsung. Menu unggah menggunakan pemilih berkas Android.
 4. Uji kamera depan dan belakang, video pribadi, simpan CSV, cetak PDF, lalu buka Riwayat. Nonaktifkan koneksi data untuk mengecek aset lokal. Ekspor WebM atau MP4 memerlukan codec perangkat yang kompatibel. Jika kamera ditolak, aktifkan di Setelan → Aplikasi → Formlab → Izin.
@@ -31,20 +33,12 @@ Pilih model di **Mulai kamera** atau **Unggah video**. Aplikasi mengingat piliha
 
 Kamera Android membatasi analisis hingga sekitar sepuluh sampel per detik. Kamera depan menampilkan pratinjau seperti cermin. Video disimpan sementara tanpa audio di cache privat untuk pemutaran sesi dan dibersihkan saat sesi berikutnya atau aplikasi ditutup/dibuka kembali. Jika perangkat hanya mendukung dua aliran kamera sekaligus, pose dan nilai tetap tersedia tanpa video. Putar ulang dari riwayat menggunakan titik pose. Gunakan Studio setelah sesi untuk perbandingan, detail repetisi dan ekspor. Lihat [catatan audit dan pengujian](DESIGN.md).
 
-## Pasang Docker dari arsip server 1.2
+## Pasang Docker dari GitHub Container Registry
 
-Untuk Intel atau AMD 64-bit jalankan dua perintah berikut.
-
-```sh
-docker load -i formlab-1.2-linux-amd64.tar.gz
-docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 formlab:1.2-amd64
-```
-
-Untuk ARM 64-bit seperti Apple Silicon gunakan berkas dan tag yang sesuai.
+Untuk Linux AMD64 dan ARM64 gunakan image yang sama. Docker memilih arsitektur saat mengunduh.
 
 ```sh
-docker load -i formlab-1.2-linux-arm64.tar.gz
-docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 formlab:1.2-arm64
+docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.3.2
 ```
 
 Buka **http://localhost:8080**. Cek `http://localhost:8080/health`. Jalankan hanya satu varian. Kamera browser memerlukan localhost atau HTTPS tepercaya. IP LAN melalui HTTP biasanya tidak bisa memakai kamera. Perintah ini menjalankan mode lokal. Untuk akses HP gunakan [konfigurasi HTTPS](deploy/README.md). Docker tidak perlu akses ke kamera host.

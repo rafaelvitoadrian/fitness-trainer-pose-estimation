@@ -1,0 +1,151 @@
+name: Publish signed Android and server release
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+concurrency: release-${{ github.ref }}
+
+jobs:
+  preflight:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+      bundle: ${{ steps.check.outputs.bundle }}
+      previous: ${{ steps.check.outputs.previous }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ./release/check-version.sh "$GITHUB_REF_NAME"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [[ $previous =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$previous" != "$GITHUB_REF_NAME"
+          test "$(printf '%s\n' "$previous" "$GITHUB_REF_NAME" | sort -V | tail -1)" = "$GITHUB_REF_NAME"
+          bundle=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/apk-signatures/$GITHUB_REF_NAME" --jq ".[]|select(.ref==\"refs/heads/apk-signatures/$GITHUB_REF_NAME\")|.object.sha")
+          if [[ -n "$bundle" ]]; then
+            run=$(gh api "repos/$GITHUB_REPOSITORY/contents/run?ref=$bundle" --jq .content | base64 -d)
+          else
+            run=$(gh run list --workflow docker-publish.yml --commit "$GITHUB_SHA" --event push --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          fi
+          [[ $run =~ ^[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '[.head_sha,.head_branch,.event,.path,.conclusion]|join(" ")')" = "$GITHUB_SHA main push .github/workflows/docker-publish.yml success"
+          printf 'run=%s\nbundle=%s\nprevious=%s\n' "$run" "$bundle" "$previous" >> "$GITHUB_OUTPUT"
+
+  sign:
+    needs: preflight
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 26, suffix: Android8, arch: x86, profile: pixel}
+          - {api: 35, suffix: release, arch: x86_64, profile: pixel_6}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.preflight.outputs.run }}
+          name: unsigned-${{ matrix.api }}
+          path: bin
+      - uses: actions/checkout@v4
+        if: needs.preflight.outputs.bundle != ''
+        with:
+          ref: ${{ needs.preflight.outputs.bundle }}
+          path: signatures
+          persist-credentials: false
+      - name: Apply public signature from local signer
+        if: needs.preflight.outputs.bundle != ''
+        env:
+          API: ${{ matrix.api }}
+        run: |
+          zstd -d --long=27 --patch-from=bin/formlab-unsigned.apk "signatures/$API.zst" -o bin/formlab-release.apk
+          sha256sum -c "signatures/$API.sha256"
+      - name: Sign with GitHub Actions secrets
+        if: needs.preflight.outputs.bundle == ''
+        env:
+          KEYSTORE: ${{ secrets.FORMLAB_KEYSTORE_BASE64 }}
+          FORMLAB_STORE_PASS: ${{ secrets.FORMLAB_STORE_PASS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${KEYSTORE:?Configure Actions secrets or use release/local-sign.sh before pushing the tag}"
+          export FORMLAB_KEYSTORE="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$FORMLAB_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$FORMLAB_KEYSTORE"
+          unset KEYSTORE
+          ./android/sign.sh
+      - name: Check certificate, package, version, alignment and offline models
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.preflight.outputs.previous }}
+        run: |
+          ./release/verify.sh bin/formlab-release.apk ${{ matrix.api }} "${GITHUB_REF_NAME#v}"
+          if [[ ${{ matrix.api }} = 35 ]]; then
+            gh release download "$PREVIOUS" -p "Formlab-${PREVIOUS#v}-release.apk" -O prior.apk
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 12
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: ${{ matrix.arch }}
+          profile: ${{ matrix.profile }}
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
+          script: python3 release/smoke.py bin/formlab-release.apk
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-check-${{ matrix.api }}
+          path: shots/
+          if-no-files-found: ignore
+      - run: mv bin/formlab-release.apk "Formlab-${GITHUB_REF_NAME#v}-${{ matrix.suffix }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-${{ matrix.api }}
+          path: Formlab-*.apk
+          if-no-files-found: error
+
+  images:
+    needs: sign
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/release-images.yml
+
+  publish:
+    needs: [preflight, images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: signed-[0-9]*
+          merge-multiple: true
+          path: dist
+      - name: Publish both APKs, Compose, checklist and checksums together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN: ${{ needs.preflight.outputs.run }}
+        run: ./release/publish.sh
