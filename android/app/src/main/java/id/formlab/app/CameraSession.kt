@@ -31,6 +31,8 @@ internal data class LiveStats(
     val level:String="",
     val voice:String="",
     val detected:String="",
+    val remaining:Int=0,
+    val resumed:Boolean=false,
     val metrics:String=""
 )
 
@@ -46,7 +48,10 @@ internal class CameraSession(
     var variant by mutableStateOf(config.getString("model"))
         private set
     private var probe=if(variant=="auto")ModelProbe() else null
-    private val voice=if(config.optBoolean("voice")) Voice(host) else null
+    private val coachAudio=config.optBoolean("voice")
+    private val timerAudio=config.optBoolean("restAudio")
+    fun skipRest(){workout.skipRest()}
+    private val voice=if(coachAudio||timerAudio) Voice(host) else null
     private val meter=if(config.optBoolean("stats")) Performance(host) else null
     val front = config.getBoolean("front")
     val hold = config.getBoolean("hold")
@@ -166,7 +171,7 @@ internal class CameraSession(
         val width = bitmap.width
         val height = bitmap.height
         val startNs=System.nanoTime()
-        val points = requireNotNull(engine).detect(bitmap,ms)
+        val points = if(workout.resting(ms/1000.0))JSONArray() else requireNotNull(engine).detect(bitmap,ms)
         val latency=(System.nanoTime()-startNs)/1000000.0
         probe?.let { test->
             val choice=test.record(latency)
@@ -188,7 +193,8 @@ internal class CameraSession(
         main.execute {
             if (!stopping) {
                 stats=update
-                voice?.cue(update.voice)
+                if(update.resumed && timerAudio)voice?.cue("start")
+                else if(coachAudio && update.remaining==0)voice?.cue(update.voice)
                 if(workout.done) stop()
             }
         }

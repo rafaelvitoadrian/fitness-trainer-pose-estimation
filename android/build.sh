@@ -11,6 +11,10 @@ gradle="${GRADLE:-./gradlew}"
 cp app/build/outputs/apk/debug/app-debug.apk ../bin/formlab-debug.apk
 cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk ../bin/formlab-test.apk
 cp app/build/outputs/apk/release/app-release-unsigned.apk ../bin/formlab-unsigned.apk
+if [ "${ANDROID8:-false}" != true ]; then
+  "$gradle" -Pandroid8=false :app:bundleRelease
+  cp app/build/outputs/bundle/release/app-release.aab ../bin/formlab-unsigned.aab
+fi
 if [ -n "${FORMLAB_KEYSTORE:-}" ]; then
   ./sign.sh
 fi

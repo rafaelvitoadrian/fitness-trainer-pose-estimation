@@ -54,7 +54,7 @@ import {
   download,
 } from "./core";
 import { createOverlay, gif, paint } from "./overlay";
-import { counter, captureNative, galleryNative } from "./capture";
+import { restClock, counter, captureNative, galleryNative } from "./capture";
 import { speaker, meter } from "./coach";
 import { model, scan, readVideo, variants, selectModel } from "./tracker";
 import { Ring, Graph, Saved } from "./widgets";
@@ -113,6 +113,13 @@ function Modal({ title, close, children }) {
 function App({ rules }) {
   const sync = useRef(),
     voice = useRef();
+  const rest = useRef(null);
+  const [restSeconds, setRest] = useState(() =>
+    Number(localStorage.getItem("rest-seconds") ?? 15),
+  );
+  const [restAudio, setRestAudio] = useState(
+    () => localStorage.getItem("rest-audio") !== "false",
+  );
   const [offline, setOffline] = useState("Menyiapkan akses offline…");
   const [settings, setSettings] = useState(() => ({
     calibrate: localStorage.getItem("coach-calibrate") !== "false",
@@ -448,7 +455,9 @@ function App({ rules }) {
     open("");
     progress(0);
     try {
-      voice.current = speaker(settings.voice);
+      voice.current = speaker(
+        settings.voice || (sets > 1 && restSeconds > 0 && restAudio),
+      );
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: front ? "user" : "environment",
@@ -510,6 +519,7 @@ function App({ rules }) {
         recorder.start();
       } catch {}
       const step = counter(goal, sets);
+      const clock = (rest.current = restClock(restSeconds));
       let ready = !settings.calibrate;
       rec.current = () => {
         setLive(false);
@@ -540,17 +550,23 @@ function App({ rules }) {
         }
         try {
           const before = performance.now();
-          const frame = scan(v, n);
+          const { remaining, resumed } = clock.tick(n);
+          const frame = remaining
+            ? { t: Math.round(n * 1000) / 1000, p: [] }
+            : scan(v, n);
           const perf = measurePerf?.(performance.now() - before);
           const r = JSON.parse(window.gerakPush(JSON.stringify(frame)));
           ready = r.Coach.Ready;
           frames.push(ready ? frame : { t: frame.t, p: [] });
-          voice.current?.cue(r.Coach.Voice);
+          if (resumed && restAudio) voice.current?.cue("start");
+          else if (!remaining && settings.voice)
+            voice.current?.cue(r.Coach.Voice);
           readings.push(...r.Readings);
           results.push(...r.Reps);
           r.Readings = readings;
           r.Reps = results;
           const state = step(r, results.length);
+          clock.enter(n, state);
           r.Hint = state.hint;
           change({
             ...base,
@@ -560,6 +576,7 @@ function App({ rules }) {
             livePoints: frame.p,
             perf,
             set: state.currentSet,
+            remaining,
           });
           seekTo(n);
           if (state.done) {
@@ -971,7 +988,20 @@ function App({ rules }) {
                     Set {session.set || 1}/{sets} ·{" "}
                     {held ? report.Current : count} /{" "}
                     {held ? goal : goal * sets} {report.Unit}
-                    <div role="status">{report.Coach?.Text || report.Hint}</div>
+                    {session.remaining ? (
+                      <div className="rest-clock row">
+                        <strong role="timer">
+                          Istirahat · {session.remaining} dtk
+                        </strong>
+                        <button onClick={() => rest.current?.skip()}>
+                          Lewati jeda
+                        </button>
+                      </div>
+                    ) : (
+                      <div role="status">
+                        {report.Coach?.Text || report.Hint}
+                      </div>
+                    )}
                     {report.Coach?.Detected && (
                       <div>
                         Mirip{" "}
@@ -1304,6 +1334,8 @@ function App({ rules }) {
         ) : nav !== "Riwayat" ? (
           <Training
             page={nav}
+            status={status}
+            run={() => sync.current.run()}
             {...{ rules, reset, history, Modal }}
             start={cameraDialog}
             toast={toastMsg}
@@ -1361,6 +1393,55 @@ function App({ rules }) {
                   onValueChange={(n) => target(n || 1)}
                 />
               </div>
+              {sets > 1 && (
+                <div className="rest-options">
+                  <label className="field">
+                    Istirahat antarset
+                    <select
+                      value={restSeconds}
+                      onChange={(e) => {
+                        setRest(+e.target.value);
+                        localStorage.setItem("rest-seconds", e.target.value);
+                      }}
+                    >
+                      {[0, 15, 30, 45, 60].map((n) => (
+                        <option value={n} key={n}>
+                          {n ? n + " detik" : "Tanpa jeda"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {restSeconds > 0 && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={restAudio}
+                        onChange={(e) => {
+                          setRestAudio(e.target.checked);
+                          localStorage.setItem(
+                            "rest-audio",
+                            String(e.target.checked),
+                          );
+                        }}
+                      />{" "}
+                      Suara saat jeda selesai
+                    </label>
+                  )}
+                  <small>
+                    Kamera tetap merekam selama jeda. Penghitungan berhenti
+                    sementara. Batas 3 menit termasuk jeda.
+                  </small>
+                  {(sets - 1) * restSeconds +
+                    (rules.find((m) => m.ID === draft).Mode === "hold"
+                      ? goal * sets
+                      : 0) >=
+                    180 && (
+                    <p role="alert">
+                      Kurangi jeda atau target agar sesi muat dalam 3 menit.
+                    </p>
+                  )}
+                </div>
+              )}
               <fieldset className="coach-settings">
                 <legend>Pelatih langsung</legend>
                 {Object.entries({

@@ -2,6 +2,12 @@
 
 [Unduh versi stabil](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/latest) · [CI](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/actions/workflows/docker-publish.yml) · [CD](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/actions/workflows/android-release.yml)
 
+## Kandidat uji
+
+`release/channel` berisi `candidate` untuk prarilis GitHub tanpa memperbarui latest, server dan web stabil. Gunakan tag versi yang tepat untuk menguji. Setelah validasi, gunakan nomor versi baru, kode versi lebih tinggi dan kanal `stable` untuk rilis produksi. Lihat [persiapan Google Play](Play.md).
+
+Build menghasilkan `unsigned-bundle` selain dua APK. Pada mesin lokal siapkan JDK 21 (java dan jarsigner di PATH), Python 3, zstd dan bundletool 1.18.2. Skrip akan mengambil dan memeriksa bundletool bila belum tersedia. Bila memakai CI_APKS, sediakan juga `bundle/formlab-unsigned.aab`. Hanya perbedaan biner publik dan checksum yang dipublikasikan untuk rekonstruksi APK dan AAB.
+
 ## Dari perubahan kode sampai APK
 
 1. Pull request menjalankan pengujian Go, browser, Android 8 dan Android 15. Push ke `main` juga menerbitkan image Linux AMD64 dan ARM64. Gunakan artefak `formlab-android-35` atau `formlab-android-26` hanya untuk uji debug. File `unsigned-*` belum bisa dipasang.

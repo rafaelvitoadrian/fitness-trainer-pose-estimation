@@ -40,9 +40,25 @@ for api in 26 35; do
   fi
   rm "$tmp"/bin/*.apk
 done
+if [[ -n ${CI_APKS:-} ]]; then
+  cp "$CI_APKS/bundle/formlab-unsigned.aab" "$tmp/bin/"
+else
+  gh run download "$run" -n unsigned-bundle -D "$tmp/bin"
+fi
+./release/bundle.sh sign "$tmp/bin"
+./release/bundle.sh verify "$tmp/bin"
+(
+  cd "$tmp"
+  zstd -q --long=27 --patch-from=bin/formlab-unsigned.aab bin/formlab-release.aab -o play.zst
+  test "$(stat -c%s play.zst)" -lt 8388608
+  sha256sum bin/formlab-unsigned.aab bin/formlab-release.aab > play.sha256
+)
+if [[ -n ${SIGNED_OUT:-} ]]; then
+  cp "$tmp/bin/formlab-release.aab" "$SIGNED_OUT/Formlab-${tag#v}-play.aab"
+fi
 echo "$run" > "$tmp/run"
 tree=$(
-  for file in run 26.zst 35.zst 26.sha256 35.sha256; do
+  for file in run 26.zst 35.zst 26.sha256 35.sha256 play.sha256 play.zst; do
     printf '100644 blob %s\t%s\n' "$(git hash-object -w "$tmp/$file")" "$file"
   done | git mktree
 )

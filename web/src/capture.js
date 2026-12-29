@@ -111,3 +111,33 @@ export function galleryNative(variant, duration, progress) {
     window.Formlab.gallery(id, variant, Math.ceil(duration * 10));
   });
 }
+
+// Use the same clock as camera frames. A single release frame is required
+// even on an immediate skip so a continuous hold cannot count as two sets.
+export function restClock(seconds) {
+  let end = 0,
+    lastSet = 1,
+    skip = false,
+    released = false;
+  return {
+    enter(now, state) {
+      if (!seconds || state.done || state.currentSet <= lastSet) return;
+      lastSet = state.currentSet;
+      end = now + seconds;
+      skip = false;
+      released = false;
+    },
+    skip() {
+      skip = true;
+    },
+    tick(now) {
+      if (!end) return { remaining: 0, resumed: false };
+      if (released && (now >= end || skip)) {
+        end = 0;
+        return { remaining: 0, resumed: true };
+      }
+      released = true;
+      return { remaining: Math.max(1, Math.ceil(end - now)), resumed: false };
+    },
+  };
+}

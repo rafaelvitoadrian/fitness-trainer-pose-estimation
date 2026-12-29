@@ -10,6 +10,8 @@ import {
   Trophy,
   Video,
 } from "lucide-react";
+import { BodyLog, ProgramSync, Focus } from "./Personal";
+import { planLink } from "./program";
 import anatomy from "./anatomy.json";
 import { store } from "./core";
 
@@ -66,6 +68,8 @@ function Day({ day: d, select, report: r, compact }) {
   );
 }
 function Schedule({
+  run,
+  status,
   report: r,
   select,
   plan,
@@ -104,6 +108,7 @@ function Schedule({
           </button>
         </div>
       </div>
+      <ProgramSync run={run} status={status} />
       <div className="train-grid">
         <div>
           <section className="week-plan">
@@ -274,8 +279,8 @@ function Schedule({
           </div>
           <p>
             Pilih minimal satu hari. Sisakan waktu pemulihan. Pilihan latihan
-            khusus tetap berlaku saat fokus berubah. Jadwal tersimpan di
-            perangkat ini.
+            khusus tetap berlaku saat fokus berubah. Jadwal tersimpan lokal dan
+            dapat disinkronkan jika diaktifkan.
           </p>
           <button
             disabled={!edit.days.length}
@@ -414,7 +419,7 @@ function MuscleMap({ groups, rules, pick, selected }) {
     </section>
   );
 }
-function Progress({ report: r, choose, range, rules, replay }) {
+function Progress({ Modal, report: r, choose, range, rules, replay }) {
   const pick = (id) => {
     choose(id);
     document.getElementById("technique")?.scrollIntoView({ block: "start" });
@@ -477,6 +482,7 @@ function Progress({ report: r, choose, range, rules, replay }) {
                 ))}
               </select>
             </label>
+            <Focus coach={r.Coach} />
             <p>
               Kini · {r.CurrentLabel} · {r.CurrentCount} sesi
               <br />
@@ -537,6 +543,7 @@ function Progress({ report: r, choose, range, rules, replay }) {
               <p>Selesaikan satu sesi gerakan ini untuk mencatat rekor.</p>
             )}
           </section>
+          <BodyLog today={r.Today} Modal={Modal} />
           <section className="train-paper">
             <h2>
               Pencapaian · {r.Badges.filter((b) => b.Earned).length}/
@@ -568,7 +575,17 @@ function Progress({ report: r, choose, range, rules, replay }) {
     </>
   );
 }
-export function Training({ page, history, rules, start, reset, Modal, toast }) {
+export function Training({
+  run,
+  status,
+  page,
+  history,
+  rules,
+  start,
+  reset,
+  Modal,
+  toast,
+}) {
   const [plan, update] = useState(saved),
     [selected, select] = useState(""),
     [exercise, choose] = useState(""),
@@ -577,6 +594,15 @@ export function Training({ page, history, rules, start, reset, Modal, toast }) {
   useEffect(() => {
     const id = setInterval(() => tick(civil(new Date())), 30000);
     return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    const receive = () => update(saved());
+    window.addEventListener("formlab-plan", receive);
+    window.addEventListener("storage", receive);
+    return () => {
+      window.removeEventListener("formlab-plan", receive);
+      window.removeEventListener("storage", receive);
+    };
   }, []);
   const report = useMemo(
     () =>
@@ -610,6 +636,7 @@ export function Training({ page, history, rules, start, reset, Modal, toast }) {
     try {
       localStorage.setItem(key, JSON.stringify(p));
       update(p);
+      if (planLink()) run();
       return true;
     } catch {
       toast("Program gagal disimpan di perangkat ini.");
@@ -621,10 +648,21 @@ export function Training({ page, history, rules, start, reset, Modal, toast }) {
     <div className="training">
       {page === "Program" ? (
         <Schedule
-          {...{ plan, save, select, rules, report, start, replay, Modal }}
+          {...{
+            plan,
+            save,
+            select,
+            rules,
+            report,
+            start,
+            replay,
+            Modal,
+            run,
+            status,
+          }}
         />
       ) : (
-        <Progress {...{ report, rules, choose, replay }} range={range} />
+        <Progress {...{ Modal, report, rules, choose, replay }} range={range} />
       )}
     </div>
   );

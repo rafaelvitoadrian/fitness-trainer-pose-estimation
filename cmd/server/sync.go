@@ -124,7 +124,9 @@ func (j *journal) save(rev revision, value any) error {
 	if err = os.Rename(f.Name(), filepath.Join(j.dir, rev.ID+".json")); err != nil {
 		return err
 	}
-	j.index[rev.ID] = rev
+	if rev.ID != "plan" {
+		j.index[rev.ID] = rev
+	}
 	return nil
 }
 
@@ -150,6 +152,10 @@ func (j *journal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/api/sessions")
+	if id == "/plan" {
+		j.plan(w, r)
+		return
+	}
 	if id != "" {
 		if !strings.HasPrefix(id, "/") || !sessionID.MatchString(id[1:]) {
 			http.NotFound(w, r)

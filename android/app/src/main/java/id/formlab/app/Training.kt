@@ -37,7 +37,7 @@ private val shape=RoundedCornerShape(16.dp)
 private fun pretty(date:String)=LocalDate.parse(date).format(dateFormat)
 private fun JSONObject.items(key:String)=optJSONArray(key)?.rows().orEmpty()
 private fun JSONArray.strings()=List(length()){getString(it)}
-private const val planKey="formlab-plan-v1"
+
 internal fun defaultPlan()=json("focus" to 0,"level" to 0,"days" to JSONArray(listOf(0,2,4)),"custom" to JSONObject())
 
 internal fun trainingRows(history:List<JSONObject>,zone:ZoneId=ZoneId.systemDefault()):JSONArray{
@@ -55,7 +55,7 @@ internal fun trainingRows(history:List<JSONObject>,zone:ZoneId=ZoneId.systemDefa
 @Composable internal fun Training(a:MainActivity){
     var today by remember { mutableStateOf(LocalDate.now().toString()) }
     LaunchedEffect(Unit){while(true){delay(30000);today=LocalDate.now().toString()}}
-    var plan by remember { mutableStateOf(a.prefs.getString(planKey,null)?.let{JSONObject(it)} ?: defaultPlan()) }
+    var plan by remember(a.programVersion) { mutableStateOf(a.prefs.getString(planKey,null)?.let{JSONObject(it)} ?: defaultPlan()) }
     var day by remember {mutableStateOf("")}
     var exercise by remember {mutableStateOf("")}
     var period by remember {mutableIntStateOf(28)}
@@ -69,6 +69,7 @@ internal fun trainingRows(history:List<JSONObject>,zone:ZoneId=ZoneId.systemDefa
             if(a.tab==1) Program(a,report,plan,{ day=it },{
                 a.prefs.edit().putString(planKey,it.toString()).apply()
                 plan=it
+                if(a.prefs.contains(linkKey))a.sync()
             }) else Progress(a,report,{exercise=it},{period=it},scroll)
         }
     }
@@ -168,6 +169,7 @@ internal fun trainingRows(history:List<JSONObject>,zone:ZoneId=ZoneId.systemDefa
             }
         }
     }
+    ProgramLink(a,plan)
     Section{
         Line{
             TextButton(onClick={select(r.s("PreviousMonth"))},modifier=Modifier.semantics{contentDescription="Bulan sebelumnya"}){Text("‹",fontSize=26.sp)}
@@ -206,7 +208,7 @@ internal fun trainingRows(history:List<JSONObject>,zone:ZoneId=ZoneId.systemDefa
                 }
             }
         }
-        Note("Pilih minimal satu hari. Sisakan waktu pemulihan. Latihan khusus tetap berlaku saat fokus berubah. Jadwal tersimpan di perangkat ini.")
+        Note("Pilih minimal satu hari. Sisakan waktu pemulihan. Latihan khusus tetap berlaku saat fokus berubah. Jadwal tersimpan lokal dan dapat disinkronkan jika diaktifkan.")
         Action("Simpan program",bright=true,enabled=days.isNotEmpty()){
             save(JSONObject(plan.toString()).putAll("focus" to focus,"level" to level,"days" to JSONArray(days)))
             edit=false
@@ -253,6 +255,15 @@ internal fun trainingRows(history:List<JSONObject>,zone:ZoneId=ZoneId.systemDefa
     Section{
         Title("Perbandingan teknik")
         Exercise(r.s("Exercise"),select=choose)
+        val c=r.getJSONObject("Coach")
+        val learned=c.optBoolean("Learned")
+        Column(Modifier.fillMaxWidth().background(Color(0xffeff7e3),shape).padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Note("Pelatih pribadi · "+if(learned)c.s("Samples")+" sesi terakhir" else "Panduan gerakan")
+            Text(c.s("Focus")+if(learned)" · "+c.s("Mean")+"/100" else "",fontWeight=FontWeight.Bold,fontSize=18.sp)
+            Text(c.s("Advice"))
+            Note(if(learned)"Rerata berbobot · Perubahan dari sesi pertama ke terakhir "+(if(c.i("Change")>0)"+" else "")+c.s("Change")+" poin."
+                else "Saran personal tersedia setelah 3 sesi gerakan ini memiliki rincian teknik.")
+        }
         Note("Kini · "+r.s("CurrentLabel")+" · "+r.i("CurrentCount")+" sesi")
         Note("Lalu · "+r.s("PreviousLabel")+" · "+r.i("PreviousCount")+" sesi")
         val comparisons=r.items("Comparison")
@@ -286,6 +297,7 @@ internal fun trainingRows(history:List<JSONObject>,zone:ZoneId=ZoneId.systemDefa
             }
         }
     }
+    BodyLog(a,r.s("Today"))
     val badges=r.items("Badges")
     Section{
         Title("Pencapaian · "+badges.count{it.optBoolean("Earned")}+"/"+badges.size)
@@ -397,5 +409,95 @@ private class Area(val id:String,svg:String){
             }
             Text("Perkiraan berdasarkan jenis latihan. Satu sesi dapat melibatkan beberapa kelompok otot.",fontSize=13.sp)
         }
+    }
+}
+
+internal const val bodyKey="formlab-body-v1"
+private data class Measure(val key:String,val name:String,val unit:String="cm",val max:Int=300)
+private val fields=listOf(Measure("kg","Berat","kg",600),Measure("waist","Pinggang"),
+    Measure("chest","Dada"),Measure("arm","Lengan",max=150),Measure("thigh","Paha",max=200))
+internal fun bodyEntry(input:Map<String,String>):JSONObject {
+    val next=JSONObject()
+    for(f in fields){
+        val value=input[f.key]?.trim()?.replace(',','.')?.takeIf{it.isNotEmpty()}?:continue
+        val number=value.toDoubleOrNull()
+        require(number!=null && number>0 && number<=f.max && Regex("[0-9]+([.][0-9])?").matches(value)){
+            f.name+" harus lebih dari 0 hingga "+f.max+" dengan maksimal satu angka desimal."
+        }
+        next.put(f.key,number)
+    }
+    require(next.length()>0){"Isi minimal satu ukuran."}
+    return next
+}
+
+@Composable private fun BodyLog(a:MainActivity,today:String){
+    var log by remember{mutableStateOf(JSONObject(a.prefs.getString(bodyKey,"{}")!!))}
+    var date by remember{mutableStateOf("")}
+    var open by remember{mutableStateOf(false)}
+    val dates=log.keys().asSequence().sortedDescending().toList()
+    fun save(next:JSONObject){
+        a.prefs.edit().putString(bodyKey,next.toString()).apply()
+        log=next;date=""
+    }
+    Section{
+        Title("Ukuran tubuh")
+        Note("Catat manual pada kondisi yang serupa. Data hanya tersimpan di perangkat ini.")
+        for(f in fields){
+            val days=dates.filter {log.getJSONObject(it).has(f.key)}
+            if(days.isEmpty())continue
+            val value=log.getJSONObject(days[0]).n(f.key)
+            HorizontalDivider()
+            Line{
+                Column(Modifier.weight(1f)){
+                    Text(f.name);Note(pretty(days[0]))
+                }
+                Column(Modifier.weight(1.35f),horizontalAlignment=Alignment.End){
+                    Text(value.fmt()+" "+f.unit,fontWeight=FontWeight.Bold,fontSize=18.sp)
+                    if(days.size>1){
+                        val diff=value-log.getJSONObject(days[1]).n(f.key)
+                        Note((if(diff>0)"+" else "")+diff.fmt()+" "+f.unit+" sejak "+pretty(days[1]))
+                    }else Note("Catatan awal")
+                }
+            }
+        }
+        Action("Catat ukuran"){date=today}
+        if(dates.isNotEmpty())TextButton(onClick={open=!open}){Text(if(open)"Tutup riwayat" else "Riwayat ukuran · "+dates.size+" hari")}
+        if(open)for(d in dates){
+            val row=log.getJSONObject(d)
+            Line{
+                Column(Modifier.weight(1f)){
+                    Text(pretty(d),fontWeight=FontWeight.Bold)
+                    Note(fields.filter{row.has(it.key)}.joinToString(" · "){it.name+" "+row.n(it.key).fmt()+" "+it.unit})
+                }
+                TextButton(onClick={date=d}){Text("Ubah")}
+            }
+        }
+    }
+    if(date.isNotEmpty())Editor("Catat ukuran",{date=""}){
+        var message by remember(date){mutableStateOf("")}
+        var remove by remember(date){mutableStateOf(false)}
+        var input by remember(date){mutableStateOf(fields.associate{it.key to (log.optJSONObject(date)?.s(it.key)?:"")})}
+        OutlinedButton(onClick={
+            val day=LocalDate.parse(date)
+            val popup=android.app.DatePickerDialog(a,{_,y,m,d->date=LocalDate.of(y,m+1,d).toString()},
+                day.year,day.monthValue-1,day.dayOfMonth)
+            popup.datePicker.maxDate=System.currentTimeMillis()
+            popup.show()
+        }){Text("Tanggal · "+pretty(date))}
+        Note(if(log.has(date))"Perbarui catatan untuk tanggal ini." else "Isi minimal satu ukuran. Gunakan maksimal satu angka desimal.")
+        for(f in fields){
+            OutlinedTextField(input.getValue(f.key),{if(it.length<=6)input=input+(f.key to it)},
+                modifier=Modifier.fillMaxWidth(),label={Text(f.name+" ("+f.unit+")")},singleLine=true,
+                keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Decimal))
+        }
+        if(message.isNotEmpty())Text(message,color=MaterialTheme.colorScheme.error)
+        Action("Simpan ukuran",bright=true){
+            try{save(JSONObject(log.toString()).put(date,bodyEntry(input)))}
+            catch(e:IllegalArgumentException){message=e.message?:"Periksa ukuran."}
+        }
+        if(log.has(date))TextButton(onClick={remove=true}){Text("Hapus catatan")}
+        if(remove)AlertDialog(onDismissRequest={remove=false},title={Text("Hapus ukuran "+pretty(date)+"?")},
+            confirmButton={TextButton(onClick={save(JSONObject(log.toString()).apply{remove(date)})}){Text("Hapus")}},
+            dismissButton={TextButton(onClick={remove=false}){Text("Batal")}})
     }
 }

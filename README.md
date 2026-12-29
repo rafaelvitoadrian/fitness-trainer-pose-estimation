@@ -1,8 +1,16 @@
-# Formlab 1.5.0
+# Formlab 1.6.0 · Kandidat uji
 
 [**Unduh APK stabil**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/latest) · [Status pengujian](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/actions/workflows/docker-publish.yml) · [CI/CD dan rilis Android](release/README.md) · [Uji di HP](release/Checklist.md)
 
 Studio analisis gerakan berbahasa Indonesia. Server dan mesin penilaian ditulis dalam Go. Android memakai Jetpack Compose dan memanggil mesin Go melalui JNI. Web memakai React 19 dan menjalankan mesin Go sebagai WebAssembly. MediaPipe Pose Landmarker Lite, Full atau Heavy membaca 33 titik tubuh. Model dan aset tersedia lokal. Aplikasi tidak mengirim video pengguna ke server.
+
+## Sprint 9 · Personalisasi offline
+
+- **Progres → Pelatih pribadi** mempelajari 3–8 sesi valid terakhir per gerakan dan komponen melalui regresi linier berbobot. Model memprioritaskan komponen yang diperkirakan paling perlu perhatian. Nilai yang ditampilkan adalah rerata berbobot hasil observasi, disertai selisih nilai terbaru dan terlama. Dengan data terbatas, aplikasi menampilkan panduan dasar. Model tidak mengubah grade atau beban.
+- **Progres → Ukuran tubuh** mencatat berat, lingkar pinggang, dada, lengan dan paha secara manual. Buka tanggal yang sama untuk memperbarui. Delta tiap ukuran memakai dua entri terakhir yang memuat nilai itu. Data hanya tersimpan lokal dan dapat dihapus per tanggal.
+- **Program → Sinkronkan program** tersedia sesudah menghubungkan server di Riwayat. Aktifkan pada setiap perangkat. Salinan lokal tetap berfungsi saat offline. Jika dua versi berubah, pilih versi perangkat atau server. API `/api/sessions/plan` memeriksa nomor revisi agar perubahan bersamaan tidak tertimpa tanpa konfirmasi. Gunakan server 1.6.0 di kedua sisi.
+- **Kamera** untuk dua set atau lebih menyediakan jeda 15, 30, 45 atau 60 detik dan pilihan tanpa jeda. Waktu awal 15 detik. Jeda menghentikan penghitungan. Kamera tetap merekam. Pilih **Lewati jeda** untuk melanjutkan lebih awal. Suara saat jeda selesai dapat dimatikan. Batas sesi 180 detik termasuk jeda.
+- **Distribusi** meliputi dua APK dan AAB untuk pengujian internal. [Kesiapan Play Store dan validasi pelatih](release/Play.md). Kandidat belum diverifikasi pada HP fisik atau terhadap data pelatih independen.
 
 ## Catatan gym pribadi
 
@@ -10,7 +18,7 @@ Pilih latihan, beban tambahan, set dan target. **Riwayat** menampilkan perkemban
 
 ## Program dan progres · Sprint 8
 
-Android dan web memakai mesin Go yang sama untuk mengolah ringkasan sesi di perangkat. **Program** dan **Progres** tetap tersedia tanpa jaringan. Sinkronisasi opsional mencakup sesi latihan. Atur jadwal dan preferensi di tiap perangkat. Hindari menghapus data aplikasi atau data situs bila belum memiliki cadangan.
+Android dan web memakai mesin Go yang sama untuk mengolah ringkasan sesi di perangkat. **Program** dan **Progres** tetap tersedia tanpa jaringan. Sinkronisasi sesi dan program bersifat opsional. Preferensi kamera tetap lokal. Hindari menghapus data aplikasi atau data situs bila belum memiliki cadangan.
 
 1. Buka **Program → Atur program**. Pilih fokus, tingkat dan minimal satu hari. Jadwal awal menggunakan Senin, Rabu dan Jumat. **Ubah latihan** menyimpan urutan 1–6 gerakan khusus untuk hari tersebut. Pilih **Gunakan susunan otomatis** untuk kembali ke rekomendasi.
 2. Ketuk **Mulai** untuk meninjau gerakan, set, target dan beban sebelum membuka kamera. Tanggal pencatatan mengikuti pelaksanaan. Lihat sesi per tanggal melalui kalender. Satu sesi valid pada hari terjadwal sudah dihitung sebagai hari aktif, meski gerakan lain belum selesai.
@@ -29,9 +37,9 @@ Android dan web memakai mesin Go yang sama untuk mengolah ringkasan sesi di pera
 
 ## Pasang di Android
 
-**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.5.0, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.x atau 1.4.x, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
+**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.6.0, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.x, 1.4.x atau 1.5.x, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
 
-1. Gunakan [**Formlab-1.5.0-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.5.0/Formlab-1.5.0-release.apk) untuk Android 9 ke atas. **Khusus Android 8.0 atau 8.1**, gunakan [Formlab-1.5.0-Android8.apk](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.5.0/Formlab-1.5.0-Android8.apk). Rilis stabil ini tersedia langsung dari GitHub. Distribusi Play Store belum tersedia. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
+1. Gunakan [**Formlab-1.6.0-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.6.0/Formlab-1.6.0-release.apk) untuk Android 9 ke atas. **Khusus Android 8.0 atau 8.1**, gunakan [Formlab-1.6.0-Android8.apk](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.6.0/Formlab-1.6.0-Android8.apk). Kandidat uji ini tersedia langsung dari GitHub. Distribusi Play Store belum tersedia. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
 2. Buka APK dan izinkan pemasangan dari aplikasi pengunduh bila diminta. Matikan lagi izin pemasangan setelah selesai.
 3. Buka Formlab. Putar contoh, tekan salah satu repetisi, dan buka laporan. Izinkan kamera hanya ketika memakai kamera langsung. Menu unggah menggunakan pemilih berkas Android.
 4. Uji kamera depan dan belakang, video pribadi, simpan CSV, cetak PDF, lalu buka Riwayat. Nonaktifkan koneksi data untuk mengecek aset lokal. Ekspor WebM atau MP4 memerlukan codec perangkat yang kompatibel. Jika kamera ditolak, aktifkan di Setelan → Aplikasi → Formlab → Izin.
@@ -57,7 +65,7 @@ Kamera Android membatasi analisis hingga sekitar sepuluh sampel per detik. Kamer
 Untuk Linux AMD64 dan ARM64 gunakan image yang sama. Docker memilih arsitektur saat mengunduh.
 
 ```sh
-docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.5.0
+docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.6.0
 ```
 
 Buka **http://localhost:8080**. Cek `http://localhost:8080/health`. Jalankan hanya satu varian. Kamera browser memerlukan localhost atau HTTPS tepercaya. IP LAN melalui HTTP biasanya tidak bisa memakai kamera. Perintah ini menjalankan mode lokal. Untuk akses HP gunakan [konfigurasi HTTPS](deploy/README.md). Docker tidak perlu akses ke kamera host.
@@ -114,7 +122,7 @@ node web/live-test.mjs
 node web/upload-test.mjs
 ```
 
-Untuk Android gunakan Go 1.24+, JDK 21, Android SDK Platform 35, Build Tools 35.0.0 dan NDK 27.2.12479018. Atur `ANDROID_HOME` serta `ANDROID_NDK_HOME` bila memakai lokasi khusus. Build Android mandiri memakai aset dari `web/public` dan `web/src/sample.json`. Jalankan `./android/build.sh` untuk membuat APK debug, APK tes dan APK release tanpa tanda tangan di `bin/`. Untuk versi kompatibilitas Android 8, jalankan `ANDROID8=true ./android/build.sh`. Salin hasil build sebelum membangun varian berikutnya karena direktori keluaran sama. MediaPipe 0.10.21 mendukung Android 8 pada perangkat 4 KB, sedangkan 0.10.32 di APK utama mendukung halaman 16 KB dan memerlukan fungsi sistem dari API 28. Kedua varian menggunakan tiga model dan kode penilaian yang sama. Untuk Android Studio, jalankan `./android/native.sh` setelah clean atau perubahan pada Go. Gradle Wrapper memverifikasi checksum distribusinya.
+Untuk Android gunakan Go 1.24+, JDK 21, Android SDK Platform 36, Build Tools 35.0.0 dan NDK 27.2.12479018. Atur `ANDROID_HOME` serta `ANDROID_NDK_HOME` bila memakai lokasi khusus. Build Android mandiri memakai aset dari `web/public` dan `web/src/sample.json`. Jalankan `./android/build.sh` untuk membuat APK debug, APK tes dan APK release dan AAB utama tanpa tanda tangan di `bin/`. Untuk versi kompatibilitas Android 8, jalankan `ANDROID8=true ./android/build.sh`. Salin hasil build sebelum membangun varian berikutnya karena direktori keluaran sama. MediaPipe 0.10.21 mendukung Android 8 pada perangkat 4 KB, sedangkan 0.10.32 di APK utama mendukung halaman 16 KB dan memerlukan fungsi sistem dari API 28. Kedua varian menggunakan tiga model dan kode penilaian yang sama. Untuk Android Studio, jalankan `./android/native.sh` setelah clean atau perubahan pada Go. Gradle Wrapper memverifikasi checksum distribusinya.
 
 Untuk menandatangani release, set `FORMLAB_KEYSTORE` ke path absolut PKCS12 milik Anda, set `FORMLAB_STORE_PASS` melalui penyimpanan rahasia dan `FORMLAB_ALIAS` ke alias kunci (bawaan `formlab`). Gunakan sandi kunci sama dengan sandi PKCS12. Jalankan `./android/sign.sh`. Verifikasi tanda tangan v2/v3 sebelum membagikan `bin/formlab-release.apk`. Simpan cadangan kunci di luar Git agar pemasangan versi berikutnya dapat memperbarui paket lama. Kunci penandatanganan tidak disertakan dalam repositori atau image.
 

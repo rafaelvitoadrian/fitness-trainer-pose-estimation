@@ -31,3 +31,5 @@ android/build/
 sync-data/
 android/.kotlin/
 *.p12
+*.aab
+device-check/

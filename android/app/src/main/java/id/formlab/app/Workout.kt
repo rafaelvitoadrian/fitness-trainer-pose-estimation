@@ -48,6 +48,11 @@ internal class LiveWorkout(private val config:JSONObject): AutoCloseable {
     private var reps=0
     private var completed=0
     private var waiting=false
+    @Volatile private var skip=false
+    private var end=0.0
+    private var released=false
+    fun skipRest(){skip=true}
+    fun resting(t:Double)=end>0 && (!released || !skip && t<end)
     private val frames=JSONArray()
     val session=json("id" to config.s("id"),"exercise" to config.s("exercise"),
         "goal" to config.i("goal"),"sets" to config.i("sets"),"kg" to config.n("kg"),
@@ -57,7 +62,13 @@ internal class LiveWorkout(private val config:JSONObject): AutoCloseable {
             session.put("width",event.i("width")).put("ratio",event.n("width")/event.n("height"))
             handle=Scorer.start(config.put("ratio",session.n("ratio")).put("coach",true))
         }
-        val frame=json("t" to event.n("t"),"p" to event.getJSONArray("p"))
+        val now=event.n("t")
+        val pause=resting(now)
+        val resumed=end>0 && !pause
+        if(resumed)end=0.0
+        if(pause)released=true
+        val prior=completed
+        val frame=json("t" to now,"p" to if(pause)JSONArray() else event.getJSONArray("p"))
         val result=Scorer.push(handle,frame)
         val fb=result.getJSONObject("Coach")
         ready=fb.optBoolean("Ready")
@@ -70,12 +81,16 @@ internal class LiveWorkout(private val config:JSONObject): AutoCloseable {
             if(current==0) waiting=false
             if(!waiting && current>=config.i("goal")) { completed++; waiting=true }
         } else completed=reps/config.i("goal")
+        if(completed>prior && !done && config.i("rest")>0){
+            end=now+config.i("rest");skip=false;released=false
+        }
         val reading=result.getJSONArray("Readings").getJSONObject(0)
         return LiveStats(frame.i("t"),if(hold) current else reps,min(completed+1,config.i("sets")),
             if(result.isNull("Score")) "—" else result.scoreText()+" · "+result.s("Grade"),
             if(reading.optBoolean("Valid")) reading.n("Angle").degree() else "—",
             fb.s("Text"), frame.getJSONArray("p"),fb.s("Level"),fb.s("Voice"),
-            fb.s("Detected").takeIf{it.isNotEmpty()}?.let { Scorer.rule(it).s("Name") } ?: "")
+            fb.s("Detected").takeIf{it.isNotEmpty()}?.let { Scorer.rule(it).s("Name") } ?: "",
+            remaining=if(pause)ceil(end-now).toInt().coerceAtLeast(1) else 0,resumed=resumed)
     }
     val done get() = completed>=config.i("sets")
     override fun close() { if(handle!=0L) { Scorer.close(handle); handle=0 } }

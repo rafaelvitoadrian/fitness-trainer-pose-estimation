@@ -1,3 +1,4 @@
+import { syncProgram, setLink } from "./program";
 import { store } from "./core";
 
 const configKey = "formlab-sync-v1";
@@ -164,6 +165,7 @@ async function reconcile(cfg, signal, connected) {
     }
   }
   if (failed) throw failed;
+  await syncProgram((...args) => request(cfg, signal, ...args), signal);
 }
 
 export function startSync(refresh, status) {
@@ -221,6 +223,7 @@ export function startSync(refresh, status) {
     disconnect() {
       cancel();
       localStorage.removeItem(configKey);
+      setLink(null);
       status({});
     },
     dispose() {

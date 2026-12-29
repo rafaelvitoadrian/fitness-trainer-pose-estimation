@@ -30,6 +30,9 @@ jobs:
       - name: Validate release tooling
         run: |
           bash -n release/local-sign.sh
+          bash -n release/bundle.sh
+          bash -n release/device-test.sh
+          python3 -m py_compile release/check-bundle.py
           bash -n release/verify.sh
           bash -n release/publish.sh
           python3 -m py_compile release/smoke.py
@@ -66,6 +69,8 @@ jobs:
           node web/sync-test.mjs
           node web/check.mjs
           node web/training-test.mjs
+          node web/personal-test.mjs
+          node web/rest-test.mjs
           node web/android-parity.mjs
           for model in lite full heavy; do MODEL=$model node web/live-test.mjs; done
           OFFLINE=1 MODEL=auto node web/live-test.mjs
@@ -85,10 +90,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Ensure Android SDK 35 is installed
+      - name: Ensure Android SDK 36 is installed
         run: |
-          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt" ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
           fi
       - uses: actions/setup-go@v5
         with:
@@ -105,6 +110,14 @@ jobs:
           (cd android && ./gradlew -Pandroid8="$ANDROID8" :app:lintDebug)
           if unzip -Z1 bin/formlab-unsigned.apk | grep -E '^assets/.*[.](html|js|wasm)$'; then exit 1; fi
           if grep -RE 'android[.]webkit|WebView' android/app/src/main; then exit 1; fi
+      - name: Save Play bundle for signing
+        if: matrix.api == 35
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-bundle
+          path: bin/formlab-unsigned.aab
+          compression-level: 0
+          if-no-files-found: error
       - name: Save exact unsigned release input
         uses: actions/upload-artifact@v4
         with:
@@ -174,6 +187,7 @@ jobs:
         id: meta
         run: |
           IMAGE_NAME=$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "channel=$(cat release/channel)" >> "$GITHUB_OUTPUT"
           echo "image=${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Build and push multi-arch image
@@ -186,6 +200,6 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
           tags: |
-            ${{ steps.meta.outputs.image }}:${{ matrix.tag }}
+            ${{ steps.meta.outputs.channel == 'stable' && format('{0}:{1}', steps.meta.outputs.image, matrix.tag) || '' }}
             ${{ steps.meta.outputs.image }}:${{ matrix.tag }}-${{ github.sha }}
             ${{ matrix.target == 'combined' && format('{0}:{1}', steps.meta.outputs.image, github.sha) || '' }}

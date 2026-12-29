@@ -23,6 +23,8 @@ type Metrics struct {
 	Unit                    string
 	CountMAE, ExactFraction float64
 	ScoreMAE                *float64
+	GradeAgreement          *float64
+	CountBias               float64
 }
 
 func run(path string) (map[string]*Metrics, error) {
@@ -62,6 +64,7 @@ func run(path string) (map[string]*Metrics, error) {
 		} else if r.Detected == "" {
 			m.Uncertain++
 		}
+		m.CountBias += float64(len(r.Reps) - clip.Count)
 		m.CountMAE += math.Abs(float64(len(r.Reps) - clip.Count))
 		if len(r.Reps) == clip.Count {
 			m.ExactFraction++
@@ -71,17 +74,23 @@ func run(path string) (map[string]*Metrics, error) {
 		} else if clip.Score != nil {
 			if m.ScoreMAE == nil {
 				m.ScoreMAE = new(float64)
+				m.GradeAgreement = new(float64)
 			}
 			*m.ScoreMAE += math.Abs(float64(*r.Score) - *clip.Score)
+			if pose.Grade(int(math.Round(*clip.Score))) == r.Grade {
+				*m.GradeAgreement++
+			}
 			m.Pairs++
 		}
 	}
 	for _, m := range results {
 		m.RecognitionFraction = float64(m.Recognized) / float64(m.Clips)
 		m.CountMAE /= float64(m.Clips)
+		m.CountBias /= float64(m.Clips)
 		m.ExactFraction /= float64(m.Clips)
 		if m.Pairs > 0 {
 			*m.ScoreMAE /= float64(m.Pairs)
+			*m.GradeAgreement /= float64(m.Pairs)
 		}
 	}
 	return results, nil

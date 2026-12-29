@@ -67,6 +67,13 @@ jobs:
           ref: ${{ needs.preflight.outputs.bundle }}
           path: signatures
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: matrix.api == 35
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.preflight.outputs.run }}
+          name: unsigned-bundle
+          path: bin
       - name: Apply public signature from local signer
         if: needs.preflight.outputs.bundle != ''
         env:
@@ -74,6 +81,10 @@ jobs:
         run: |
           zstd -d --long=27 --patch-from=bin/formlab-unsigned.apk "signatures/$API.zst" -o bin/formlab-release.apk
           sha256sum -c "signatures/$API.sha256"
+          if [[ "$API" == 35 ]]; then
+            zstd -d --long=27 --patch-from=bin/formlab-unsigned.aab signatures/play.zst -o bin/formlab-release.aab
+            sha256sum -c signatures/play.sha256
+          fi
       - name: Sign with GitHub Actions secrets
         if: needs.preflight.outputs.bundle == ''
         env:
@@ -88,6 +99,7 @@ jobs:
           printf '%s' "$KEYSTORE" | base64 -d > "$FORMLAB_KEYSTORE"
           unset KEYSTORE
           ./android/sign.sh
+          if [[ "${{ matrix.api }}" == 35 ]]; then ./release/bundle.sh sign; fi
       - name: Check certificate, package, version, alignment and offline models
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,6 +107,7 @@ jobs:
         run: |
           ./release/verify.sh bin/formlab-release.apk ${{ matrix.api }} "${GITHUB_REF_NAME#v}"
           if [[ ${{ matrix.api }} = 35 ]]; then
+            ./release/bundle.sh verify
             gh release download "$PREVIOUS" -p "Formlab-${PREVIOUS#v}-release.apk" -O prior.apk
           fi
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -115,11 +128,15 @@ jobs:
           name: signed-check-${{ matrix.api }}
           path: shots/
           if-no-files-found: ignore
+      - if: matrix.api == 35
+        run: mv bin/formlab-release.aab "Formlab-${GITHUB_REF_NAME#v}-play.aab"
       - run: mv bin/formlab-release.apk "Formlab-${GITHUB_REF_NAME#v}-${{ matrix.suffix }}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: signed-${{ matrix.api }}
-          path: Formlab-*.apk
+          path: |
+            Formlab-*.apk
+            Formlab-*.aab
           if-no-files-found: error
 
   images:

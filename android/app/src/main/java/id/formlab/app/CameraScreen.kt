@@ -77,15 +77,17 @@ internal fun CameraScreen(camera: CameraSession) {
                         lineHeight=39.sp,fontWeight=FontWeight.Bold)
                     Text("Skor ${stats.score}     Sudut ${stats.angle}",color=gym.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
-                    Text(stats.hint,Modifier.semantics { liveRegion=LiveRegionMode.Polite },color=tint)
+                    if(stats.remaining>0){
+                        Text("Istirahat · "+stats.remaining+" dtk",color=gym.primary,fontSize=20.sp,fontWeight=FontWeight.Bold)
+                    } else Text(stats.hint,Modifier.semantics { liveRegion=LiveRegionMode.Polite },color=tint)
                     if(stats.detected.isNotEmpty())Text("Mirip "+stats.detected)
                     if(stats.metrics.isNotEmpty())Text(stats.metrics,fontSize=12.sp,color=gym.onSurfaceVariant)
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick={show=!show},modifier=Modifier.weight(1f).heightIn(min=52.dp)
+                    OutlinedButton(onClick={if(stats.remaining>0)camera.skipRest() else show=!show},modifier=Modifier.weight(1f).heightIn(min=52.dp)
                         .semantics { stateDescription=if(show) "Tampil" else "Tersembunyi" },
                         contentPadding=PaddingValues(8.dp)) {
-                        Text(if(show) "Sembunyikan pose" else "Tampilkan pose",color=gym.onSurface)
+                        Text(if(stats.remaining>0)"Lewati jeda" else if(show) "Sembunyikan pose" else "Tampilkan pose",color=gym.onSurface)
                     }
                     Button(onClick={camera.stop()},enabled=!camera.stopping,
                         modifier=Modifier.weight(1f).heightIn(min=52.dp),

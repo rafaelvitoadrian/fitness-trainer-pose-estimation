@@ -126,6 +126,21 @@ import kotlinx.coroutines.launch
                 Switch(checked=value,onCheckedChange=null)
             }
         }
+        if((a.sets.toIntOrNull()?:0)>1){
+            val intervals=listOf(0,15,30,45,60)
+            Text("Istirahat antarset")
+            Choices(listOf("Mati","15 dtk","30 dtk","45 dtk","60 dtk"),intervals.indexOf(a.restSeconds)){
+                a.restSeconds=intervals[it]
+                a.prefs.edit().putInt("restSeconds",a.restSeconds).apply()
+            }
+            if(a.restSeconds>0){
+                option("restAudio","Suara saat jeda selesai",a.restAudio){a.restAudio=it}
+                Note("Kamera tetap merekam selama jeda. Penghitungan berhenti sementara. Batas 3 menit termasuk jeda.")
+            }
+            val sets=a.sets.toIntOrNull()?:0
+            if(a.restSeconds*(sets-1)+(if(rule.s("Mode")=="hold")sets*(a.goal.toIntOrNull()?:0) else 0)>=180)
+                Text("Kurangi jeda atau target agar sesi muat dalam 3 menit.",color=MaterialTheme.colorScheme.error)
+        }
         option("calibrate","Kalibrasi seluruh tubuh",a.calibrate){a.calibrate=it}
         option("voice","Suara bahasa Indonesia",a.voice){a.voice=it}
         option("stats","Tampilkan performa",a.stats){a.stats=it}

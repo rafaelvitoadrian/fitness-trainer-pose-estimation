@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
     internal var workout by mutableStateOf<Workout?>(null)
     internal var history by mutableStateOf(emptyList<JSONObject>())
     internal var panel by mutableStateOf("")
+    internal var programVersion by mutableIntStateOf(0)
     internal var tab by mutableIntStateOf(0)
     internal var progress by mutableStateOf<String?>(null)
     internal var syncStatus by mutableStateOf("")
@@ -37,6 +38,8 @@ class MainActivity : ComponentActivity() {
     internal var exercise by mutableStateOf("bicep_curl")
     internal var model by mutableStateOf("lite")
     internal var calibrate by mutableStateOf(true)
+    internal var restSeconds by mutableIntStateOf(15)
+    internal var restAudio by mutableStateOf(true)
     internal var voice by mutableStateOf(false)
     internal var stats by mutableStateOf(false)
     internal var front by mutableStateOf(true)
@@ -159,7 +162,8 @@ class MainActivity : ComponentActivity() {
     }
     internal fun disconnect() {
         connection?.disconnect(); syncJob?.cancel(); connection=null
-        prefs.edit().remove("server").remove("key").apply()
+        prefs.edit().remove("server").remove("key").remove(linkKey).apply()
+        programVersion++
         connected=false; syncing=false; syncStatus=""; rerun=false
     }
     internal fun sync(address:String?=null, key:String?=null) {
@@ -188,13 +192,14 @@ class MainActivity : ComponentActivity() {
                                 }
                             })
                         }
+                        syncProgram(conn)
                         syncStatus="Tersinkron · "+java.time.LocalTime.now().toString().take(5)
                     } catch(e:CancellationException) { throw e }
                     catch(e:Exception) {
                         if(!conn.cancelled) syncStatus=when((e as? SyncHttpError)?.code) {
                             401 -> "Kunci ditolak. Periksa kunci pribadi."
                             503 -> "Sinkronisasi belum aktif di server."
-                            409 -> "Sesi berubah di server. Sinkronkan lagi."
+                            409 -> "Data berubah di server. Sinkronkan lagi."
                             else -> "Belum tersinkron. Periksa koneksi dan alamat server."
                         }
                     }
@@ -213,7 +218,7 @@ class MainActivity : ComponentActivity() {
         open("")
         val rule=Scorer.rule(exercise)
         val cfg=config().putAll("label" to rule.s("Name"),"hold" to (rule.s("Mode")=="hold"),
-            "front" to front,"calibrate" to calibrate,"voice" to voice,"stats" to stats,"sets" to sets.toInt(),"goal" to goal.toInt())
+            "rest" to restSeconds,"restAudio" to restAudio,"front" to front,"calibrate" to calibrate,"voice" to voice,"stats" to stats,"sets" to sets.toInt(),"goal" to goal.toInt())
         val live=LiveWorkout(cfg)
         val file=File(recordings,cfg.s("id")+".mp4")
         requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_LOCKED
@@ -308,6 +313,8 @@ class MainActivity : ComponentActivity() {
         connected=prefs.contains("server")
         profile=prefs.getString("name","Atlet")!!
         calibrate=prefs.getBoolean("calibrate",true)
+        restSeconds=prefs.getInt("restSeconds",15)
+        restAudio=prefs.getBoolean("restAudio",true)
         voice=prefs.getBoolean("voice",false)
         stats=prefs.getBoolean("stats",false)
         model=prefs.getString("model","lite")!!

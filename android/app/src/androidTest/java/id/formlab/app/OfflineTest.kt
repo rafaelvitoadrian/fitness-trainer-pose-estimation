@@ -47,6 +47,40 @@ class OfflineTest {
         assertTrue(Workout.sample(context).summary.getJSONObject("parts").length()>0)
     }
 
+    @Test fun personalProgressAndRest() {
+        val measure=bodyEntry(mapOf("kg" to "72,4","waist" to "83.5"))
+        assertEquals(72.4,measure.n("kg"),.001)
+        for(bad in listOf("","-1","NaN","0","1.33","620")){
+            assertTrue(runCatching{bodyEntry(mapOf("kg" to bad))}.isFailure)
+        }
+        val rows=JSONArray()
+        for(day in 1..3)rows.put(json("id" to "test-$day","date" to day,"day" to "2026-01-0$day",
+            "score" to 84,"exercise" to "squat","count" to 4,"parts" to json("Postur" to 60+day,"Tempo" to 92)))
+        val c=Scorer.training(json("today" to "2026-01-04","rows" to rows)).getJSONObject("Coach")
+        assertEquals("Postur",c.s("Focus"))
+        assertTrue(c.optBoolean("Learned"))
+        val sample=Workout.sample(context)
+        val config=json("id" to sessionId(),"exercise" to "bicep_curl","goal" to 1,"sets" to 2,"rest" to 15)
+        LiveWorkout(config).use {live->
+            var paused=0;var resume=0
+            for(frame in sample.frames){
+                val u=live.push(frame.put("width",920).put("height",556))
+                if(u.remaining>0){
+                    assertEquals(1,u.count)
+                    assertEquals(0,u.points.length())
+                    paused++
+                    if(paused==12)live.skipRest()
+                }
+                if(u.resumed)resume++
+                if(live.done)break
+            }
+            assertEquals(12,paused)
+            assertEquals(1,resume)
+            assertTrue(live.done)
+            assertEquals(2,Scorer.analyze(live.session).getJSONArray("Reps").length())
+        }
+    }
+
     @Test fun coachWorksWithoutNetwork() {
         val sample=Workout.sample(context)
         assertEquals("bicep_curl",sample.report.s("Detected"))

@@ -90,3 +90,19 @@ test("CameraX dan galeri mengirim data pose ke Studio", async () => {
     delete global.window;
   }
 });
+
+import { restClock } from "./src/capture.js";
+test("Jeda antarset, lewati, dan set terakhir", () => {
+  const clock = restClock(15);
+  clock.enter(1, { currentSet: 2 });
+  assert.equal(clock.tick(1.1).remaining, 15);
+  assert.equal(clock.tick(15.5).remaining, 1);
+  assert.ok(clock.tick(16).resumed);
+  assert.equal(clock.tick(16.1).resumed, false);
+  clock.enter(19, { currentSet: 3 });
+  clock.skip();
+  assert.ok(clock.tick(19.1).remaining > 0);
+  assert.ok(clock.tick(19.2).resumed);
+  clock.enter(25, { currentSet: 4, done: true });
+  assert.equal(clock.tick(26).remaining, 0);
+});

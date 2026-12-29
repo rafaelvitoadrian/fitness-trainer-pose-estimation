@@ -63,6 +63,7 @@ type Record struct {
 	Value         float64
 }
 type Result struct {
+	Coach                                                                   Coaching
 	Week, Month                                                             []Day
 	WeekLabel, MonthLabel, SelectedLabel, PreviousMonth, NextMonth, NextDay string
 	Today, Selected, Exercise, Unit                                         string
@@ -192,6 +193,9 @@ func Project(in Input) (Result, error) {
 	p := in.Plan
 	if p.Focus < 0 || p.Focus >= len(programs) || p.Level < 0 || p.Level > 2 {
 		return out, errors.New("program tidak valid")
+	}
+	if p.Days != nil && !ValidPlan(p) {
+		return out, errors.New("jadwal tidak valid")
 	}
 	scheduled := [7]bool{}
 	if p.Days == nil {
@@ -327,6 +331,7 @@ func Project(in Input) (Result, error) {
 		}
 	}
 	out.Exercise = id
+	out.Coach = personalize(id, rows)
 	out.Unit = unit(id)
 	n := in.Window
 	if n != 7 && n != 28 && n != 90 {

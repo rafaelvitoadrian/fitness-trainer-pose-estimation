@@ -22,7 +22,7 @@ func report(t *testing.T, in Input) Result {
 	return r
 }
 func TestScheduleAndCivilDates(t *testing.T) {
-	p := Plan{Days: []int{4, 0, 0, 9}, Focus: 1, Level: 2, Custom: map[int][]string{0: {"plank", "bad", "squat", "plank"}}}
+	p := Plan{Days: []int{4, 0}, Focus: 1, Level: 2, Custom: map[int][]string{0: {"plank", "squat"}}}
 	r := report(t, Input{Plan: p})
 	if r.Scheduled != 2 || len(r.Targets) != 2 || r.Targets[0].Goal != 35 || r.Targets[1].Goal != 10 || r.Targets[1].Sets != 4 ||
 		r.NextDay != "2024-03-08" || r.Week[0].Date != today {
@@ -116,5 +116,26 @@ func TestPeriodsAndAnatomy(t *testing.T) {
 		if total == 0 || total != len(muscles[rule.ID]) || r.Exercise != rule.ID || len(r.Comparison) != 0 || len(r.Records) != 1 {
 			t.Fatal(rule.ID)
 		}
+	}
+}
+
+func TestPersonalModel(t *testing.T) {
+	rows := []Entry{row("first", 0, 83), row("second", -2, 80), row("third", -3, 90), row("sample", 0, 60)}
+	for i := range rows {
+		rows[i].Parts = map[string]int{"Postur": 65 + i*5, "Stabilitas": 90}
+	}
+	c := report(t, Input{Rows: rows}).Coach
+	if !c.Learned || c.Focus != "Postur" || c.Samples != 3 || c.Change != -10 || c.Mean != 69 {
+		t.Fatal(c)
+	}
+	if report(t, Input{Rows: rows, Exercise: "plank"}).Coach.Learned {
+		t.Fatal("unrelated history")
+	}
+	rows[0].Score = nil
+	if report(t, Input{Rows: rows}).Coach.Learned {
+		t.Fatal("insufficient evidence")
+	}
+	if ValidPlan(Plan{Days: []int{0, 0}}) {
+		t.Fatal("repeated day")
 	}
 }
