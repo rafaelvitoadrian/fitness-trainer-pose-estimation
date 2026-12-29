@@ -7,7 +7,7 @@ for name in pose.task pose-full.task pose-heavy.task; do
   test -s "../web/public/$name" || { echo "Missing $name. Run ./build.sh in the repository root first." >&2; exit 1; }
 done
 gradle="${GRADLE:-./gradlew}"
-"$gradle" :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
+"$gradle" -Pandroid8="${ANDROID8:-false}" :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease
 cp app/build/outputs/apk/debug/app-debug.apk ../bin/formlab-debug.apk
 cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk ../bin/formlab-test.apk
 cp app/build/outputs/apk/release/app-release-unsigned.apk ../bin/formlab-unsigned.apk
