@@ -24,6 +24,7 @@ try {
       fileURLToPath(new URL("./public/sample.mp4", import.meta.url)),
     );
   await click("Analisis video");
+  await click("Setuju dan lanjut");
   await p
     .getByText("Video lokal", { exact: true })
     .waitFor({ timeout: 160000 });

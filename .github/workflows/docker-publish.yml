@@ -67,6 +67,7 @@ jobs:
           bin/gerak-amd64 &
           export URL=http://127.0.0.1:8080 CHROMIUM=$(which google-chrome)
           node web/sync-test.mjs
+          node web/field-test.mjs
           node web/check.mjs
           node web/training-test.mjs
           node web/personal-test.mjs

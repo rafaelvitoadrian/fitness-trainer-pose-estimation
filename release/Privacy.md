@@ -1,4 +1,4 @@
-# Privasi Formlab 1.8.0
+# Privasi Formlab 1.8.1
 
 Dokumen kandidat untuk pengujian. Sebelum publikasi, operator harus menyediakan identitas pengelola, kontak dukungan, tanggal berlaku, URL publik dan kebijakan penyimpanan server yang sebenarnya.
 
@@ -7,6 +7,12 @@ Dokumen kandidat untuk pengujian. Sebelum publikasi, operator harus menyediakan 
 Formlab menganalisis gambar kamera atau video yang Anda pilih untuk memperkirakan pose dan menghitung latihan. Kamera tidak memerlukan mikrofon. Video tidak diunggah oleh aplikasi. File asli tetap berada di lokasi asal. Rekaman kamera sementara di Android dibersihkan saat aplikasi dibuka kembali. Di web, tutup halaman untuk melepaskan rekaman. Berkas yang Anda ekspor dapat berisi data pribadi. Hapus salinannya secara terpisah.
 
 Profil, sesi, titik pose, jadwal, ukuran tubuh dan kunci sinkronisasi disimpan terenkripsi di perangkat. Android memakai kunci acak untuk setiap catatan. Android Keystore melindungi kunci catatan tersebut. Web memakai kunci Web Crypto non-ekstraktabel yang disimpan di IndexedDB pada origin situs. Keduanya memakai AES-256-GCM. Identitas acak sesi dan preferensi antarmuka dapat terlihat pada penyimpanan. Enkripsi tidak melindungi perangkat terbuka atau kode situs yang disusupi. Formlab tidak menggantikan nasihat tenaga kesehatan.
+
+## Pemrosesan oleh Google MediaPipe
+
+Gambar dan video diproses di perangkat. MediaPipe dapat mengirim metrik penggunaan dan performa ke Google untuk mengukur dan meningkatkan layanan. Google tidak menerima gambar atau video melalui MediaPipe. Anda dapat membatalkan dan tetap memakai fitur tanpa analisis kamera atau video. Formlab meminta persetujuan pada setiap awal analisis. Lihat [penjelasan MediaPipe](https://github.com/google-ai-edge/mediapipe#readme) dan [kebijakan Google](https://policies.google.com/privacy).
+
+Formlab bukan perangkat medis dan tidak mendiagnosis, mengobati, menyembuhkan atau mencegah penyakit. Untuk saran medis, hubungi tenaga kesehatan.
 
 ## Pilihan Anda
 

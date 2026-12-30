@@ -58,6 +58,10 @@ try {
   await click("Tutup");
   await click("Mulai kamera");
   await click("Mulai latihan");
+  await click("Batal");
+  assert.equal(await p.locator(".live").count(), 0);
+  await click("Mulai latihan");
+  await click("Setuju dan lanjut");
   await p.locator(".live").waitFor({ timeout: 30000 });
   await p.waitForFunction(() => {
     const v = document.querySelector(".film video");

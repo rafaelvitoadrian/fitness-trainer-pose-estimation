@@ -101,6 +101,17 @@ import kotlinx.coroutines.launch
     }
 }
 @Composable private fun Setup(a:MainActivity,camera:Boolean) {
+    var ask by remember(camera){mutableStateOf(false)}
+    if(ask) AlertDialog(
+        onDismissRequest={ask=false},
+        title={Text("Sebelum analisis")},
+        text={Text("Gambar dan video diproses di perangkat. MediaPipe dapat mengirim metrik penggunaan dan performa ke Google untuk mengukur dan meningkatkan layanan. Google tidak menerima gambar atau video melalui MediaPipe. Anda dapat membatalkan dan tetap memakai fitur tanpa analisis kamera atau video.",Modifier.verticalScroll(rememberScrollState()))},
+        confirmButton={TextButton(onClick={
+            ask=false
+            if(camera) a.startCamera() else a.gallery()
+        }){Text("Setuju dan lanjut")}},
+        dismissButton={TextButton(onClick={ask=false}){Text("Batal")}}
+    )
     val rule=Scorer.rule(a.exercise)
     val keys=models.keys.toList()+"auto"
     Note("Jenis latihan")
@@ -147,10 +158,10 @@ import kotlinx.coroutines.launch
         option("stats","Tampilkan performa",a.stats){a.stats=it}
         Choices(listOf("Kamera depan","Belakang"),if(a.front) 0 else 1){a.front=it==0}
         Note((if(rule.s("Mode")=="arms") "Tiap lengan dihitung sendiri. " else "")+"Sesi berhenti saat target tercapai atau setelah "+cameraLimit(a.sets.toIntOrNull()?:1,a.goal.toIntOrNull()?:1,rule.s("Mode")=="hold",a.restSeconds)/60+" menit termasuk jeda.")
-        Action("Mulai latihan",bright=true,enabled=(a.sets.toIntOrNull() ?: 0)>0 && (a.goal.toIntOrNull() ?: 0)>0){a.startCamera()}
+        Action("Mulai latihan",bright=true,enabled=(a.sets.toIntOrNull() ?: 0)>0 && (a.goal.toIntOrNull() ?: 0)>0){ask=true}
     } else {
         Note("Video maksimal 3 menit. Rekaman tetap di perangkat.")
-        Action("Analisis video",bright=true){a.gallery()}
+        Action("Analisis video",bright=true){ask=true}
     }
 }
 @Composable private fun SyncForm(a:MainActivity) {
@@ -310,5 +321,9 @@ import kotlinx.coroutines.launch
     Note("Hanya jumlah kegagalan di perangkat. Matikan untuk menghapusnya.")
     if(consent)TextButton(onClick={a.exportDiagnostics()}){Text("Ekspor laporan · "+a.prefs.getInt("crashes",0))}
     TextButton(onClick={details=!details}){Text("Privasi dan data")}
-    if(details)Note("Kamera diproses di perangkat. Rekaman kamera sementara dihapus saat aplikasi dibuka kembali. Riwayat dan ukuran tersimpan terenkripsi. Hapus melalui Riwayat atau Progres. Saat disambungkan, koordinat pose dan data sesi dikirim ke server pribadi. Jadwal perlu izin terpisah. Ukuran tubuh tetap lokal. Berkas ekspor biasa tidak terenkripsi. Formlab bukan alat medis.")
+    if(details)Note("Kamera diproses di perangkat. Rekaman kamera sementara dihapus saat aplikasi dibuka kembali. Riwayat dan ukuran tersimpan terenkripsi. Hapus melalui Riwayat atau Progres. Saat disambungkan, koordinat pose dan data sesi dikirim ke server pribadi. Jadwal perlu izin terpisah. Ukuran tubuh tetap lokal. Berkas ekspor biasa tidak terenkripsi. Anda dapat memutus sinkronisasi di Riwayat. Salinan server dan cadangan perlu dihapus terpisah melalui pengelola server.")
+    if(details) {
+        Note("Gambar dan video diproses di perangkat. MediaPipe dapat mengirim metrik penggunaan dan performa ke Google untuk mengukur dan meningkatkan layanan. Google tidak menerima gambar atau video melalui MediaPipe. Anda dapat membatalkan dan tetap memakai fitur tanpa analisis kamera atau video. Kebijakan Google tersedia di policies.google.com/privacy.")
+        Note("Formlab bukan perangkat medis dan tidak mendiagnosis, mengobati, menyembuhkan atau mencegah penyakit. Untuk saran medis, hubungi tenaga kesehatan.")
+    }
 }

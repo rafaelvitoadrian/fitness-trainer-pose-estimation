@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Formlab · Uji lapangan</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: auto;
+        max-width: 760px;
+        background: #f5f6f3;
+        color: #15211c;
+        padding: 22px 16px 80px;
+        font: 16px/1.45 system-ui;
+      }
+      header,
+      nav,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      header {
+        font-size: 22px;
+        font-weight: 800;
+      }
+      header small {
+        font-size: 13px;
+        margin-left: auto;
+      }
+      h1 {
+        font-size: clamp(1.6rem, 4vw, 2rem);
+        letter-spacing: -0.035em;
+        margin: 24px 0 0;
+      }
+      p,
+      small {
+        color: #48594f;
+      }
+      nav {
+        margin-top: 22px;
+        border-bottom: 1px solid #cbd4cb;
+      }
+      button {
+        border: 0;
+        background: #e1e9df;
+        border-radius: 0.7rem;
+        padding: 12px 16px;
+        font: inherit;
+        font-weight: 650;
+        min-height: 48px;
+        color: inherit;
+        cursor: pointer;
+      }
+      nav button {
+        background: transparent;
+        border-radius: 0;
+        border-bottom: 3px solid transparent;
+      }
+      nav button[aria-pressed="true"] {
+        border-color: #467305;
+        color: #355e00;
+      }
+      .primary {
+        background: #c2fa52;
+      }
+      .dark {
+        background: #15211c;
+        color: white;
+      }
+      form,
+      aside {
+        margin: 15px 0;
+        padding: clamp(14px, 3vw, 25px);
+        border-radius: 18px;
+        background: white;
+        border: 1px solid #dce3db;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin: 0 0 15px;
+      }
+      input,
+      select,
+      textarea {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        padding: 11px;
+        border-radius: 9px;
+        font: inherit;
+        color: inherit;
+        background: white;
+        border: 1px solid #849487;
+        margin-top: 4px;
+        min-height: 46px;
+      }
+      input[type="checkbox"] {
+        width: 22px;
+        min-height: 22px;
+        display: inline-block;
+        vertical-align: middle;
+        margin: 0 6px 0 0;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+        gap: 0 15px;
+      }
+      .grid > * {
+        min-width: 0;
+      }
+      video {
+        width: 100%;
+        max-height: 350px;
+        background: #15211c;
+        border-radius: 10px;
+      }
+      li {
+        padding: 9px 0;
+        border-bottom: 1px solid #dce3db;
+        overflow-wrap: anywhere;
+      }
+      li button {
+        margin-left: 10px;
+        padding: 6px 12px;
+        font-size: 14px;
+      }
+      output {
+        display: block;
+        color: #355e00;
+        font-weight: bold;
+        margin: 10px 0;
+      }
+      h2 {
+        font-size: 19px;
+        margin: 0 0 10px;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      button:focus-visible {
+        outline: 3px solid #498500;
+        outline-offset: 2px;
+      }
+      #notice {
+        color: #813017;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <svg width="38" viewBox="0 0 44 44" aria-hidden="true">
+        <rect width="44" height="44" fill="#c2fa52" rx="12" />
+        <path
+          fill="#162217"
+          d="M8 30 17 12H36L33 18H21L15 30ZM20 30L24.5 21H32L27.5 30Z"
+        /></svg
+      >Formlab <small>Uji lapangan · 1.8.1</small>
+    </header>
+    <nav aria-label="Mode">
+      <button id="tabPhone" aria-pressed="true">Uji HP</button
+      ><button id="tabCoach" aria-pressed="false">Penilaian pelatih</button>
+    </nav>
+    <p>
+      Alat ini bekerja lokal. Tidak ada unggahan. Unduh hasil sebelum menutup
+      atau memuat ulang halaman.
+    </p>
+    <main>
+      <section id="phone">
+        <h1>Uji kamera offline</h1>
+        <p>
+          Gunakan satu baris untuk tiap model. Pilih model secara manual di
+          Formlab. Nyalakan mode pesawat dan matikan Wi-Fi. Gunakan HP lain atau
+          laptop untuk mencatat selama sesi.
+        </p>
+        <form id="device">
+          <div class="grid">
+            <label
+              >Model HP tanpa nomor seri<input
+                name="device"
+                required
+                maxlength="48"
+                placeholder="Contoh Galaxy A54"
+            /></label>
+            <label
+              >Versi Android<input
+                type="number"
+                name="android"
+                required
+                min="8"
+                max="99"
+                placeholder="15"
+            /></label>
+            <label
+              >Sumber aplikasi<select name="source">
+                <option>APK GitHub</option>
+                <option>Google Play internal</option>
+                <option>Google Play tertutup</option>
+              </select></label
+            >
+            <label
+              >Model pose<select name="model">
+                <option>Lite</option>
+                <option>Full</option>
+                <option>Heavy</option>
+              </select></label
+            >
+            <label>Latihan<select class="ex" name="exercise"></select></label>
+            <label
+              >Durasi sesi (detik)<input
+                type="number"
+                min="1"
+                max="600"
+                name="seconds"
+                required
+            /></label>
+            <label
+              >Hitungan manual (rep/detik)<input
+                type="number"
+                min="0"
+                name="manual"
+                required
+            /></label>
+            <label
+              >Hitungan aplikasi (rep/detik)<input
+                type="number"
+                min="0"
+                name="observed"
+                required
+            /></label>
+            <label
+              >FPS saat aktif<input
+                type="number"
+                min="0"
+                step="any"
+                name="fps"
+                placeholder="Jika tersedia"
+            /></label>
+            <label
+              >Latensi (ms)<input
+                type="number"
+                min="0"
+                step="any"
+                name="latency"
+                placeholder="Jika tersedia"
+            /></label>
+            <label
+              >Baterai awal (%)<input
+                type="number"
+                min="0"
+                max="100"
+                name="startBattery"
+                required
+            /></label>
+            <label
+              >Baterai akhir (%)<input
+                type="number"
+                min="0"
+                max="100"
+                name="endBattery"
+                required
+            /></label>
+            <label
+              >Suhu baterai awal (°C)<input
+                type="number"
+                step="any"
+                name="startTemp"
+                placeholder="Jika terukur"
+            /></label>
+            <label
+              >Suhu baterai akhir (°C)<input
+                type="number"
+                step="any"
+                name="endTemp"
+                placeholder="Jika terukur"
+            /></label>
+          </div>
+          <h2>Pemeriksaan</h2>
+          <div id="checks" class="grid"></div>
+          <label
+            >Catatan tanpa data pribadi<textarea
+              maxlength="480"
+              name="notes"
+              placeholder="Catat waktu dan langkah saat ada masalah"
+            ></textarea>
+          </label>
+          <button class="primary">Simpan hasil HP</button>
+        </form>
+      </section>
+      <section id="coach" hidden>
+        <h1>Tandai gerakan lengkap</h1>
+        <p>
+          Nilai tanpa melihat hasil aplikasi. Gunakan nama file samaran,
+          misalnya S01-01.mp4. Simpan semua video dan labels.json dalam satu
+          folder. Jangan masukkan nama atlet.
+        </p>
+        <form id="labelForm">
+          <label
+            ><input type="checkbox" name="consent" required />Saya pelatih
+            penilai dan sudah memeriksa izin pemakaian rekaman ini.</label
+          >
+          <label
+            >Kode pelatih<input
+              name="coach"
+              required
+              maxlength="24"
+              pattern="[A-Za-z0-9_]{2,24}"
+              placeholder="P01"
+          /></label>
+          <div class="grid">
+            <label
+              >Latihan<select class="ex" name="exercise" id="exercise"></select
+            ></label>
+            <label
+              >Sudut<select name="angle">
+                <option>samping</option>
+                <option>depan</option>
+                <option>serong</option>
+              </select></label
+            >
+          </div>
+          <label
+            >Video lokal<input
+              type="file"
+              id="file"
+              accept=".mp4,.webm,.mov"
+              required
+          /></label>
+          <video id="clip" controls playsinline muted></video>
+          <p id="guide"></p>
+          <div class="actions">
+            <button type="button" class="dark" id="mark">
+              Tandai akhir rep</button
+            ><button type="button" id="undo">Batalkan tanda</button
+            ><button type="button" id="slow">Putar 0,5×</button>
+          </div>
+          <output id="marks" aria-live="polite"></output>
+          <label
+            >Skor teknik 0–100<input
+              type="number"
+              id="score"
+              min="0"
+              max="100"
+              disabled
+          /></label>
+          <label id="empty"
+            ><input type="checkbox" id="negative" />Saya sudah melihat seluruh
+            video dan tidak ada gerakan lengkap.</label
+          >
+          <button class="primary">Simpan penilaian</button>
+        </form>
+      </section>
+      <output role="alert" id="notice"></output>
+      <aside>
+        <h2 id="caption"></h2>
+        <ol id="rows"></ol>
+        <button class="dark" id="save" disabled>Unduh hasil</button>
+        <p id="hint"></p>
+      </aside>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const labels = {
+        bicep_curl: "Bicep Curl",
+        squat: "Squat",
+        push_up: "Push Up",
+        deadlift: "Deadlift",
+        plank: "Plank",
+      };
+      for (const sel of document.querySelectorAll(".ex"))
+        for (const [v, n] of Object.entries(labels)) sel.add(new Option(n, v));
+      for (const [key, text] of Object.entries({
+        offline: "Mulai tanpa jaringan",
+        camera: "Izin kamera ditolak lalu diizinkan",
+        stable: "Sesi tanpa macet atau crash",
+        rest: "Timer dan suara",
+        history: "Riwayat setelah dibuka ulang",
+        export: "Ekspor dan putar ulang",
+        thermal: "Tanpa peringatan panas",
+      })) {
+        const l = document.createElement("label"),
+          s = document.createElement("select");
+        l.textContent = text;
+        s.name = key;
+        for (const t of ["Belum diuji", "Lulus", "Gagal"]) s.add(new Option(t));
+        l.append(s);
+        $("checks").append(l);
+      }
+      let mode = "phone",
+        results = { phone: [], coach: [] },
+        ends = [],
+        begin = null,
+        url = "",
+        dirty = new Set();
+      const clip = $("clip"),
+        hold = () => $("exercise").value === "plank";
+      function show(next) {
+        mode = next;
+        clip.pause();
+        $("notice").value = "";
+        for (const id of ["phone", "coach"]) $(id).hidden = id !== next;
+        $("tabPhone").setAttribute("aria-pressed", next === "phone");
+        $("tabCoach").setAttribute("aria-pressed", next === "coach");
+        const list = results[mode],
+          isCoach = mode === "coach";
+        $("caption").textContent =
+          (isCoach ? "Rekaman" : "Sesi HP") + " tersimpan · " + list.length;
+        $("rows").replaceChildren();
+        list.forEach((r, i) => {
+          let li = document.createElement("li"),
+            b = document.createElement("button");
+          li.textContent = isCoach
+            ? r.video +
+              " · " +
+              labels[r.exercise] +
+              " · " +
+              r.count +
+              " " +
+              (r.exercise === "plank" ? "dtk" : "rep") +
+              " · " +
+              (r.score ?? "N/A")
+            : r.device +
+              " · " +
+              r.model +
+              " · " +
+              labels[r.exercise] +
+              " · Selisih " +
+              (r.observed - r.manual) +
+              " · " +
+              Object.values(r).filter((v) => v === "Gagal").length +
+              " gagal";
+          b.textContent = "Hapus";
+          b.onclick = () => {
+            if (confirm("Hapus baris ini?")) {
+              list.splice(i, 1);
+              dirty.add(mode);
+              show(mode);
+            }
+          };
+          li.append(b);
+          $("rows").append(li);
+        });
+        $("save").disabled = !list.length;
+        $("save").textContent = isCoach
+          ? "Unduh labels.json"
+          : "Unduh hasil HP";
+        $("hint").textContent = isCoach
+          ? "Hanya label dan nama file yang diekspor. Video tetap di perangkat."
+          : "Ini log pengamatan, bukan sertifikasi. Catatan belum diuji perlu ditindaklanjuti.";
+      }
+      $("tabPhone").onclick = () => show("phone");
+      $("tabCoach").onclick = () => show("coach");
+      $("device").onsubmit = (e) => {
+        e.preventDefault();
+        const f = e.target,
+          data = Object.fromEntries(new FormData(f));
+        if (data.android === "8" && data.source !== "APK GitHub") {
+          $("notice").value =
+            "Paket Play membutuhkan Android 9 atau lebih baru.";
+          return;
+        }
+        for (const el of f.querySelectorAll("input[type=number]"))
+          data[el.name] = el.value === "" ? null : el.valueAsNumber;
+        results.phone.push(data);
+        dirty.add("phone");
+        f.reset();
+        for (const key of ["device", "android", "source", "exercise"])
+          f.elements[key].value = data[key];
+        f.elements.model.value =
+          data.model === "Lite"
+            ? "Full"
+            : data.model === "Full"
+              ? "Heavy"
+              : "Lite";
+        show("phone");
+        $("caption").scrollIntoView();
+      };
+      function marks() {
+        $("mark").textContent = hold()
+          ? begin === null
+            ? "Awal posisi"
+            : "Akhir posisi"
+          : "Tandai akhir rep";
+        $("guide").textContent = hold()
+          ? "Tandai awal lalu akhir tiap tahan. Setiap detik penuh dihitung sekali."
+          : "Tandai ketika kembali ke posisi awal. Untuk curl, satu tanda per lengan. Dua lengan bersamaan boleh bertanda waktu sama.";
+        $("marks").value =
+          ends.length +
+          (hold() ? " detik" : " rep") +
+          " · " +
+          ends.join(", ") +
+          (begin === null ? "" : " · mulai " + begin + " dtk");
+        $("score").disabled = !ends.length;
+        $("score").required = !!ends.length;
+        $("empty").hidden = !!ends.length;
+        $("negative").required = !ends.length;
+      }
+      function resetMarks() {
+        ends = [];
+        begin = null;
+        $("score").value = "";
+        $("negative").checked = false;
+        marks();
+      }
+      $("exercise").onchange = resetMarks;
+      $("file").onchange = () => {
+        resetMarks();
+        clip.pause();
+        if (url) URL.revokeObjectURL(url);
+        clip.removeAttribute("src");
+        const f = $("file").files[0];
+        if (f) {
+          url = URL.createObjectURL(f);
+          clip.src = url;
+        }
+        clip.load();
+      };
+      $("slow").onclick = () => {
+        clip.playbackRate = clip.playbackRate === 0.5 ? 1 : 0.5;
+        $("slow").textContent =
+          clip.playbackRate === 0.5 ? "Putar 1×" : "Putar 0,5×";
+      };
+      $("mark").onclick = () => {
+        const t = Number(clip.currentTime.toFixed(3));
+        $("notice").value = "";
+        if (!(clip.duration > 0 && t >= 0 && t >= (ends.at(-1) ?? 0))) {
+          $("notice").value = "Periksa video dan urutan waktu.";
+          return;
+        }
+        if (!hold()) {
+          if (t === 0) return;
+          ends.push(t);
+        } else if (begin === null) begin = t;
+        else {
+          if (t - begin < 0.99999) {
+            $("notice").value = "Tahan belum satu detik penuh.";
+            return;
+          }
+          for (let n = 1; n <= Math.floor(t - begin + 0.00001); n++)
+            ends.push(Number((begin + n).toFixed(3)));
+          begin = null;
+        }
+        marks();
+      };
+      $("undo").onclick = () => {
+        if (begin !== null) begin = null;
+        else ends.pop();
+        marks();
+      };
+      $("labelForm").onsubmit = (e) => {
+        e.preventDefault();
+        const form = e.target,
+          fields = new FormData(form),
+          video = $("file").files[0].name;
+        if (
+          !Number.isFinite(clip.duration) ||
+          clip.duration <= 0 ||
+          clip.duration > 180 ||
+          begin !== null ||
+          !/[.](mp4|webm|mov)$/i.test(video) ||
+          results.coach.some((r) => r.video === video)
+        ) {
+          $("notice").value =
+            "Gunakan video yang dapat diputar hingga 180 detik, nama unik dan akhiri posisi tahan.";
+          return;
+        }
+        results.coach.push({
+          coach: fields.get("coach"),
+          angle: fields.get("angle"),
+          exercise: fields.get("exercise"),
+          consent: true,
+          video,
+          count: ends.length,
+          ends: [...ends],
+          score: ends.length ? $("score").valueAsNumber : null,
+        });
+        dirty.add("coach");
+        $("file").value = "";
+        $("file").onchange();
+        form.elements.consent.checked = false;
+        show("coach");
+        $("caption").scrollIntoView();
+      };
+      $("save").onclick = () => {
+        const a = document.createElement("a"),
+          body =
+            mode === "coach"
+              ? results.coach
+              : { version: "1.8.1", tests: results.phone };
+        a.href = URL.createObjectURL(
+          new Blob([JSON.stringify(body, null, 2)], {
+            type: "application/json",
+          }),
+        );
+        a.download = mode === "coach" ? "labels.json" : "uji-hp.json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        dirty.delete(mode);
+      };
+      window.onbeforeunload = (e) => {
+        if (dirty.size) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      };
+      marks();
+      show("phone");
+    </script>
+  </body>
+</html>

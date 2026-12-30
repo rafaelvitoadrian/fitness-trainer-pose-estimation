@@ -41,6 +41,7 @@ try {
   }
   await p.getByLabel("Istirahat antarset").selectOption("15");
   await click("Mulai latihan");
+  await click("Setuju dan lanjut");
   await p.locator(".rest-clock").waitFor({ timeout: 45000 });
   const current = await p.locator(".live").innerText();
   assert.match(current, /1 \/ 2 rep/);

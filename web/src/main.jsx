@@ -93,6 +93,39 @@ function groups(rows, label) {
   }
   return [...counts];
 }
+function AnalysisConsent({ children, onStart }) {
+  const [ask, setAsk] = useState(false);
+  return (
+    <>
+      <button className="green full" onClick={() => setAsk(true)}>
+        {children}
+      </button>
+      {ask && (
+        <Modal title="Sebelum analisis" close={() => setAsk(false)}>
+          <p>
+            Gambar dan video diproses di perangkat. MediaPipe dapat mengirim
+            metrik penggunaan dan performa ke Google untuk mengukur dan
+            meningkatkan layanan. Google tidak menerima gambar atau video
+            melalui MediaPipe. Anda dapat membatalkan dan tetap memakai fitur
+            tanpa analisis kamera atau video.
+          </p>
+          <button
+            className="green full"
+            onClick={() => {
+              setAsk(false);
+              onStart();
+            }}
+          >
+            Setuju dan lanjut
+          </button>
+          <button className="full" onClick={() => setAsk(false)}>
+            Batal
+          </button>
+        </Modal>
+      )}
+    </>
+  );
+}
 function Modal({ title, close, children }) {
   const ref = useRef();
   const reduced =
@@ -1408,10 +1441,10 @@ function App({ rules }) {
               <p>{file?.name}</p>
               {options}
               <p>Video maksimal 3 menit. Analisis berjalan di perangkat ini.</p>
-              <button className="green full" onClick={analyzeFile}>
+              <AnalysisConsent onStart={analyzeFile}>
                 Analisis video
                 <ArrowUpRight />
-              </button>
+              </AnalysisConsent>
             </>
           )}
           {panel === "Mulai kamera" && (
@@ -1533,10 +1566,10 @@ function App({ rules }) {
                 menit termasuk jeda.
               </p>
               <div className="start-bar">
-                <button className="green full" onClick={startCamera}>
+                <AnalysisConsent onStart={startCamera}>
                   <Video />
                   Mulai latihan
-                </button>
+                </AnalysisConsent>
               </div>
             </>
           )}

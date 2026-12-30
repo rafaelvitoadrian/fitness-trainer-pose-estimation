@@ -149,8 +149,28 @@ export function Privacy() {
           ditutup. Riwayat dan ukuran tersimpan terenkripsi. Hapus melalui
           Riwayat atau Progres. Saat disambungkan, koordinat pose dan data sesi
           dikirim ke server pribadi. Jadwal perlu izin terpisah. Ukuran tubuh
-          tetap lokal. Berkas ekspor biasa tidak terenkripsi. Formlab bukan alat
-          medis.
+          tetap lokal. Berkas ekspor biasa tidak terenkripsi. Putuskan
+          sinkronisasi di Riwayat. Salinan server dan cadangan perlu dihapus
+          terpisah melalui pengelola server.
+        </p>
+        <p>
+          Gambar dan video diproses di perangkat. MediaPipe dapat mengirim
+          metrik penggunaan dan performa ke Google untuk mengukur dan
+          meningkatkan layanan. Google tidak menerima gambar atau video melalui
+          MediaPipe. Anda dapat membatalkan dan tetap memakai fitur tanpa
+          analisis kamera atau video.{" "}
+          <a
+            href="https://policies.google.com/privacy"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Kebijakan Google
+          </a>
+        </p>
+        <p>
+          Formlab bukan perangkat medis dan tidak mendiagnosis, mengobati,
+          menyembuhkan atau mencegah penyakit. Untuk saran medis, hubungi tenaga
+          kesehatan.
         </p>
       </details>
     </section>

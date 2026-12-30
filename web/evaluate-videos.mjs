@@ -16,6 +16,10 @@ import assert from "node:assert/strict";
 const manifest = realpathSync(process.argv[2]);
 const input = JSON.parse(readFileSync(manifest, "utf8"));
 const demo = process.argv.includes("--smoke");
+assert.ok(
+  demo || process.argv.includes("--accept-mediapipe-metrics"),
+  "Read release/Play.md and confirm the MediaPipe disclosure before evaluating independent recordings.",
+);
 const origin = new URL(process.env.URL || "http://127.0.0.1:8429");
 assert.ok(
   ["127.0.0.1", "localhost", "[::1]"].includes(origin.hostname) &&
@@ -85,6 +89,9 @@ try {
       await page.locator("input[name=model][value=" + model + "]").check();
       await page
         .getByRole("button", { name: "Analisis video", exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "Setuju dan lanjut", exact: true })
         .click();
       let session;
       const deadline = Date.now() + 300000;

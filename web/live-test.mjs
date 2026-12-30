@@ -64,6 +64,7 @@ try {
   await p.waitForTimeout(220);
   await p.screenshot({ path: "/tmp/formlab-" + variant + ".png" });
   await click("Mulai latihan");
+  await click("Setuju dan lanjut");
   await p.locator(".live").waitFor({ timeout: 30000 });
   await p.waitForFunction(
     () => /[1-9] \/ 10 rep/.test(document.querySelector(".live")?.textContent),
