@@ -159,6 +159,13 @@ internal fun trainingRows(history:List<JSONObject>,zone:ZoneId=ZoneId.systemDefa
                         Text(t.s("Sets")+" × "+t.s("Goal")+" "+t.s("Unit")+
                             (if(t.n("Kg")>0)" · "+t.n("Kg").fmt()+" kg" else ""))
                         Text(t.s("Hint"),fontSize=13.sp,lineHeight=18.sp,color=if(t.optBoolean("Increase"))Green else Muted)
+                        if(t.i("RecentDays")>0) {
+                            Note("Target "+t.s("Adjustment")+" · "+t.i("RecentDays")+" hari latihan")
+                            if(t.i("BaseGoal")!=t.i("Goal")) TextButton(onClick={
+                                a.configure("Mulai kamera",t.s("ID"))
+                                a.goal=t.s("BaseGoal");a.sets=t.s("Sets");a.kg=t.s("Kg")
+                            }) {Text("Pakai target awal · ${t.i("BaseGoal")} ${t.s("Unit")}") }
+                        }
                         if(t.i("Count")>0)Text("Tercatat "+t.i("Count")+" "+t.s("Unit"),color=Green,fontSize=13.sp)
                     }
                     Action("Mulai",modifier=Modifier.widthIn(min=78.dp).semantics{contentDescription="Mulai "+t.s("Name")}){

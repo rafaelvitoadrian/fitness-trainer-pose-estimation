@@ -114,3 +114,47 @@ test("batas kamera adaptif memasukkan durasi jeda", () => {
   assert.equal(cameraLimit(3, 45, true, 30), 240);
   assert.equal(cameraLimit(10, 150, false, 60), 600);
 });
+
+import { checkLabel, pairLabels } from "./coach-labels.mjs";
+test("dua pelatih, urutan video bebas, kecocokan dan privasi", () => {
+  const a = {
+    video: "contoh-a.mp4",
+    consent: true,
+    coach: "P01",
+    exercise: "squat",
+    angle: "samping",
+    count: 2,
+    ends: [2, 4],
+    score: 88,
+  };
+  const b = { ...a, video: "contoh-b.mp4", count: 0, ends: [], score: null };
+  const other = [
+    { ...b, coach: "P02" },
+    { ...a, coach: "P02", score: 80, ends: [2.5, 4.5] },
+  ];
+  const { matched, groups } = pairLabels([a, b], other);
+  assert.equal(matched[0].score, 80);
+  assert.equal(groups.samping.squat.ScoreMAE, 8);
+  assert.equal(groups.samping.squat.EndMAE, 0.5);
+  assert.ok(
+    !JSON.stringify(groups).includes("P01") &&
+      !JSON.stringify(groups).includes(".mp4"),
+  );
+  for (const data of [
+    { consent: false },
+    { ends: [2, 1] },
+    { score: null },
+    { count: 1 },
+    { ends: [1, 602] },
+  ])
+    assert.throws(() => checkLabel({ ...a, ...data }));
+  for (const data of [
+    { coach: "P01" },
+    { exercise: "plank" },
+    { video: b.video },
+    { angle: "depan" },
+  ])
+    assert.throws(() =>
+      pairLabels([a, b], [other[0], { ...other[1], ...data }]),
+    );
+});

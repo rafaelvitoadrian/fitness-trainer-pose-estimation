@@ -38,6 +38,13 @@ func main() {
 		data, _ := json.Marshal(training.JSON([]byte(a[0].String())))
 		return string(data)
 	}))
+	js.Global().Set("gerakPath", js.FuncOf(func(_ js.Value, a []js.Value) any {
+		if len(a) != 1 {
+			return "null"
+		}
+		data, _ := json.Marshal(pose.ReadPath([]byte(a[0].String())))
+		return string(data)
+	}))
 	var live *pose.Session
 	js.Global().Set("gerakStart", js.FuncOf(func(_ js.Value, a []js.Value) any {
 		if len(a) != 2 && len(a) != 4 {

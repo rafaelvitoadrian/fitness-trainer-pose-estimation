@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
     internal var visible by mutableStateOf(true)
     internal var ghost by mutableIntStateOf(0)
     internal var measure by mutableStateOf(false)
+    internal var segmentReplay by mutableStateOf<JSONObject?>(null)
     internal var reportReplay by mutableIntStateOf(-1)
     internal var chosen by mutableIntStateOf(-1)
     internal var source:Uri?=null

@@ -61,7 +61,7 @@ internal object Backup {
         require(!row.has("model") || row.s("model") in models)
         if(row.has("marks")){
             val marks=row.getJSONArray("marks")
-            require(marks.length()<=4)
+            require(marks.length()<=34)
             for(mark in marks.rows())for(field in listOf("x","y","t"))require(mark.getDouble(field).isFinite())
         }
         return Workout(row)

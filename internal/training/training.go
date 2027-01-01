@@ -35,6 +35,9 @@ type Input struct {
 	Rows                      []Entry
 }
 type Target struct {
+	BaseGoal, RecentDays int
+	Adjustment           string
+
 	ID, Name, Unit, Hint string
 	Sets, Goal, Count    int
 	Kg                   float64
@@ -128,6 +131,8 @@ func buildTarget(id string, p Plan, rows []Entry, today time.Time) Target {
 	if t.Unit == "dtk" {
 		t.Goal = 15 + 10*p.Level + 5*(p.Focus/2)
 	}
+	t.BaseGoal = t.Goal
+	t.Adjustment = "awal"
 	var recent []Entry
 	for _, r := range rows {
 		if r.Exercise == id && r.Day >= key(today.AddDate(0, 0, -27)) && (len(recent) == 0 || r.Day != recent[0].Day) {
@@ -137,6 +142,7 @@ func buildTarget(id string, p Plan, rows []Entry, today time.Time) Target {
 			}
 		}
 	}
+	t.RecentDays = len(recent)
 	if len(recent) == 0 {
 		return t
 	}
@@ -147,10 +153,50 @@ func buildTarget(id string, p Plan, rows []Entry, today time.Time) Target {
 	if t.Unit == "dtk" {
 		limit = 45
 	}
-	if last.Sets == t.Sets && last.Goal >= t.Goal && last.Goal <= limit {
+	step := 1
+	if t.Unit == "dtk" {
+		step = 5
+	}
+	floor := max(t.BaseGoal-step*2, (t.BaseGoal*3+3)/4)
+	if t.Unit == "dtk" {
+		floor = max(10, t.BaseGoal-5)
+	}
+	if last.Sets == t.Sets && last.Goal >= floor && last.Goal <= limit {
 		t.Goal = last.Goal
 	}
+	t.Adjustment = "tetap"
 	t.Hint = "Ulangi target sampai teknik konsisten."
+	// Require separate days at the same workload. Do not infer a need
+	// for recovery from one aborted session or from missing labels.
+	if len(recent) == 2 {
+		weak, missed, fault := true, true, true
+		for _, r := range recent {
+			if r.Score == nil || r.Kg != t.Kg || r.Goal != t.Goal || r.Sets != t.Sets {
+				weak, missed, fault = false, false, false
+				break
+			}
+			weak = weak && *r.Score < 75
+			missed = missed && r.Count*5 < t.Sets*t.Goal*4
+			poor := false
+			for _, part := range []string{"Postur", "Kontrol", "Rentang"} {
+				if v, ok := r.Parts[part]; ok && v >= 0 && v < 65 {
+					poor = true
+				}
+			}
+			fault = fault && poor
+		}
+		if weak || missed || fault {
+			t.Hint = "Dua sesi belum stabil. Utamakan teknik sebelum menambah target."
+			if missed && !weak && !fault {
+				t.Hint = "Dua sesi di bawah 80% target. Coba volume lebih ringan."
+			}
+			if t.Goal > floor {
+				t.Goal = max(floor, t.Goal-step)
+				t.Adjustment = "ringan"
+			}
+			return t
+		}
+	}
 	if last.Score == nil || *last.Score < 75 {
 		t.Hint = rules[id].Cue
 		return t
@@ -159,6 +205,12 @@ func buildTarget(id string, p Plan, rows []Entry, today time.Time) Target {
 		return t
 	}
 	for _, r := range recent {
+		for _, part := range []string{"Postur", "Kontrol", "Rentang"} {
+			if v, ok := r.Parts[part]; ok && v < 70 {
+				t.Hint = rules[id].Cue
+				return t
+			}
+		}
 		if r.Score == nil || *r.Score < 85 || r.Kg != t.Kg || r.Sets != t.Sets || r.Goal != t.Goal || r.Count < t.Sets*t.Goal || t.Unit == "dtk" && !r.Qualified {
 			return t
 		}
@@ -167,10 +219,12 @@ func buildTarget(id string, p Plan, rows []Entry, today time.Time) Target {
 		t.Goal += 5
 		t.Hint = "Dua sesi stabil. Coba tambah 5 detik per set."
 		t.Increase = true
+		t.Adjustment = "naik"
 	} else if t.Unit == "rep" && t.Goal < 16 {
 		t.Goal++
 		t.Hint = "Dua sesi stabil. Coba tambah 1 rep per set."
 		t.Increase = true
+		t.Adjustment = "naik"
 	} else if t.Kg > 0 && t.Unit == "rep" {
 		t.Hint = "Jika nyaman, tinjau beban bersama pelatih."
 	}

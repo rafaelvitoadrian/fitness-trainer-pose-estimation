@@ -8,7 +8,7 @@ Paket menggunakan ID `id.formlab.mobile`, target API 36 dan tiga model lokal. Pr
 
 ## Pemeriksaan sebelum produksi
 
-- Uji di HP fisik kelas bawah, menengah dan atas, termasuk perangkat 16 KiB. Dari checkout bertag, set `ANDROID_SERIAL` dan `BUILD_TOOLS` lalu jalankan `./release/device-test.sh /lokasi/Formlab-1.10.0-release.apk`. Skrip memasang pembaruan, meluncurkan aplikasi, dan mencatat versi serta memori awal. Selesaikan pengujian kamera, sesi 3–10 menit, panas, baterai, suara dan ekspor di [checklist](Checklist.md). Uji juga instalasi melalui Internal testing.
+- Uji di HP fisik kelas bawah, menengah dan atas, termasuk perangkat 16 KiB. Dari checkout bertag, set `ANDROID_SERIAL` dan `BUILD_TOOLS` lalu jalankan `./release/device-test.sh /lokasi/Formlab-1.11.0-release.apk`. Skrip memasang pembaruan, meluncurkan aplikasi, dan mencatat versi serta memori awal. Selesaikan pengujian kamera, sesi 3–10 menit, panas, baterai, suara dan ekspor di [checklist](Checklist.md). Uji juga instalasi melalui Internal testing.
 - Siapkan URL kebijakan privasi yang dapat diakses publik, informasi kontak serta prosedur penghapusan. Tinjau izin kamera, data kesehatan/kebugaran, pengungkapan sinkronisasi dan formulir Data safety berdasarkan perilaku aplikasi serta SDK yang benar-benar dirilis. Jangan mengklaim tidak ada transfer data bila sinkronisasi aktif.
 - Ukuran manual disimpan di perangkat. Video kamera dan video pilihan diproses di perangkat. Sesi termasuk titik pose dapat dikirim ke server pribadi HTTPS bila sinkronisasi diaktifkan. Program memiliki kontrol terpisah. Memutuskan koneksi tidak menghapus salinan di server. Atur kebijakan retensi, pencadangan dan perlindungan akses server. Jangan membagikan kunci sinkronisasi.
 - Lengkapi deklarasi aplikasi kesehatan, rating konten, target audiens, detail toko dan tangkapan layar. Lakukan pemeriksaan hak distribusi model, rekaman contoh, suara dan lisensi. Tinjau laporan prapeluncuran, crash, ANR dan pengujian tertutup sesuai persyaratan akun. Belum ada publikasi ke Play Store.
@@ -33,7 +33,23 @@ Isi `ends` dengan waktu akhir setiap repetisi dalam detik, berurutan sejak awal 
 
 ### Pengujian internal dan tertutup
 
-1. Cocokkan sertifikat, package ID dan kode versi 16 di Play Console. Instal AAB melalui jalur internal pada perangkat milik penguji. Periksa pembaruan dari versi sebelumnya dan instalasi baru dalam mode pesawat. Simpan hasil laporan prapeluncuran tanpa data pribadi.
+1. Cocokkan sertifikat, package ID dan kode versi 26 di Play Console. Instal AAB melalui jalur internal pada perangkat milik penguji. Periksa pembaruan dari versi sebelumnya dan instalasi baru dalam mode pesawat. Simpan hasil laporan prapeluncuran tanpa data pribadi.
 2. Jalankan checklist di ponsel kelas bawah, menengah dan atas. Gunakan `SAMPLES=23` pada skrip perangkat untuk mengambil sampel selama sekitar 11 menit. Bandingkan FPS analisis yang tampil di aplikasi dengan memori PSS, frame UI lambat, status termal, suhu baterai dalam sepersepuluh °C dan level baterai. Catat pengaruh USB yang mengisi daya. Uji tiap model dan Auto secara terpisah. Jangan menyamakan suhu baterai dengan suhu CPU.
 3. Tinjau [draf kebijakan](Privacy.md) bersama penanggung jawab. Isi Data safety untuk video lokal, kesehatan/kebugaran, data sesi dan titik tubuh pada sinkronisasi sukarela, keamanan transmisi dan penghapusan sesuai konfigurasi operator. Tinjau SDK dan mekanisme ekspor manual. Lengkapi deklarasi Health apps untuk fungsi latihan dan pelacakan kebugaran. Hindari klaim diagnosis.
 4. Undang penguji tertutup setelah hasil internal disetujui, catat masalah dan uji perbaikan. Ikuti ketentuan akun Play Console mengenai penguji dan lama uji. Persetujuan pemilik diperlukan untuk promosi produksi.
+
+## Sprint 21 · Membandingkan dua penilai
+
+Gunakan formulir offline untuk 18 gerakan di dua perangkat atau profil terpisah. Pilih satu jenis latihan per klip dan kode pelatih berbeda. Penilai bekerja mandiri tanpa melihat skor aplikasi atau label satu sama lain. Simpan dua ekspor sebagai `a.json` dan `b.json` di direktori video yang sama. Jangan kirim video, label atau nama pribadi ke Git. Jalankan perintah dari akar proyek setelah menyiapkan Go dan dependensi web.
+
+```sh
+node web/evaluate-videos.mjs /data/a.json --second /data/b.json --check-only > kecocokan.json
+```
+
+Pemeriksaan ini memvalidasi format, izin, jalur, pasangan klip dan urutan label tanpa melakukan inferensi. Tinjau selisih penilaian. Setelah menyiapkan server lokal dan membaca serta menyetujui pemberitahuan metrik SDK, jalankan evaluasi terpisah.
+
+```sh
+node web/evaluate-videos.mjs /data/a.json --second /data/b.json --accept-mediapipe-metrics > evaluasi.json
+```
+
+Keluaran `interCoach` membandingkan jumlah, skor dan waktu akhir berurutan hanya ketika jumlah cocok untuk metrik waktu. `models` dan `secondModels` membandingkan prediksi Lite, Full dan Heavy terhadap tiap penilai secara terpisah pada pose yang sama. Hasil per latihan dan sudut memuat F1 kejadian (toleransi 0,5 detik), galat waktu akhir absolut rata-rata untuk pasangan cocok, proporsi klip negatif dengan hitungan palsu dan jumlah klip positif yang terlewat seluruhnya. Nilai null berarti penyebut tidak tersedia. Jangan menggabungkan rep dengan detik tahan. Pengukuran ini belum memvalidasi lintasan barbel, program adaptif atau batas pergantian latihan. Gunakan pembanding independen tersendiri untuk masing-masing fitur.

@@ -1,7 +1,7 @@
 name: formlab
 services:
   formlab:
-    image: ${FORMLAB_IMAGE:-ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.10.0}
+    image: ${FORMLAB_IMAGE:-ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.11.0}
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]

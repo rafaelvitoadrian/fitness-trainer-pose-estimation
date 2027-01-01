@@ -33,6 +33,7 @@ internal object Scorer {
     }
     val rules by lazy { JSONArray(call(0)).rows() }
     fun rule(id:String)=rules.first { it.s("ID")==id }
+    fun path(input:JSONObject)=JSONObject(call(7,input))
     fun training(input:JSONObject)=JSONObject(call(6,input))
     fun model(times:JSONArray)=call(5,json("times" to times)).trim('"')
     fun analyze(session:JSONObject)=JSONObject(call(1,JSONObject(session,session.keys().asSequence().toList().toTypedArray()).put("coach",true)))
@@ -128,15 +129,14 @@ internal class Workout(val data:JSONObject, val video:Uri?=null) {
     }
 }
 
-internal fun velocity(w:Workout,marks:List<JSONObject>,cm:Double):Double? {
-    if(marks.size!=4 || cm<=0) return null
-    fun distance(i:Int):Double {
-        val a=marks[i]; val b=marks[i+1]
-        return hypot(a.n("x")-b.n("x"),(a.n("y")-b.n("y"))/w.ratio)*w.data.n("width")
-    }
-    val scale=distance(0)
-    val seconds=marks[3].n("t")-marks[2].n("t")
-    return if(scale<3 || seconds<=0) null else distance(2)*cm/100/scale/seconds
+internal fun barPath(w:Workout,marks:List<JSONObject>,cm:Double)=Scorer.path(
+    json("marks" to JSONArray(marks),"cm" to cm,"ratio" to w.ratio,"width" to w.data.n("width")))
+internal fun velocity(w:Workout,marks:List<JSONObject>,cm:Double):Double? =
+    barPath(w,marks,cm).takeIf { it.optBoolean("Valid") }?.n("Speed")
+internal fun JSONObject.pathText():String {
+    if(!optBoolean("Valid")) return s("Error")
+    return "Rata-rata %.2f m/s · Segmen tercepat %.2f m/s\nJarak %.2f m · Vertikal %.1f cm · Horizontal %.1f cm".format(
+        n("Speed"),n("Peak"),n("Distance"),n("Vertical")*100,n("Horizontal")*100)
 }
 
 fun JSONObject.qualityLabel()=when(s("Kind")) {

@@ -46,8 +46,13 @@ func (s workout) valid() bool {
 	if s.Deleted || s.Date <= 0 || s.Updated < s.Date || s.Updated > 8640000000000000 ||
 		s.Duration < 0 || s.Duration > 601 || s.Width < 1 || s.Width > 32768 ||
 		s.Sets < 0 || s.Sets > 10 || s.Goal < 0 || s.Goal > 150 ||
-		s.Kg < 0 || s.Kg > 1500 || s.CM < 0 || s.CM > 10000 || len(s.Marks) > 4 || s.Frames == nil {
+		s.Kg < 0 || s.Kg > 1500 || s.CM < 0 || s.CM > 10000 || len(s.Marks) > 34 || s.Frames == nil {
 		return false
+	}
+	for _, m := range s.Marks {
+		if m.X < 0 || m.X > 1 || m.Y < 0 || m.Y > 1 || m.T < 0 || m.T > s.Duration+.01 {
+			return false
+		}
 	}
 	for _, f := range s.Frames {
 		if f.T > s.Duration+.01 || (len(f.P) != 0 && len(f.P) != 33) || f.P == nil {

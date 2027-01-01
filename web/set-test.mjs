@@ -55,6 +55,37 @@ try {
   assert.ok(rows.every((r) => r.length === 20));
   assert.equal(rows[1][15], "1");
   assert.ok(Number(rows[1][16]) > 0 && Number(rows[1][17]) > 0);
+  await click("Ukur kecepatan barbel");
+  const film = page.locator(".film").first();
+  const point = (x, y) => film.click({ position: { x, y } });
+  await point(20, 25);
+  await point(120, 25);
+  await point(40, 50);
+  const slider = page.getByLabel("Waktu video");
+  await slider.press("ArrowRight");
+  await slider.press("ArrowRight");
+  await slider.press("ArrowRight");
+  await point(100, 85);
+  for (let j = 0; j < 8; j++) await slider.press("ArrowRight");
+  await point(140, 65);
+  await page.getByText(/3\/32 titik/).waitFor();
+  await click("Urungkan titik");
+  await page.getByText(/2\/32 titik/).waitFor();
+  await point(140, 65);
+  await click("Lihat laporan");
+  const report = page.locator("dialog[open]");
+  await report.getByText("Urutan gerakan").waitFor();
+  await report.getByText(/Segmen tercepat/).waitFor();
+  if (process.env.SEQUENCE_SHOT) {
+    await report.getByText("Lintasan barbel 2D").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: process.env.SEQUENCE_SHOT });
+  }
+  await report.locator(".movement-list button").first().click();
+  await page.locator("dialog[open]").waitFor({ state: "detached" });
+  await page
+    .getByRole("button", { name: "Jeda", exact: true })
+    .first()
+    .waitFor();
   assert.deepEqual(errors, []);
   console.log("Offline set report, same-side playback and CSV passed");
 } finally {

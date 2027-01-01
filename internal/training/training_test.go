@@ -139,3 +139,37 @@ func TestPersonalModel(t *testing.T) {
 		t.Fatal("repeated day")
 	}
 }
+
+func TestAdaptiveRecovery(t *testing.T) {
+	a, b := row("a", 0, 70), row("b", -1, 73)
+	target := func() Target { return report(t, Input{Rows: []Entry{a, b}}).Targets[0] }
+	if got := target(); got.Goal != 7 || got.Adjustment != "ringan" || got.BaseGoal != 8 || got.Kg != 5 {
+		t.Fatal(got)
+	}
+	b.Day = a.Day
+	if got := target(); got.Goal != 8 || got.RecentDays != 1 {
+		t.Fatal(got)
+	}
+	a, b = row("a", 0, 92), row("b", -1, 96)
+	a.Parts = map[string]int{"Postur": 55}
+	if got := target(); got.Goal != 8 || got.Increase {
+		t.Fatal(got)
+	}
+	b.Parts = map[string]int{"Postur": 64}
+	if got := target(); got.Goal != 7 {
+		t.Fatal(got)
+	}
+	a.Goal, b.Goal = 6, 6
+	if got := target(); got.Goal != 6 {
+		t.Fatal(got)
+	}
+	a, b = row("a", 0, 89), row("b", -1, 95)
+	a.Count, b.Count = 10, 8
+	if got := target(); got.Goal != 7 {
+		t.Fatal(got)
+	}
+	b.Score = nil
+	if got := target(); got.Goal != 8 {
+		t.Fatal(got)
+	}
+}

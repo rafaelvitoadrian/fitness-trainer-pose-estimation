@@ -91,3 +91,41 @@ assert.equal(updates[0].Coach.Ready, false);
 assert.ok(updates.some((r) => r.Coach.Level === "set"));
 assert.equal(updates.at(-1).Coach.Detected, "bicep_curl");
 console.log("Calibration, set cue, recognition and model selection passed");
+
+assert.deepEqual(
+  review.Sequence.map((s) => [s.ID, s.Count, s.Grade]),
+  [["bicep_curl", 19, "A"]],
+);
+const marks = [
+  [0, 0, 0],
+  [1, 0, 0],
+  [0, 0, 0],
+  [0.5, 0, 1],
+  [0, 0, 3],
+].map(([x, y, t]) => ({ x, y, t }));
+const path = JSON.parse(
+  gerakPath(JSON.stringify({ marks, width: 920, ratio: 920 / 556, cm: 100 })),
+);
+assert.equal(path.Distance, 1);
+assert.equal(path.Speed, 1 / 3);
+assert.equal(path.Peak, 0.5);
+const days = ["2024-03-04", "2024-03-03"];
+const low = JSON.parse(
+  gerakTraining(
+    JSON.stringify({
+      today: days[0],
+      rows: days.map((day, i) => ({
+        id: String(i),
+        day,
+        date: 2 - i,
+        count: 16,
+        goal: 8,
+        sets: 2,
+        score: 68,
+        exercise: "squat",
+      })),
+    }),
+  ),
+);
+assert.equal(low.Targets[0].Adjustment, "ringan");
+assert.equal(low.Targets[0].Goal, 7);

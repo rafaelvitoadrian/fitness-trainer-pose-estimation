@@ -159,7 +159,12 @@ async function reconcile(cfg, signal, connected) {
           !Array.isArray(s.frames) ||
           !s.width ||
           !Number.isFinite(s.duration) ||
-          (s.marks && !Array.isArray(s.marks))
+          (s.marks &&
+            (!Array.isArray(s.marks) ||
+              s.marks.length > 34 ||
+              !s.marks.every(
+                (m) => m && [m.x, m.y, m.t].every(Number.isFinite),
+              )))
         )
           throw Error("Data sesi tidak valid.");
 

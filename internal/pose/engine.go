@@ -70,6 +70,7 @@ type Reading struct {
 	Valid                    bool
 }
 type Report struct {
+	Sequence          []Segment   `json:",omitempty"`
 	Sets              []SetReview `json:",omitempty"`
 	Confidence        int
 	Skipped           []Attempt      `json:",omitempty"`

@@ -95,10 +95,10 @@ internal fun Canvas.pose(w:Workout,time:Double,width:Float,height:Float,opt:Opti
     if(opt.ghost!=0) guide(w,time,opt.ghost)?.let { skeleton(it,true) }
     if(opt.visible) skeleton(w.points(time).coords(),false)
     opt.marks.forEachIndexed { i,p ->
-        brush.color=if(i<2) Color.CYAN else Color.YELLOW
+        brush.color=if(i<2) Color.YELLOW else Color.CYAN
         val x=p.n("x").toFloat()*width; val y=p.n("y").toFloat()*height
         drawCircle(x,y,6*scale,brush)
-        if(i%2==1) {
+        if(i==1 || i>2) {
             val last=opt.marks[i-1]
             brush.strokeWidth=3*scale
             drawLine(x,y,last.n("x").toFloat()*width,last.n("y").toFloat()*height,brush)

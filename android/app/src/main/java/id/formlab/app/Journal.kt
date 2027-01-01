@@ -113,7 +113,7 @@ internal class Journal(context:Context) {
                     require(!data.has("model") || data.s("model") in models)
                     if(data.has("marks")) {
                         val marks=data.getJSONArray("marks")
-                        require(marks.length()<=4)
+                        require(marks.length()<=34)
                         for(mark in marks.rows()) {
                             require(mark.getDouble("x").isFinite() && mark.getDouble("y").isFinite() &&
                                 mark.getDouble("t").isFinite())

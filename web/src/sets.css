@@ -72,3 +72,29 @@
     break-inside: avoid;
   }
 }
+
+.movement-list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.movement-list button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.movement-list button span {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.movement-list strong {
+  flex: 1;
+  min-width: 115px;
+}
+.movement-list p {
+  color: var(--muted);
+}

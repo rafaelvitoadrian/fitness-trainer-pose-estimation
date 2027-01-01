@@ -121,7 +121,7 @@ internal fun Player(a:MainActivity,w:Workout) = key(w,a.fullscreen) {
                 Canvas(Modifier.fillMaxSize().pointerInput(w,a.measure) {
                     detectTapGestures { at ->
                         if(!a.measure) toggle()
-                        else if(a.marks.size<4) {
+                        else if(a.marks.size<34) {
                             a.playing=false
                             a.marks=a.marks+json("x" to at.x/size.width,"y" to at.y/size.height,"t" to a.cursor)
                         }

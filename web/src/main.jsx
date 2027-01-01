@@ -44,17 +44,7 @@ import { Training } from "./Training";
 import { Journal, SyncForm } from "./Journal";
 import { startSync } from "./sync";
 import { NumberInput } from "./NumberInput";
-import {
-  time,
-  degree,
-  boot,
-  analyze,
-  pos,
-  store,
-  csv,
-  speed,
-  download,
-} from "./core";
+import { time, degree, boot, analyze, pos, store, csv, download } from "./core";
 import { createOverlay, gif, paint } from "./overlay";
 import { restClock, counter, captureNative, galleryNative } from "./capture";
 import { speaker, meter } from "./coach";
@@ -838,11 +828,33 @@ function App({ rules }) {
     "Tandai ujung pertama benda acuan",
     "Tandai ujung kedua benda acuan",
     "Tandai posisi awal barbel",
-    "Geser waktu, lalu tandai posisi akhir barbel",
+    "Geser waktu maju, lalu tandai barbel",
   ];
-  const velocity = speed(marks, width, width / ratio, cm);
+  const trace = useMemo(
+    () =>
+      marks.length >= 4
+        ? JSON.parse(
+            window.gerakPath(
+              JSON.stringify({ marks, cm: Number(cm), ratio, width }),
+            ),
+          )
+        : null,
+    [marks, cm, ratio, width],
+  );
+  const pathSummary = trace?.Valid ? (
+    <>
+      Rata-rata {trace.Speed.toFixed(2)} m/s · Segmen tercepat{" "}
+      {trace.Peak.toFixed(2)} m/s
+      <br />
+      Jarak {trace.Distance.toFixed(2)} m · Vertikal{" "}
+      {(trace.Vertical * 100).toFixed(1)} cm · Horizontal{" "}
+      {(trace.Horizontal * 100).toFixed(1)} cm
+    </>
+  ) : (
+    trace?.Error
+  );
   function addMark(e) {
-    if (!measure || marks.length >= 4) return;
+    if (!measure || marks.length >= 34) return;
     pause();
     const b = e.currentTarget.getBoundingClientRect();
     mark([
@@ -1078,7 +1090,7 @@ function App({ rules }) {
                     )}
                     {report.Coach?.Detected && (
                       <div>
-                        Mirip{" "}
+                        Terdeteksi ·{" "}
                         {
                           rules.find((r) => r.ID === report.Coach.Detected)
                             ?.Name
@@ -1193,23 +1205,26 @@ function App({ rules }) {
                     />
                   </button>
                 </div>
-                {!live && report.Detected && report.Detected !== exercise && (
-                  <button
-                    className="coach-match"
-                    onClick={() =>
-                      reset({
-                        ...session,
-                        id: uid(),
-                        exercise: report.Detected,
-                        goal: undefined,
-                        sets: undefined,
-                      })
-                    }
-                  >
-                    Mirip {rules.find((r) => r.ID === report.Detected)?.Name} ·
-                    Hitung ulang
-                  </button>
-                )}
+                {!live &&
+                  (report.Sequence?.length || 0) <= 1 &&
+                  report.Detected &&
+                  report.Detected !== exercise && (
+                    <button
+                      className="coach-match"
+                      onClick={() =>
+                        reset({
+                          ...session,
+                          id: uid(),
+                          exercise: report.Detected,
+                          goal: undefined,
+                          sets: undefined,
+                        })
+                      }
+                    >
+                      Mirip {rules.find((r) => r.ID === report.Detected)?.Name}{" "}
+                      · Hitung ulang
+                    </button>
+                  )}
                 <div className="summarybody">
                   <Ring score={report.Score} grade={report.Grade} />
                   <div>
@@ -1290,7 +1305,7 @@ function App({ rules }) {
             {measure && (
               <section className="card measure">
                 <div className="row">
-                  <h2>Kecepatan rata-rata barbel</h2>
+                  <h2>Lintasan barbel 2D</h2>
                   <button
                     aria-label="Tutup pengukuran"
                     onClick={() => measureMode(false)}
@@ -1301,7 +1316,7 @@ function App({ rules }) {
                 <p>
                   Gunakan kamera diam. Pada video, tandai dua ujung benda yang
                   panjangnya diketahui di bidang gerak barbel, lalu satu titik
-                  yang sama pada barbel di dua waktu berbeda.
+                  yang sama pada barbel di beberapa waktu berbeda.
                 </p>
                 <div className="row">
                   <NumberInput
@@ -1317,12 +1332,21 @@ function App({ rules }) {
                     Ulangi
                   </button>
                 </div>
-                <b>
-                  {markText[marks.length] ||
-                    (velocity == null
-                      ? "Periksa skala dan urutan waktu."
-                      : velocity.toFixed(2) + " m/s · estimasi perpindahan 2D")}
-                </b>
+                <b>{markText[marks.length] || pathSummary}</b>
+                {trace?.Valid && (
+                  <p>
+                    Lintasan 2D · {trace.Points}/32 titik. Geser waktu untuk
+                    menambah titik.
+                  </p>
+                )}
+                {marks.length > 0 && (
+                  <button
+                    className="white"
+                    onClick={() => mark(marks.slice(0, -1))}
+                  >
+                    Urungkan titik
+                  </button>
+                )}
               </section>
             )}
             <section className="card detail">
@@ -1705,8 +1729,42 @@ function App({ rules }) {
                   );
                 }}
               />
-              {velocity != null && (
-                <p>Perpindahan barbel 2D · {velocity.toFixed(2)} m/s</p>
+              {report.Sequence?.length > 0 && (
+                <section className="movement-list">
+                  <h3>Urutan gerakan</h3>
+                  <p>
+                    Estimasi otomatis. Ketuk bagian untuk memutar. Skor sesi
+                    mengikuti latihan yang dipilih.
+                  </p>
+                  {report.Sequence.map((part, index) => (
+                    <button
+                      className="white"
+                      key={index}
+                      onClick={() => {
+                        open("");
+                        select(null);
+                        start(part.Start, part.End);
+                        requestAnimationFrame(() =>
+                          box.current?.scrollIntoView({ block: "nearest" }),
+                        );
+                      }}
+                    >
+                      <span>
+                        {time(part.Start)}–{time(part.End)}
+                      </span>
+                      <strong>
+                        {part.Name} · {part.Count} {part.Unit} · {part.Grade}
+                      </strong>
+                      <ChevronRight />
+                    </button>
+                  ))}
+                </section>
+              )}
+              {trace && (
+                <section>
+                  <h3>Lintasan barbel 2D</h3>
+                  <p>{pathSummary}</p>
+                </section>
               )}
               <div className="report">
                 <div className="coltitles">

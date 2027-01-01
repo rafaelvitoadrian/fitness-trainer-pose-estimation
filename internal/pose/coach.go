@@ -153,7 +153,7 @@ func (c *Coach) guide(s *Session, f Frame, delta Report, fb Feedback) Feedback {
 	}
 	c.candidates.update(f, s.ratio)
 	if f.T >= c.nextCheck {
-		c.detected = c.candidates.best()
+		c.detected = c.candidates.window.current
 		c.nextCheck = f.T + 1
 	}
 	fb.Detected = c.detected
@@ -240,9 +240,10 @@ func (c *Coach) guide(s *Session, f Frame, delta Report, fb Feedback) Feedback {
 // Rank complete movement cycles only. A moving limb alone isn't sufficient:
 // filter by orientation, torso angle and limb geometry over the sample window.
 type recognizer struct {
-	sessions                                         []*Session
-	last                                             float64
-	samples, horizontal, overhead, split, wide, bent int
+	sessions []*Session
+	last     float64
+	orientation
+	window sequence
 }
 
 func (d *recognizer) update(f Frame, ratio float64) {
@@ -286,26 +287,41 @@ func (d *recognizer) update(f Frame, ratio float64) {
 		_ = s.step(f)
 		s.out.Readings = s.out.Readings[:0]
 	}
+	d.observe(f)
 }
-func (d *recognizer) best() string {
-	if d.samples < 3 {
-		return ""
+func (d *recognizer) rank(view orientation, since float64, recent bool) *Session {
+	if view.samples < 3 {
+		return nil
 	}
-	best, score := "", 0.
+	var best *Session
+	score := 0.
 	for _, s := range d.sessions {
 		reps := s.out.Reps
+		sum := s.sum
+		if recent {
+			i := len(reps)
+			sum = 0
+			for i > 0 && reps[i-1].Start >= since-.01 {
+				i--
+				sum += reps[i].Score
+			}
+			reps = reps[i:]
+			if len(reps) < 2 || d.last-reps[len(reps)-1].End > 3 {
+				continue
+			}
+		}
 		if len(reps) == 0 {
 			continue
 		}
 		if s.rule.Mode == "hold" && len(reps) < 2 {
 			continue
 		}
-		v := float64(s.sum) / float64(len(reps))
+		v := float64(sum) / float64(len(reps))
 		if v < 55 {
 			continue
 		}
 		weight := v + float64(min(len(reps), 4)*4)
-		floor := d.horizontal*2 > d.samples
+		floor := view.horizontal*2 > view.samples
 		switch s.rule.ID {
 		case "glute_bridge", "leg_raise", "plank", "mountain_climber", "push_up":
 			if !floor {
@@ -317,28 +333,35 @@ func (d *recognizer) best() string {
 			}
 		}
 		switch s.rule.ID {
+		case "plank":
+			if recent && d.floorMotion() {
+				continue
+			}
 		case "shoulder_press", "jumping_jack":
-			if d.overhead == 0 {
+			if view.overhead == 0 {
 				continue
 			}
 		case "tricep_dip":
-			if d.overhead > 0 {
+			if view.overhead > 0 {
 				continue
 			}
 			weight -= 8
 		case "lunge", "side_lunge":
-			if d.split*10 < d.samples {
+			if recent && view.split*10 < view.samples {
+				continue
+			}
+			if view.split*10 < view.samples {
 				weight -= 22
 			}
-			if (s.rule.ID == "side_lunge") != (d.wide*5 > d.samples) {
+			if (s.rule.ID == "side_lunge") != (view.wide*5 > view.samples) {
 				weight -= 12
 			}
 		case "squat":
-			if d.split*10 > d.samples {
+			if view.split*10 > view.samples {
 				weight -= 22
 			}
 		case "high_knees", "deadlift":
-			if (s.rule.ID == "deadlift") != (d.bent*8 > d.samples) {
+			if (s.rule.ID == "deadlift") != (view.bent*8 > view.samples) {
 				weight -= 24
 			}
 		}
@@ -349,7 +372,7 @@ func (d *recognizer) best() string {
 			weight -= 6
 		}
 		if weight > score {
-			best, score = s.rule.ID, weight
+			best, score = s, weight
 		}
 	}
 	return best
@@ -365,6 +388,11 @@ func Review(q Request, goal int) (Report, error) {
 		d.update(f, q.Ratio)
 	}
 	out.Detected = d.best()
+	if len(q.Frames) > 0 && len(d.window.history) > 0 {
+		d.window.next = 0
+		d.observe(q.Frames[len(q.Frames)-1])
+	}
+	out.Sequence = d.timeline()
 	for _, r := range Rules {
 		if r.ID == q.Exercise {
 			out.Advice = summaries(r, out.Reps, goal)

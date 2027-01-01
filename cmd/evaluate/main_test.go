@@ -26,3 +26,24 @@ func TestMetrics(t *testing.T) {
 		t.Fatal(m)
 	}
 }
+
+func TestNegativeControlAndTiming(t *testing.T) {
+	d := t.TempDir()
+	data, err := os.ReadFile("../../web/src/sample.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, raw := range map[string][]byte{"curl.json": data, "labels.json": []byte(`[{"exercise":"bicep_curl","file":"curl.json","ratio":1.654676,"count":0,"ends":[]}]`)} {
+		if err := os.WriteFile(filepath.Join(d, name), raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	results, err := run(filepath.Join(d, "labels.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := results["bicep_curl"]
+	if m.FalseAlarmFraction == nil || *m.FalseAlarmFraction != 1 || m.FalsePositive != 19 || m.EndMAE != nil || m.F1 == nil || *m.F1 != 0 {
+		t.Fatal(m)
+	}
+}

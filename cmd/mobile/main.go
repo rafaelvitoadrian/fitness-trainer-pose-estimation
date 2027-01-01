@@ -46,6 +46,8 @@ func dispatch(op int, handle uintptr, data []byte) any {
 		if err == nil {
 			return delta
 		}
+	case 7:
+		return pose.ReadPath(data)
 	case 6:
 		return training.JSON(data)
 	case 5:

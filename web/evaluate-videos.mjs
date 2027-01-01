@@ -1,3 +1,4 @@
+import { checkLabel, pairLabels } from "./coach-labels.mjs";
 import { readLocal } from "./vault-test-helper.mjs";
 // Use the production offline upload route. Only the extracted landmarks are
 // transferred to the local evaluator. This command never uploads any clip.
@@ -15,9 +16,10 @@ import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 const manifest = realpathSync(process.argv[2]);
 const input = JSON.parse(readFileSync(manifest, "utf8"));
+const checkOnly = process.argv.includes("--check-only");
 const demo = process.argv.includes("--smoke");
 assert.ok(
-  demo || process.argv.includes("--accept-mediapipe-metrics"),
+  checkOnly || demo || process.argv.includes("--accept-mediapipe-metrics"),
   "Read release/Play.md and confirm the MediaPipe disclosure before evaluating independent recordings.",
 );
 const origin = new URL(process.env.URL || "http://127.0.0.1:8429");
@@ -26,26 +28,22 @@ assert.ok(
     origin.pathname === "/",
 );
 assert.ok(Array.isArray(input) && input.length);
+const exercises = new Set(
+  JSON.parse(
+    execFileSync("go", ["run", "./cmd/evaluate", "--template"], {
+      encoding: "utf8",
+    }),
+  ).map((r) => r.exercise),
+);
 const seen = new Set();
 for (const row of input) {
   assert.ok(
-    Number.isInteger(row.count) && row.count >= 0 && row.exercise,
+    Number.isInteger(row.count) &&
+      row.count >= 0 &&
+      exercises.has(row.exercise),
     "Missing independent count",
   );
-  assert.ok(
-    demo ||
-      (row.consent === true &&
-        Array.isArray(row.ends) &&
-        row.ends.length === row.count &&
-        row.ends.every(Number.isFinite) &&
-        typeof row.coach === "string" &&
-        row.coach.trim() &&
-        typeof row.angle === "string" &&
-        row.angle.trim() &&
-        ((row.count === 0 && row.score === null) ||
-          (Number.isFinite(row.score) && row.score >= 0 && row.score <= 100))),
-    "Missing end timestamps, consent, coach, angle or score",
-  );
+  if (!demo) checkLabel(row);
   const file = realpathSync(resolve(dirname(manifest), row.video));
   const rel = relative(dirname(manifest), file);
   assert.ok(
@@ -58,6 +56,31 @@ for (const row of input) {
   seen.add(file);
   row.file = file;
 }
+const second = process.argv.indexOf("--second");
+let paired;
+if (second !== -1) {
+  assert.ok(
+    !demo && process.argv[second + 1],
+    "Mode dua pelatih membutuhkan label independen.",
+  );
+  const path = realpathSync(process.argv[second + 1]);
+  assert.equal(
+    dirname(path),
+    dirname(manifest),
+    "Gunakan direktori yang sama untuk kedua label.",
+  );
+  paired = pairLabels(input, JSON.parse(readFileSync(path, "utf8")));
+}
+if (checkOnly) {
+  console.log(
+    JSON.stringify(
+      { mode: "labels-only", clips: input.length, interCoach: paired?.groups },
+      null,
+      2,
+    ),
+  );
+  process.exit(0);
+}
 const temp = mkdtempSync(join(tmpdir(), "formlab-frames-"));
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
@@ -66,6 +89,7 @@ const browser = await chromium.launch({
 const report = {
   mode: demo ? "smoke-only" : "independent-labels",
   clips: input.length,
+  ...(paired ? { interCoach: paired.groups, secondModels: {} } : {}),
   models: {},
 };
 try {
@@ -117,6 +141,7 @@ try {
       const group = row.angle || "sample";
       if (!groups.has(group)) groups.set(group, []);
       groups.get(group).push({
+        index,
         file,
         ratio: session.ratio,
         count: row.count,
@@ -127,14 +152,25 @@ try {
     }
     await context.close();
     report.models[model] = Object.create(null);
+    if (paired) report.secondModels[model] = Object.create(null);
     for (const [angle, rows] of groups) {
       const path = join(temp, "labels.json");
-      writeFileSync(path, JSON.stringify(rows));
-      report.models[model][angle] = JSON.parse(
-        execFileSync("go", ["run", "./cmd/evaluate", path], {
-          encoding: "utf8",
-        }),
-      );
+      const evaluate = (items) => {
+        writeFileSync(path, JSON.stringify(items), { mode: 0o600 });
+        return JSON.parse(
+          execFileSync("go", ["run", "./cmd/evaluate", path], {
+            encoding: "utf8",
+          }),
+        );
+      };
+      report.models[model][angle] = evaluate(rows);
+      if (paired)
+        report.secondModels[model][angle] = evaluate(
+          rows.map((row) => {
+            const { ends, count, score } = paired.matched[row.index];
+            return { ...row, ends, count, score };
+          }),
+        );
     }
   }
   console.log(JSON.stringify(report, null, 2));

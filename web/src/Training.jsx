@@ -153,6 +153,23 @@ function Schedule({
                       {t.Kg > 0 ? " · " + t.Kg + " kg" : ""}
                     </div>
                     <small className={t.Increase ? "up" : ""}>{t.Hint}</small>
+                    {t.RecentDays > 0 && (
+                      <>
+                        <small>
+                          Target {t.Adjustment} · {t.RecentDays} hari latihan
+                        </small>
+                        {t.BaseGoal !== t.Goal && (
+                          <button
+                            className="white"
+                            onClick={() =>
+                              start(t.ID, { ...t, Goal: t.BaseGoal })
+                            }
+                          >
+                            Pakai target awal · {t.BaseGoal} {t.Unit}
+                          </button>
+                        )}
+                      </>
+                    )}
                     {t.Count > 0 && (
                       <small className="up">
                         Tercatat {t.Count} {t.Unit}

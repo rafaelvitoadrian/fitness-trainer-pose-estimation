@@ -83,7 +83,7 @@ function validate(line) {
   check(
     !s.marks ||
       (Array.isArray(s.marks) &&
-        s.marks.length <= 4 &&
+        s.marks.length <= 34 &&
         s.marks.every((m) => [m.x, m.y, m.t].every(Number.isFinite))),
   );
   analyze(s.exercise, s.ratio, s.frames, s.goal || 0, false);

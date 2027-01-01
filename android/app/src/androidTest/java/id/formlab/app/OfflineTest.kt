@@ -33,6 +33,11 @@ class OfflineTest {
         val targets=report.getJSONArray("Targets").rows()
         assertEquals(2,targets.size)
         assertEquals(9,targets.first().i("Goal"))
+        assertEquals("naik",targets.first().s("Adjustment"))
+        val weak=trainingRows(listOf(session("d",0,65),session("e",1,68)),zone)
+        val recovery=Scorer.training(JSONObject(input.toString()).put("rows",weak)).getJSONArray("Targets").getJSONObject(0)
+        assertEquals(7,recovery.i("Goal"))
+        assertEquals("ringan",recovery.s("Adjustment"))
         assertEquals("dtk",targets.last().s("Unit"))
         assertEquals(2,report.i("Streak"))
         assertEquals(1,report.i("Weekly"))
@@ -151,6 +156,9 @@ class OfflineTest {
         assertEquals(18,Scorer.rules.size)
         assertEquals(19,sample.reps.size)
         assertEquals(91,sample.report.i("Score"))
+        val block=sample.report.getJSONArray("Sequence").getJSONObject(0)
+        assertEquals("bicep_curl",block.s("ID"))
+        assertEquals(19,block.i("Count"))
         assertEquals(98,sample.report.i("Confidence"))
         val set=sample.report.getJSONArray("Sets").getJSONObject(0)
         assertEquals(19,set.i("Reliable"))
@@ -223,6 +231,10 @@ class OfflineTest {
         val marks=listOf(json("x" to 0,"y" to 0,"t" to 0),json("x" to 1,"y" to 0,"t" to 0),
             json("x" to 0,"y" to 0,"t" to 0),json("x" to .5,"y" to 0,"t" to 1))
         assertEquals(.5,velocity(w,marks,100.0)!!,.00001)
+        val path=barPath(w,marks+json("x" to 0,"y" to 0,"t" to 3),100.0)
+        assertEquals(1.0,path.n("Distance"),.00001)
+        assertEquals(1.0/3,path.n("Speed"),.00001)
+        assertEquals(.5,path.n("Peak"),.00001)
         for(type in listOf("gif","csv","pdf","mp4","webm")) {
             val file=File(context.cacheDir,"export.$type")
             try {

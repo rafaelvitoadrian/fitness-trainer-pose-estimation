@@ -185,7 +185,7 @@ export function paint(ctx, opt, w, h) {
     ctx.beginPath();
     ctx.arc(x * w, y * h, 8, 0, 2 * Math.PI);
     ctx.fill();
-    if (i % 2) {
+    if (i === 1 || i > 2) {
       ctx.strokeStyle = ctx.fillStyle;
       ctx.lineWidth = 3;
       ctx.beginPath();

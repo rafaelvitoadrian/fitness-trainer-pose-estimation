@@ -1,11 +1,11 @@
-# Formlab Android 1.10.0 · Uji di HP
+# Formlab Android 1.11.0 · Uji di HP
 
 ## Sebelum memasang
 
 Uji tombol Batal pada dialog Sebelum analisis. Kamera atau pemrosesan video tidak boleh dimulai. Tekan Setuju dan lanjut hanya bila menyetujui penjelasan metrik MediaPipe. Buka Profil → Privasi dan data untuk membacanya kembali.
 
-- Android 9 ke atas menggunakan Formlab-1.10.0-release.apk. Android 8.0 dan 8.1 menggunakan Formlab-1.10.0-Android8.apk. Gunakan hanya satu APK sesuai versi Android. Sediakan ruang untuk berkas sekitar 127 MiB dan proses pemasangan.
-- Jika memakai 1.2 dan perlu menjaga riwayat, lakukan sinkronisasi dari 1.2 ke server pribadi, cek sesi di web, lalu pasang 1.10.0. Buka **Riwayat → Sinkronisasi** dan hubungkan lagi. Model pilihan dan profil perlu diatur ulang. Jika belum dapat mencadangkan riwayat penting, tunda pembaruan di HP itu.
+- Android 9 ke atas menggunakan Formlab-1.11.0-release.apk. Android 8.0 dan 8.1 menggunakan Formlab-1.11.0-Android8.apk. Gunakan hanya satu APK sesuai versi Android. Sediakan ruang untuk berkas sekitar 127 MiB dan proses pemasangan.
+- Jika memakai 1.2 dan perlu menjaga riwayat, lakukan sinkronisasi dari 1.2 ke server pribadi, cek sesi di web, lalu pasang 1.11.0. Buka **Riwayat → Sinkronisasi** dan hubungkan lagi. Model pilihan dan profil perlu diatur ulang. Jika belum dapat mencadangkan riwayat penting, tunda pembaruan di HP itu.
 - Setelah memasang, nonaktifkan lagi izin pemasangan dari sumber luar. Formlab tidak membutuhkan izin mikrofon. Berikan izin kamera hanya saat diperlukan.
 
 ## Uji penerimaan
@@ -13,7 +13,9 @@ Uji tombol Batal pada dialog Sebelum analisis. Kamera atau pemrosesan video tida
 | Langkah | Hasil yang diharapkan |
 | --- | --- |
 | Buka Lihat laporan → Analisis set. | Contoh menunjukkan 10 rep kanan dan 9 kiri. Tinjau #6 dan Acuan #2 memutar lengan kiri. |
-| Buka kembali sesi 1.9.0 di mode pesawat. | Riwayat tetap terbaca, termasuk analisis set dan CSV baru. |
+| Buka Urutan gerakan pada contoh. | Bicep Curl terdeteksi. Ketuk bagian untuk memutar, lalu uji video berisi dua latihan berbeda. |
+| Ukur barbel dan beri tiga tanda pada waktu berbeda setelah kalibrasi. | Periksa garis sambung, urungkan titik terakhir, simpan dan buka ulang. Laju dan jarak dihitung ulang. |
+| Buka kembali sesi 1.10.0 di mode pesawat. | Riwayat tetap terbaca, termasuk analisis set dan CSV baru. |
 | Coba plank lalu lepas dan ulangi. | Tampil dua set terpisah tanpa angka laju gerak. |
 | Pilih rep ke-9 pada contoh. | Sisi kanan menampilkan target pribadi dan sinyal pose. CSV mencantumkan target. Sudut 3D boleh kosong. |
 | Tutup sendi yang wajib terlihat pada kedua sisi di tengah rep. | Tidak ada skor untuk siklus yang terputus. Mulai ulang dari posisi awal. |

@@ -63,6 +63,7 @@ try {
   await mark(1.5);
   await byId("score").fill("75");
   await byId("labelForm").locator(".primary").click();
+  assert.equal(await byId("exercise").locator("option").count(), 18);
   await byId("exercise").selectOption("plank");
   await load("panduan.mp4");
   await mark(0.25);

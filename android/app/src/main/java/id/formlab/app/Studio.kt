@@ -145,6 +145,13 @@ private val night=darkColorScheme(primary=Lime,onPrimary=Ink,onSurface=Color(0xf
             a.reportReplay=-1
         }
     }
+    LaunchedEffect(a.segmentReplay,w) {
+        a.segmentReplay?.let {
+            scroll.scrollToItem(1)
+            a.play(it.n("Start"),it.n("End"))
+            a.segmentReplay=null
+        }
+    }
     fun review(i:Int) { a.jump(i); scope.launch {scroll.scrollToItem(1)} }
     LazyColumn(state=scroll,contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
@@ -165,10 +172,12 @@ private val night=darkColorScheme(primary=Lime,onPrimary=Ink,onSurface=Color(0xf
                     NumberField("Acuan (cm)",a.cm,500,Modifier.weight(1f)){a.cm=it}
                     TextButton(onClick={a.marks=emptyList()}) {Text("Ulangi")}
                 }
-                Text(listOf("Ketuk awal panjang acuan.","Ketuk ujung acuan.","Tandai posisi awal barbel.",
-                    "Geser waktu maju dan tandai posisi akhir.").getOrNull(a.marks.size)
-                    ?: velocity(w,a.marks,a.cm.toDoubleOrNull() ?: 0.0)?.let { "%.2f m/s · estimasi 2D".format(it) }
-                    ?: "Periksa jarak dan urutan waktu.")
+                val trace=remember(a.marks,a.cm,w) {barPath(w,a.marks,a.cm.toDoubleOrNull() ?: 0.0)}
+                Note("Kamera diam. Pakai acuan di bidang gerak barbel dan tandai titik yang sama pada setiap waktu.")
+                Text(listOf("Tandai ujung pertama acuan.","Tandai ujung kedua acuan.","Tandai posisi awal barbel.",
+                    "Geser waktu maju, lalu tandai barbel.").getOrNull(a.marks.size) ?: trace.pathText())
+                if(trace.optBoolean("Valid")) Note("Lintasan 2D · ${trace.i("Points")}/32 titik. Geser waktu untuk menambah titik.")
+                if(a.marks.isNotEmpty()) TextButton(onClick={a.marks=a.marks.dropLast(1)}){Text("Urungkan titik")}
             }
         }
         item {
@@ -180,7 +189,7 @@ private val night=darkColorScheme(primary=Lime,onPrimary=Ink,onSurface=Color(0xf
                     TextButton(onClick=a::save){Text("Simpan")}
                 }
                 val match=w.report.s("Detected")
-                if(match.isNotEmpty()&&match!=w.rule.s("ID")){
+                if(match.isNotEmpty()&&match!=w.rule.s("ID") && (w.report.optJSONArray("Sequence")?.length() ?: 0)<=1){
                     TextButton(onClick={a.changeExercise(match)}){Text("Mirip "+Scorer.rule(match).s("Name")+" · Hitung ulang")}
                 }
                 Score(w)

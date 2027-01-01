@@ -197,7 +197,19 @@ import kotlinx.coroutines.launch
         }
     }
     SetAnalysis(a,w)
-    velocity(w,a.marks,a.cm.toDoubleOrNull() ?: 0.0)?.let { Text("Kecepatan 2D %.2f m/s".format(it)) }
+    w.report.optJSONArray("Sequence")?.rows()?.let { sequence ->
+        Text("Urutan gerakan",fontWeight=FontWeight.Bold)
+        Note("Estimasi otomatis. Ketuk bagian untuk memutar. Skor sesi mengikuti latihan yang dipilih.")
+        sequence.forEach { part ->
+            TextButton(onClick={a.open("");a.segmentReplay=part},modifier=Modifier.fillMaxWidth()) {
+                Text(part.n("Start").time()+"–"+part.n("End").time()+" · "+part.s("Name")+" · "+part.i("Count")+" "+part.s("Unit")+" · "+part.s("Grade"))
+            }
+        }
+    }
+    if(a.marks.size>=4) {
+        Text("Lintasan barbel 2D",fontWeight=FontWeight.Bold)
+        Note(remember(w,a.marks,a.cm) {barPath(w,a.marks,a.cm.toDoubleOrNull() ?: 0.0).pathText()})
+    }
     Action("Simpan PDF",bright=true){a.export("pdf")}
     Line {
         Action("Cetak",Modifier.weight(1f)){printSession(a,w)}

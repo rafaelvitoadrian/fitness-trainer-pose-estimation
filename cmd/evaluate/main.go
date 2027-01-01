@@ -19,6 +19,9 @@ type Clip struct {
 	Ends           []float64
 }
 type Metrics struct {
+	Positive, Negative, FalseAlarms, MissedPositive        int
+	F1, EndMAE, FalseAlarmFraction                         *float64
+	endError                                               float64
 	Clips, Missing, Pairs                                  int
 	Recognized, Uncertain                                  int
 	RecognitionFraction                                    float64
@@ -74,6 +77,17 @@ func run(path string) (map[string]*Metrics, error) {
 			m.match(r.Reps, clip.Ends)
 		}
 		m.Clips++
+		if clip.Count == 0 {
+			m.Negative++
+			if len(r.Reps) > 0 {
+				m.FalseAlarms++
+			}
+		} else {
+			m.Positive++
+			if len(r.Reps) == 0 {
+				m.MissedPositive++
+			}
+		}
 		if r.Detected == clip.Exercise {
 			m.Recognized++
 		} else if r.Detected == "" {
@@ -99,6 +113,12 @@ func run(path string) (map[string]*Metrics, error) {
 		}
 	}
 	for _, m := range results {
+		m.FalseAlarmFraction = fraction(m.FalseAlarms, m.Negative)
+		m.F1 = fraction(2*m.TruePositive, 2*m.TruePositive+m.FalsePositive+m.FalseNegative)
+		if m.TruePositive > 0 {
+			avg := m.endError / float64(m.TruePositive)
+			m.EndMAE = &avg
+		}
 		m.Precision = fraction(m.TruePositive, m.TruePositive+m.FalsePositive)
 		m.Recall = fraction(m.TruePositive, m.TruePositive+m.FalseNegative)
 		m.RecognitionFraction = float64(m.Recognized) / float64(m.Clips)
@@ -163,6 +183,7 @@ func (m *Metrics) match(reps []pose.Rep, ends []float64) {
 		}
 		if j < len(ends) && ends[j] <= p+.5 {
 			hit++
+			m.endError += math.Abs(p - ends[j])
 			j++
 		}
 	}
