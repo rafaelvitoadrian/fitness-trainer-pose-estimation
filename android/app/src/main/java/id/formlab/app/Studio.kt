@@ -134,6 +134,17 @@ private val night=darkColorScheme(primary=Lime,onPrimary=Ink,onSurface=Color(0xf
     val scroll=rememberLazyListState()
     val scope=rememberCoroutineScope()
     LaunchedEffect(w) { scroll.scrollToItem(0) }
+    LaunchedEffect(a.reportReplay,w) {
+        val index=a.reportReplay
+        if(index>=0) {
+            w.reps.getOrNull(index)?.let { rep ->
+                scroll.scrollToItem(1)
+                a.play(rep.n("Start"),rep.n("End"))
+                a.chosen=index
+            }
+            a.reportReplay=-1
+        }
+    }
     fun review(i:Int) { a.jump(i); scope.launch {scroll.scrollToItem(1)} }
     LazyColumn(state=scroll,contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
@@ -209,6 +220,7 @@ private val night=darkColorScheme(primary=Lime,onPrimary=Ink,onSurface=Color(0xf
                     w.reps.getOrNull(selected)?.let { r ->
                         Text("#${selected+1} · "+r.s("Side")+" · "+r.n("Angle").degree()+" · "+(r.n("End")-r.n("Start")).fmt()+" dtk",fontWeight=FontWeight.Bold)
                         if(!w.hold) {
+                            Note("Set ${r.i("Set")} · Rentang ${r.n("Arc").degree()} · ${r.n("Speed").roundToInt()}°/dtk")
                             Text(r.qualityLabel(),color=Green,fontWeight=FontWeight.Bold)
                             Note("Menuju titik balik "+r.n("Inbound").fmt()+" · Jeda "+r.n("Pause").fmt()+" · Kembali "+r.n("Return").fmt()+" dtk")
                         }

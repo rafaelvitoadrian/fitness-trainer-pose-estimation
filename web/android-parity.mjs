@@ -27,6 +27,10 @@ assert.deepEqual(
 for (const { input, count, score, grade, unit } of cases) {
   const result = JSON.parse(gerakAnalyze(JSON.stringify(input)));
   assert.ok(count > 0);
+  const set = result.Sets[0];
+  assert.equal(set.Reliable, count);
+  assert.equal(set.Score, score);
+  assert.ok(set.Review > 0 && (unit === "dtk" || set.Tracks[0].Speed > 0));
   assert.equal(result.Confidence, 100, input.exercise);
   assert.ok(
     result.Reps.every(
@@ -60,6 +64,12 @@ assert.deepEqual(
 assert.ok(
   curl.Reps.some((r) => r.Personal && r.Target >= 36 && r.Target <= 48),
 );
+const set = curl.Sets[0];
+assert.equal(set.Reliable, 19);
+assert.equal(set.Tracks.length, 2);
+assert.ok(set.Tracks.every((t) => t.Change));
+assert.ok(set.Reference > 0);
+assert.equal(curl.Reps[set.Review - 1].Side, curl.Reps[set.Reference - 1].Side);
 const review = JSON.parse(
   gerakAnalyze(
     JSON.stringify({

@@ -31,14 +31,14 @@ func handler() http.Handler {
 		json.NewEncoder(w).Encode(pose.Rules)
 	})
 	mux.HandleFunc("POST /api/analyze", func(w http.ResponseWriter, r *http.Request) {
-		var data pose.Request
+		var data pose.Input
 		r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
 		decoder := json.NewDecoder(r.Body)
 		if err := decoder.Decode(&data); err != nil || decoder.Decode(&struct{}{}) != io.EOF {
 			http.Error(w, "JSON tidak valid", 400)
 			return
 		}
-		report, err := pose.Analyze(data)
+		report, err := data.Analyze()
 		if err != nil {
 			http.Error(w, err.Error(), 400)
 			return

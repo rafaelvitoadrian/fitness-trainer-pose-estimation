@@ -45,6 +45,10 @@ type Request struct {
 	Frames   []Frame `json:"frames"`
 }
 type Rep struct {
+	Set                     int
+	Arc, Speed              float64
+	Gap                     *float64 `json:",omitempty"`
+	Slowdown                bool     `json:",omitempty"`
 	Confidence              int
 	Target                  float64  `json:",omitempty"`
 	Personal                bool     `json:",omitempty"`
@@ -66,6 +70,7 @@ type Reading struct {
 	Valid                    bool
 }
 type Report struct {
+	Sets              []SetReview `json:",omitempty"`
 	Confidence        int
 	Skipped           []Attempt      `json:",omitempty"`
 	Parts             map[string]int `json:",omitempty"`
@@ -248,6 +253,8 @@ func result(r Rule, side string, start, end, peak, low float64, m []float64, w [
 }
 
 type Session struct {
+	tracker                 setTracker
+	holdGap                 float64
 	coach                   *Coach
 	rule                    Rule
 	ratio, last, hold, prev float64
@@ -281,6 +288,7 @@ func (s *Session) step(f Frame) error {
 	r := s.rule
 	add := func(rep *Rep) {
 		if rep != nil {
+			s.tracker.add(rep, r.Mode == "hold")
 			out.Reps = append(out.Reps, *rep)
 			s.sum += rep.Score
 			out.Hint = rep.Cue
@@ -382,6 +390,7 @@ func (s *Session) step(f Frame) error {
 			s.prev = p.a
 			s.accum = [5]float64{}
 			s.held = evidence{}
+			s.holdGap = 0
 			return nil
 		}
 		// Integrate actual time, splitting intervals at second boundaries.
@@ -397,6 +406,7 @@ func (s *Session) step(f Frame) error {
 			if p.sym < 0 || s.accum[4] < 0 {
 				s.accum[4] = -1
 			} else {
+				s.holdGap = max(s.holdGap, p.sym)
 				s.accum[4] += part * quality(p.sym, 5, 20)
 			}
 			left += part
@@ -409,10 +419,15 @@ func (s *Session) step(f Frame) error {
 				sw = 0
 			}
 			rep := result(r, "Tahan", end-1, end, end, p.a, s.accum[:], []int{45, 25, 20, 0, sw})
+			if sw > 0 {
+				gap := round(s.holdGap)
+				rep.Gap = &gap
+			}
 			rep.Angle3D = read.Angle3D
 			s.held.apply(rep)
 			add(rep)
 			s.held = evidence{}
+			s.holdGap = 0
 			s.accum = [5]float64{}
 		}
 	default:
@@ -461,15 +476,19 @@ func (s *Session) Push(f Frame) (Report, error) {
 	}
 	return out, nil
 }
-func Analyze(req Request) (Report, error) {
+func Analyze(req Request) (Report, error) { return analyze(req, 0) }
+func analyze(req Request, goal int) (Report, error) {
 	s, err := NewSession(req)
 	if err != nil {
 		return Report{}, err
 	}
+	s.tracker.goal = goal
 	for _, f := range req.Frames {
 		if err := s.step(f); err != nil {
 			return Report{}, err
 		}
 	}
-	return s.Result(), nil
+	out := s.Result()
+	out.Sets = reviewSets(out.Reps)
+	return out, nil
 }

@@ -14,14 +14,16 @@ internal fun generate(context:Context,file:File,type:String,w:Workout,opt:Option
         "gif" -> file.outputStream().buffered().use { gif(it,w,opt,index,progress) }
         "pdf" -> file.outputStream().use { pdf(it,w,opt) }
         "csv" -> file.bufferedWriter().use { out ->
-            out.appendLine("Nomor;Satuan;Sisi;Mulai;Akhir;Sudut;Lutut;Kemiringan badan;Skor;Grade;Saran;Sinyal pose (%);Target;Pribadi;Estimasi 3D")
+            out.appendLine("Nomor;Satuan;Sisi;Mulai;Akhir;Sudut;Lutut;Kemiringan badan;Skor;Grade;Saran;Sinyal pose (%);Target;Pribadi;Estimasi 3D;Set;Rentang (derajat);Laju (derajat/dtk);Selisih sisi (derajat);Peringatan")
             w.reps.forEachIndexed { i,r ->
                 val read=w.peak(r)
                 fun angle(key:String)=if(read.n(key)<0) "" else read.s(key)
                 out.appendLine(listOf(i+1,w.report.s("Unit"),r.s("Side"),r.s("Start"),r.s("End"),
                     r.s("Angle"),angle("Knee"),angle("Back"),r.scoreText(),r.s("Grade"),r.s("Cue"),
                     r.s("Confidence"),r.s("Target"),if(w.hold) "" else if(r.optBoolean("Personal")) "Ya" else "Tidak",
-                    r.s("Angle3D")).joinToString(";"))
+                    r.s("Angle3D"),r.s("Set"),if(w.hold) "" else r.s("Arc"),
+                    if(w.hold) "" else r.s("Speed"),r.s("Gap"),
+                    when { r.optBoolean("Decline")->"Skor turun"; r.optBoolean("Slowdown")->"Rentang dan laju turun";else->"" }).joinToString(";"))
             }
         }
         else -> error("Format tidak didukung")

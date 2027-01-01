@@ -30,6 +30,7 @@ type Coach struct {
 }
 
 func (s *Session) Configure(check bool, goal int) {
+	s.tracker.goal = goal
 	s.coach = &Coach{aspect: s.ratio, ready: !check, since: -1, last: -1, goal: goal}
 }
 
@@ -125,16 +126,20 @@ func summaries(rule Rule, reps []Rep, goal int) []Advice {
 	var result []Advice
 	for start := 0; start < len(reps); {
 		end := len(reps)
-		if goal > 0 && rule.Mode != "hold" {
-			end = start + min(goal, end-start)
-		}
-		if rule.Mode == "hold" {
+		if reps[start].Set > 0 {
+			end = start + 1
+			for end < len(reps) && reps[end].Set == reps[start].Set {
+				end++
+			}
+		} else if rule.Mode == "hold" {
 			for i := start + 1; i < end; i++ {
-				if reps[i].Start > reps[i-1].End+.05 {
+				if reps[i].Start > reps[i-1].End {
 					end = i
 					break
 				}
 			}
+		} else if goal > 0 {
+			end = start + min(goal, end-start)
 		}
 		result = append(result, advice(rule, reps[start:end], len(result)+1))
 		start = end
@@ -161,7 +166,10 @@ func (c *Coach) guide(s *Session, f Frame, delta Report, fb Feedback) Feedback {
 		c.holdWaiting = false
 	}
 	for _, rep := range delta.Reps {
-		if rep.Decline || rep.Kind == "assisted" {
+		if hold && c.goal > 0 && delta.Current >= c.goal {
+			break
+		}
+		if rep.Decline || rep.Slowdown || rep.Kind == "assisted" {
 			c.lastCue = cue("warn", rep.Cue, "steady")
 			c.cueUntil = f.T + 2
 			if !hold && c.goal > 0 && len(reps)/c.goal > c.lastSet {
@@ -348,7 +356,7 @@ func (d *recognizer) best() string {
 }
 
 func Review(q Request, goal int) (Report, error) {
-	out, err := Analyze(q)
+	out, err := analyze(q, goal)
 	if err != nil {
 		return out, err
 	}
@@ -396,7 +404,7 @@ func (i Input) Analyze() (Report, error) {
 	if i.Coach {
 		r, err = Review(i.Request, i.Goal)
 	} else {
-		r, err = Analyze(i.Request)
+		r, err = analyze(i.Request, i.Goal)
 	}
 	if err != nil {
 		return r, err

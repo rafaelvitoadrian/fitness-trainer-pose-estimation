@@ -68,9 +68,9 @@ func TestConsistencyAndRest(t *testing.T) {
 	}
 }
 func TestSustainedDrop(t *testing.T) {
-	var s series
+	var s trend
 	for i, score := range []int{90, 90, 90, 50, 89, 87, 78, 77, 76, 95} {
-		if s.record(&Rep{Score: score}) != (i == 8) {
+		if s.record(&Rep{Score: score, Confidence: 95}) != (i == 8) {
 			t.Fatal(i)
 		}
 	}

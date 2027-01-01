@@ -1,0 +1,74 @@
+.set-analysis {
+  border-block: 1px solid var(--line);
+  padding: 18px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.set-tabs,
+.set-replay {
+  display: flex;
+  gap: 8px;
+}
+.set-tabs {
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+}
+.set-tabs button,
+.set-replay button {
+  border-radius: 12px;
+  padding: 10px 14px;
+  min-height: 46px;
+  font-weight: 700;
+  color: var(--text, #14231e);
+  border: 1px solid var(--line);
+  background: transparent;
+}
+.set-tabs button {
+  flex: none;
+}
+.set-replay button {
+  flex: 1;
+}
+.set-tabs button[aria-pressed="true"],
+.set-replay button:first-child {
+  color: #14231e;
+  background: var(--lime);
+  border-color: transparent;
+}
+.set-analysis .set-track {
+  margin: 12px 0;
+}
+.set-analysis p {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 5px 0;
+  line-height: 1.55;
+}
+.set-arc {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--line);
+  margin: 7px 0;
+}
+.set-arc div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--hint, #38751d);
+}
+.set-focus {
+  display: block;
+  margin-top: 12px;
+  color: var(--hint, #306819);
+}
+@media print {
+  .set-replay,
+  .set-tabs {
+    display: none;
+  }
+  .set-analysis {
+    break-inside: avoid;
+  }
+}

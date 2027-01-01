@@ -20,29 +20,14 @@ func cues(r Rule) []string {
 type series struct {
 	profile             calibration
 	last, low, duration float64
-	n, baseline         int
-	recent              [3]int
+	n                   int
 }
 
-func (h *series) record(rep *Rep) bool {
-	if h.n < 3 {
-		h.baseline += rep.Score
-	}
-	h.recent[h.n%3] = rep.Score
+func (h *series) record(rep *Rep) {
 	h.n++
 	h.last = rep.End
 	h.duration = rep.End - rep.Start
 	h.low = rep.Angle
-	if h.n < 6 {
-		return false
-	}
-	// A single outlier cannot trigger a warning.
-	for _, score := range h.recent {
-		if h.baseline-3*score < 36 {
-			return false
-		}
-	}
-	return true
 }
 
 type cycle struct {
@@ -174,6 +159,15 @@ func (c *cycle) step(p sample, t float64, read Reading, r Rule, side string, ski
 		weights[6] = 0
 	}
 	rep := result(r, side, c.start, t, c.peak, c.low, metrics, weights)
+	rep.Arc = round(c.ext - c.low)
+	// Mean absolute angular speed across the two measured phases, excluding the pause.
+	if before+after > 0 {
+		rep.Speed = round((c.first + p.a - 2*c.low) / (before + after))
+	}
+	if r.Mode == "both" && c.sym >= 0 {
+		gap := round(c.sym)
+		rep.Gap = &gap
+	}
 	rep.Inbound, rep.Pause, rep.Return = round(before), round(c.pauseEnd-c.peak), round(after)
 	rep.Kind = "good"
 	if rep.Score >= 95 {
@@ -205,9 +199,6 @@ func (c *cycle) step(p sample, t float64, read Reading, r Rule, side string, ski
 		rep.Cue = "Kemungkinan ayunan badan. Stabilkan badan dan perlambat gerakan."
 	}
 	h.profile.learn(rep, c.low)
-	rep.Decline = h.record(rep)
-	if rep.Decline {
-		rep.Cue = "Skor tiga rep terakhir turun. Jeda dan periksa teknik."
-	}
+	h.record(rep)
 	return rep
 }

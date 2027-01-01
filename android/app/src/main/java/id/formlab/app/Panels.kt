@@ -190,15 +190,13 @@ import kotlinx.coroutines.launch
         if(w.hold) "Pertahankan posisi." else "Target tempo ${w.rule.s("Min")}–${w.rule.s("Max")} detik.")
     if(!w.hold) {
         Note(w.reps.groupingBy { it.qualityLabel() }.eachCount().entries.joinToString("  ·  ") { "${it.key} ${it.value}" })
-        w.reps.firstOrNull { it.optBoolean("Decline") }?.let { Text(it.s("Cue"),color=Green) }
+
         w.report.optJSONArray("Skipped")?.rows()?.let { rows ->
             Text("Tidak dihitung (${rows.size})",fontWeight=FontWeight.Bold)
             rows.groupBy { it.s("Cue") }.forEach { (cue,items) -> Note("${items.size} × $cue") }
         }
     }
-    w.reps.minByOrNull { it.i("Score") }?.let {
-        Text("Fokus #${w.reps.indexOf(it)+1} · "+it.s("Cue"),color=Green)
-    }
+    SetAnalysis(a,w)
     velocity(w,a.marks,a.cm.toDoubleOrNull() ?: 0.0)?.let { Text("Kecepatan 2D %.2f m/s".format(it)) }
     Action("Simpan PDF",bright=true){a.export("pdf")}
     Line {
@@ -326,4 +324,51 @@ import kotlinx.coroutines.launch
         Note("Gambar dan video diproses di perangkat. MediaPipe dapat mengirim metrik penggunaan dan performa ke Google untuk mengukur dan meningkatkan layanan. Google tidak menerima gambar atau video melalui MediaPipe. Anda dapat membatalkan dan tetap memakai fitur tanpa analisis kamera atau video. Kebijakan Google tersedia di policies.google.com/privacy.")
         Note("Formlab bukan perangkat medis dan tidak mendiagnosis, mengobati, menyembuhkan atau mencegah penyakit. Untuk saran medis, hubungi tenaga kesehatan.")
     }
+}
+
+@Composable private fun SetAnalysis(a:MainActivity,w:Workout) {
+    val sets=remember(w){ w.report.optJSONArray("Sets")?.rows().orEmpty() }
+    if(sets.isEmpty()) return
+    var index by remember(w){mutableIntStateOf(0)}
+    val set=sets[index]
+    fun replay(number:Int) {
+        a.jump(number-1)
+        a.reportReplay=number-1
+    }
+    HorizontalDivider()
+    Text("Analisis set",fontSize=18.sp,fontWeight=FontWeight.Bold,modifier=Modifier.semantics { heading() })
+    if(sets.size>1) {
+        LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            items(sets.size) { i ->
+                FilterChip(selected=i==index,onClick={index=i},label={Text("Set ${i+1}")})
+            }
+        }
+    }
+    val samples=set.i("Reliable")
+    val unit=w.report.s("Unit")
+    Text("Set ${set.i("Set")} · ${set.i("Count")} $unit · ${set.i("Score")} ${set.s("Grade")}",fontWeight=FontWeight.Bold)
+    val tracks=set.getJSONArray("Tracks").rows()
+    tracks.forEach { t ->
+        val arc=t.n("Arc")
+        Text("${t.s("Side")} · ${t.i("Count")} $unit · Skor ${t.i("Score")}",fontWeight=FontWeight.Medium)
+        if(!w.hold) {
+            LinearProgressIndicator(progress={ (arc/180).toFloat().coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth(),trackColor=MaterialTheme.colorScheme.outlineVariant)
+            Note("Rentang ${arc.degree()} · ${t.n("Seconds").fmt()} dtk · ${t.n("Speed").roundToInt()}°/dtk")
+        }
+        t.optJSONObject("Change")?.let { delta ->
+            fun signed(n:Int)=if(n>0) "+$n" else "$n"
+            Note("3 akhir vs 3 awal · Skor "+signed(delta.i("Score"))+
+                if(w.hold) "" else " · Laju "+signed(delta.i("Speed"))+"% · Rentang "+signed(delta.n("Arc").roundToInt())+"°")
+        }
+    }
+    if(!set.isNull("Gap")) Note((if(tracks.size==2) "Selisih rentang kiri dan kanan " else "Selisih sudut kiri dan kanan ")+set.n("Gap").degree())
+    if(samples>0) Note((if(w.hold) "" else "Median gerak. ")+"Perbandingan memakai sinyal minimal 80%. Tren perlu 6 $unit berurutan per sisi.")
+    Text(set.s("Focus"),fontWeight=FontWeight.Bold,color=Green)
+    if(set.i("Review")>0) {
+        Line {
+            Action("Tinjau #${set.i("Review")}",Modifier.weight(1f),true){replay(set.i("Review"))}
+            if(set.i("Reference")>0) Action("Acuan #${set.i("Reference")}",Modifier.weight(1f)){replay(set.i("Reference"))}
+        }
+    }
+    HorizontalDivider()
 }

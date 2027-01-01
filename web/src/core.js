@@ -193,6 +193,11 @@ export function csv(report, frames) {
       "Target",
       "Pribadi",
       "Estimasi 3D",
+      "Set",
+      "Rentang (derajat)",
+      "Laju (derajat/dtk)",
+      "Selisih sisi (derajat)",
+      "Peringatan",
     ],
     ...report.Reps.map((r, i) => [
       i + 1,
@@ -212,6 +217,11 @@ export function csv(report, frames) {
       r.Target ?? "",
       r.Target == null ? "" : r.Personal ? "Ya" : "Tidak",
       r.Angle3D ?? "",
+      r.Set,
+      report.Unit === "dtk" ? "" : r.Arc,
+      report.Unit === "dtk" ? "" : r.Speed,
+      r.Gap ?? "",
+      r.Decline ? "Skor turun" : r.Slowdown ? "Rentang dan laju turun" : "",
     ]),
   ];
   download(

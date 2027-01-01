@@ -69,6 +69,7 @@ jobs:
           node web/sync-test.mjs
           node web/field-test.mjs
           node web/check.mjs
+          node web/set-test.mjs
           node web/training-test.mjs
           node web/personal-test.mjs
           node web/backup-test.mjs

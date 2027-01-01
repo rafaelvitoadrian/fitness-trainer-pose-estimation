@@ -17,21 +17,41 @@ def screen(name):
     (shots/f"{name}.png").write_bytes(adb("exec-out","screencap","-p"))
     assert adb("shell","pidof","id.formlab.mobile").strip()
 
+def read_tree():
+    adb("shell","uiautomator","dump","/sdcard/view.xml")
+    xml = adb("exec-out","cat","/sdcard/view.xml")
+    (shots/"tree.xml").write_bytes(xml)
+    root = ET.fromstring(xml)
+    if any(el.get("text","").startswith("Pixel Launcher isn") for el in root.iter("node")):
+        wait = root.find(".//node[@resource-id='android:id/aerr_wait']")
+        if wait is not None:
+            x,y,x2,y2 = map(int,re.findall("[0-9]+",wait.get("bounds")))
+            adb("shell","input","tap",str((x+x2)//2),str((y+y2)//2))
+        else:
+            adb("shell","input","keyevent","KEYCODE_BACK")
+        sleep(2)
+        return None
+    return root
+
+def require_text(label):
+    # Launcher dialogs occasionally obscure the emulator. Never accept a
+    # screenshot or stale dump as proof of a successful data migration.
+    for _ in range(8):
+        try:
+            root=read_tree()
+            if root is not None and any(label in n.get("text","") for n in root.iter("node")):
+                return
+        except (ET.ParseError,subprocess.SubprocessError):
+            pass
+        sleep(1)
+    screen("missing-text")
+    raise AssertionError("Expected text: "+label)
+
 def tap(label):
     for _ in range(9):
         try:
-            adb("shell","uiautomator","dump","/sdcard/view.xml")
-            xml = adb("exec-out","cat","/sdcard/view.xml")
-            (shots/"tree.xml").write_bytes(xml)
-            root = ET.fromstring(xml)
-            if any(el.get("text","").startswith("Pixel Launcher isn") for el in root.iter("node")):
-                wait = root.find(".//node[@resource-id='android:id/aerr_wait']")
-                if wait is not None:
-                    x,y,x2,y2 = map(int,re.findall("[0-9]+",wait.get("bounds")))
-                    adb("shell","input","tap",str((x+x2)//2),str((y+y2)//2))
-                else:
-                    adb("shell","input","keyevent","KEYCODE_BACK")
-                sleep(2)
+            root=read_tree()
+            if root is None:
                 continue
             for el in root.iter("node"):
                 if label in (el.get("text"),el.get("content-desc")):
@@ -116,10 +136,8 @@ sleep(7)
 screen("studio")
 training()
 tap("Riwayat")
+require_text("19 rep · A")
 screen("upgraded")
-adb("shell","uiautomator","dump","/sdcard/view.xml")
-tree=adb("exec-out","cat","/sdcard/view.xml")
-assert "19 rep · A".encode() in tree, "Saved example was lost during upgrade"
 tap("Studio")
 sleep(1)
 tap("Mulai kamera")
@@ -148,6 +166,7 @@ sleep(2)
 adb("shell","input","swipe","540","1830","540","970","500")
 screen("summary")
 tap("Lihat laporan")
+require_text("Analisis set")
 screen("report")
 tap("Tutup")
 sleep(2)

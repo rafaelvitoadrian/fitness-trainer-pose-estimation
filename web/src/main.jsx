@@ -1,3 +1,4 @@
+import { SetAnalysis } from "./SetAnalysis";
 import { vault } from "./vault.js";
 import { cameraLimit } from "./coach";
 import React, {
@@ -34,7 +35,6 @@ import {
   Bookmark,
   SwitchCamera,
   FileText,
-  Lightbulb,
   RotateCcw,
   Square,
   Scan,
@@ -271,8 +271,7 @@ function App({ rules }) {
   const peak = pos(frames, t),
     current = selected ?? reps.findIndex((r) => r.Start <= t && r.End >= t);
   const active = reps[current],
-    jointAt = (r) => report.Readings[pos(frames, r.Peak)],
-    worst = [...reps].sort((a, b) => a.Score - b.Score)[0];
+    jointAt = (r) => report.Readings[pos(frames, r.Peak)];
   opts.current = {
     livePoints: session.livePoints,
     frames,
@@ -1375,6 +1374,9 @@ function App({ rules }) {
                   <p>
                     {!held && (
                       <>
+                        Set {active.Set} · Rentang {degree(active.Arc)} ·{" "}
+                        {Math.round(active.Speed)}°/dtk
+                        <br />
                         <b>{quality[active.Kind]}</b> · Menuju titik balik{" "}
                         {active.Inbound} · Jeda {active.Pause} · Kembali{" "}
                         {active.Return} dtk
@@ -1680,9 +1682,6 @@ function App({ rules }) {
                       .map(([key, n]) => key + " " + n)
                       .join(" · ")}
                   </p>
-                  {reps.some((r) => r.Decline) && (
-                    <p>{reps.find((r) => r.Decline).Cue}</p>
-                  )}
                   {report.Skipped?.length > 0 && (
                     <section>
                       <b>Tidak dihitung ({report.Skipped.length})</b>
@@ -1695,13 +1694,17 @@ function App({ rules }) {
                   )}
                 </>
               )}
-              {worst && (
-                <div className="tip">
-                  <Lightbulb />
-                  Fokus {held ? "detik" : "rep"} {reps.indexOf(worst) + 1} ·{" "}
-                  {worst.Cue}
-                </div>
-              )}
+              <SetAnalysis
+                report={report}
+                replay={(i) => {
+                  open("");
+                  select(i);
+                  start(reps[i].Start, reps[i].End);
+                  requestAnimationFrame(() =>
+                    box.current?.scrollIntoView({ block: "nearest" }),
+                  );
+                }}
+              />
               {velocity != null && (
                 <p>Perpindahan barbel 2D · {velocity.toFixed(2)} m/s</p>
               )}
