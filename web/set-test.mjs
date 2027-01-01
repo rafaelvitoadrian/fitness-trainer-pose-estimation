@@ -58,15 +58,20 @@ try {
   await click("Ukur kecepatan barbel");
   const film = page.locator(".film").first();
   const point = (x, y) => film.click({ position: { x, y } });
+  // Playback can pause between slider steps. Use a known time origin
+  // instead of assuming three keystrokes advance by at least 30 ms.
+  const slider = page.getByLabel("Waktu video");
+  await slider.press("Home");
+  assert.equal(Number(await slider.inputValue()), 0);
   await point(20, 25);
   await point(120, 25);
   await point(40, 50);
-  const slider = page.getByLabel("Waktu video");
-  await slider.press("ArrowRight");
-  await slider.press("ArrowRight");
-  await slider.press("ArrowRight");
+  for (let j = 0; j < 10; j++) await slider.press("ArrowRight");
+  assert.equal(Number(await slider.inputValue()), 0.1);
   await point(100, 85);
-  for (let j = 0; j < 8; j++) await slider.press("ArrowRight");
+  await page.getByText(/2\/32 titik/).waitFor();
+  for (let j = 0; j < 10; j++) await slider.press("ArrowRight");
+  assert.equal(Number(await slider.inputValue()), 0.2);
   await point(140, 65);
   await page.getByText(/3\/32 titik/).waitFor();
   await click("Urungkan titik");
