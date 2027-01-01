@@ -129,3 +129,41 @@ const low = JSON.parse(
 );
 assert.equal(low.Targets[0].Adjustment, "ringan");
 assert.equal(low.Targets[0].Goal, 7);
+
+const recovery = JSON.parse(
+  readFileSync(
+    new URL(
+      "../android/app/src/androidTest/assets/recovery.json",
+      import.meta.url,
+    ),
+  ),
+);
+for (const test of recovery) {
+  const out = JSON.parse(gerakAnalyze(JSON.stringify(test.Input)));
+  const actual = [
+    out.Reps.length,
+    out.Score ?? null,
+    out.Grade,
+    out.Detected ?? "",
+    out.Sequence ?? null,
+  ];
+  const expected = [
+    test.Count,
+    test.Score,
+    test.Grade,
+    test.Detected,
+    test.Sequence,
+  ];
+  assert.deepEqual(actual, expected, test.Name + " " + JSON.stringify(actual));
+  if (test.Name === "return")
+    assert.equal(
+      out.Reps.filter((r) => r.Cue.includes("dipulihkan")).length,
+      1,
+    );
+  console.log(
+    test.Name,
+    test.Input.exercise,
+    actual.slice(0, 4),
+    out.Sequence?.map((s) => [s.ID, s.Start, s.End]) ?? [],
+  );
+}

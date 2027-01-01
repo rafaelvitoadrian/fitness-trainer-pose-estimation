@@ -1,4 +1,4 @@
-# Privasi Formlab 1.12.0
+# Privasi Formlab 1.13.0
 
 Dokumen kandidat untuk pengujian. Sebelum publikasi, operator harus menyediakan identitas pengelola, kontak dukungan, tanggal berlaku, URL publik dan kebijakan penyimpanan server yang sebenarnya.
 
@@ -20,6 +20,14 @@ Formlab bukan perangkat medis dan tidak mendiagnosis, mengobati, menyembuhkan at
 - Hapus sesi melalui Riwayat dan ukuran melalui Progres. Untuk penghapusan tersinkron, tetap terhubung hingga proses selesai. Server menyimpan penanda penghapusan agar sesi tidak muncul lagi. Memutuskan koneksi menghapus kredensial lokal dan tidak menghapus server. Untuk menghapus seluruh program, penanda atau cadangan server hubungi operator. Untuk membersihkan seluruh perangkat, hapus data aplikasi atau data situs.
 - Cadangan .flb dilindungi kata sandi pilihan Anda. FLB1 memakai PBKDF2-HMAC-SHA256 dengan 600.000 iterasi, salt acak 16 byte, AES-256-GCM, nonce 12 byte dan tag 16 byte. Tidak ada pemulihan kata sandi. Ekspor video, GIF, PDF dan CSV biasa tidak memakai perlindungan ini.
 - Pencatatan kegagalan nonaktif secara bawaan. Jika diaktifkan, hanya penghitung galat tak tertangani yang disimpan. Laporan manual berisi platform dan jumlah kejadian. Matikan untuk menghapus penghitung. Tidak ada unggahan diagnostik otomatis dari aplikasi.
+
+## Kontak dan penghapusan
+
+Untuk pertanyaan teknis umum, gunakan [pelacak masalah Formlab](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/issues). Halaman ini bersifat publik. Jangan kirim data kesehatan, identitas, rekaman, token atau kunci. Kontak privat penerbit dan identitas operator layanan belum dikonfirmasi. Formlab mendukung server pribadi yang Anda konfigurasi sendiri. Jika server dikelola pihak lain, tanyakan kebijakan retensi dan saluran permintaan privat kepada pengelola sebelum mengaktifkan sinkronisasi.
+
+1. Untuk menghapus satu sesi pada semua perangkat yang terhubung, hapus sesi dari Riwayat, sambungkan kembali perangkat bila offline, tunggu sinkronisasi dan periksa perangkat kedua. Penanda penghapusan mencegah pemulihan dari salinan lama.
+2. Untuk menghapus data lokal, hapus pengukuran di Progres dan sesi di Riwayat. Bersihkan penyimpanan aplikasi atau data situs untuk menghapus seluruh data lokal termasuk kunci. Ini dapat menghilangkan akses ke data yang belum dicadangkan. Hapus ekspor dan cadangan secara terpisah.
+3. Untuk meminta penghapusan lengkap dari server, hubungi pengelola melalui jalur privat. Operator perlu memastikan kepemilikan, menghentikan sinkronisasi, menghapus data aktif dan merencanakan penghapusan salinan cadangan, lalu mengonfirmasi hasil serta batas waktunya. Jangan mengandalkan pemutusan koneksi untuk menghapus data server.
 
 ## Catatan pengamanan operator
 

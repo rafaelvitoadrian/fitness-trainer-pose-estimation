@@ -333,6 +333,11 @@ import kotlinx.coroutines.launch
     TextButton(onClick={details=!details}){Text("Privasi dan data")}
     if(details)Note("Kamera diproses di perangkat. Rekaman kamera sementara dihapus saat aplikasi dibuka kembali. Riwayat dan ukuran tersimpan terenkripsi. Hapus melalui Riwayat atau Progres. Saat disambungkan, koordinat pose dan data sesi dikirim ke server pribadi. Jadwal perlu izin terpisah. Ukuran tubuh tetap lokal. Berkas ekspor biasa tidak terenkripsi. Anda dapat memutus sinkronisasi di Riwayat. Salinan server dan cadangan perlu dihapus terpisah melalui pengelola server.")
     if(details) {
+        Note("Untuk menghapus sesi tersinkron, hapus saat terhubung dan tunggu sinkronisasi selesai. Penanda penghapusan tetap di server. Minta pengelola server membersihkan cadangan.")
+        TextButton(onClick={
+            runCatching { a.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/blob/v1.13.0/release/Privacy.md"))) }
+                .onFailure { a.toast("Buka kebijakan di peramban saat terhubung.") }
+        }) { Text("Kebijakan privasi di GitHub") }
         Note("Gambar dan video diproses di perangkat. MediaPipe dapat mengirim metrik penggunaan dan performa ke Google untuk mengukur dan meningkatkan layanan. Google tidak menerima gambar atau video melalui MediaPipe. Anda dapat membatalkan dan tetap memakai fitur tanpa analisis kamera atau video. Kebijakan Google tersedia di policies.google.com/privacy.")
         Note("Formlab bukan perangkat medis dan tidak mendiagnosis, mengobati, menyembuhkan atau mencegah penyakit. Untuk saran medis, hubungi tenaga kesehatan.")
     }

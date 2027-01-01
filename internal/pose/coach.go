@@ -197,6 +197,13 @@ func (c *Coach) guide(s *Session, f Frame, delta Report, fb Feedback) Feedback {
 	if c.cueUntil > f.T && c.lastCue.Level == "set" {
 		return c.lastCue
 	}
+	for _, a := range delta.Skipped {
+		if a.Kind == "uncertain" && len(delta.Reps) == 0 {
+			c.lastCue = cue("frame", resetCue, "frame")
+			c.cueUntil = f.T + 1.2
+			return c.lastCue
+		}
+	}
 	if fb.Voice == "start" {
 		return fb
 	}

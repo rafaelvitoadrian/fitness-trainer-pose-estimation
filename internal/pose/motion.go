@@ -31,6 +31,9 @@ func (h *series) record(rep *Rep) {
 }
 
 type cycle struct {
+	pending, recovered                                          bool
+	anchor                                                      Point
+	bottomSamples                                               int
 	traceAt, traceAngle                                         float64
 	signal                                                      evidence
 	depth                                                       *float64
@@ -38,6 +41,41 @@ type cycle struct {
 	pauseEnd, minBack, maxBack                                  float64
 	n                                                           int
 	active                                                      bool
+}
+
+const resetCue = "Pelacakan terputus. Kembali ke posisi siap dan perlihatkan sendi."
+
+func (c *cycle) interrupt(t float64, side string, skipped *[]Attempt, h *series) {
+	if c.active {
+		*skipped = append(*skipped, Attempt{round(c.start), round(t), side, "uncertain", resetCue})
+	}
+	*c = cycle{}
+	h.profile = calibration{}
+}
+
+func (c *cycle) bridge(p sample, t float64, read Reading, r Rule) bool {
+	// Never invent the turn. Require observed depth, matching body anchors,
+	// and a reliable return on the same side. Only curls get extra time.
+	if !c.active || c.recovered || c.bottomSamples < 2 || c.n < 3 ||
+		c.signal.weighted < 80*c.signal.seconds || len(c.anchor) != 4 {
+		return false
+	}
+	long := t-c.last > .75+1e-8
+	if long && (r.Mode != "arms" || t-c.last > 1.2+1e-8 || c.n < 5) {
+		return false
+	}
+	if !p.valid {
+		return true
+	}
+	if read.Confidence < 80 || len(read.anchor) != 4 || p.a < c.prev-8 || (long && p.a < max(r.Ready, c.ext-12)) {
+		return false
+	}
+	for j := range c.anchor {
+		if math.Abs(c.anchor[j]-read.anchor[j]) > .09 {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *cycle) step(p sample, t float64, read Reading, r Rule, side string, skipped *[]Attempt, h *series) *Rep {
@@ -48,13 +86,22 @@ func (c *cycle) step(p sample, t float64, read Reading, r Rule, side string, ski
 		}
 		*c = cycle{}
 	}
-	if t-c.last > .75 || !p.valid {
-		h.profile = calibration{}
-		reject("uncertain", "Pelacakan terputus. Pastikan sendi tetap terlihat.")
-		if !p.valid {
-			return nil
+	if t-c.last > .75+1e-8 || !p.valid || c.pending {
+		if c.bridge(p, t, read, r) {
+			if !p.valid {
+				c.pending = true
+				return nil
+			}
+			c.pending = false
+			c.recovered = true
+		} else {
+			c.interrupt(t, side, skipped, h)
+			if !p.valid {
+				return nil
+			}
 		}
 	}
+	c.anchor = read.anchor
 	previous := c.last
 	c.last = t
 	if !c.active {
@@ -85,6 +132,9 @@ func (c *cycle) step(p sample, t float64, read Reading, r Rule, side string, ski
 	}
 	if p.a <= c.low+4 {
 		c.pauseEnd = t
+	}
+	if p.a <= r.Bottom {
+		c.bottomSamples++
 	}
 	c.signal.add(read, t-previous)
 	c.n++
@@ -197,6 +247,12 @@ func (c *cycle) step(p sample, t float64, read Reading, r Rule, side string, ski
 	if assisted {
 		rep.Kind = "assisted"
 		rep.Cue = "Kemungkinan ayunan badan. Stabilkan badan dan perlambat gerakan."
+	}
+	if c.recovered {
+		rep.Confidence = min(rep.Confidence, 69)
+		rep.Kind = "review"
+		rep.Cue = "Hitungan dipulihkan setelah jeda. Tinjau gerakan ini."
+		return rep
 	}
 	h.profile.learn(rep, c.low)
 	h.record(rep)

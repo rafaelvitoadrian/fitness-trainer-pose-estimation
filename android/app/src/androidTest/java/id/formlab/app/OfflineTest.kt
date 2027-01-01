@@ -129,6 +129,23 @@ class OfflineTest {
     }
 
     @Test fun matchesWebAssemblyForEveryExercise() {
+        val parity=device.context.assets.open("recovery.json").bufferedReader().use { it.readText() }
+        for(test in JSONArray(parity).rows()) {
+            val label=test.s("Name")
+            val input=test.getJSONObject("Input")
+            val report=Scorer.analyze(input)
+            assertEquals(label,test.i("Count"),report.getJSONArray("Reps").length())
+            assertEquals(label,test.optInt("Score",-1),report.optInt("Score",-1))
+            for(key in listOf("Grade","Detected")) assertEquals("$label $key",test.s(key),report.s(key))
+            val expected=test.optJSONArray("Sequence")?.rows().orEmpty()
+            val actual=report.optJSONArray("Sequence")?.rows().orEmpty()
+            assertEquals(label,expected.size,actual.size)
+            for((a,b) in expected.zip(actual)) {
+                for(key in listOf("ID","Grade","Score","Count")) assertEquals("$label $key",a.s(key),b.s(key))
+                for(key in listOf("Start","End")) assertEquals("$label $key",a.n(key),b.n(key),.001)
+            }
+            if(label=="return") assertEquals(1,report.getJSONArray("Reps").rows().count{it.s("Cue").contains("dipulihkan")})
+        }
         val fixture=device.context.assets.open("web-scores.json").bufferedReader().use { it.readText() }
         val cases=JSONArray(fixture).rows()
         assertEquals(Scorer.rules.map { it.s("ID") }.sorted(),

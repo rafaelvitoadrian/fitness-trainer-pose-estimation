@@ -145,6 +145,18 @@ export function Privacy() {
       <details>
         <summary>Privasi dan data</summary>
         <p>
+          Untuk menghapus sesi tersinkron, hapus saat terhubung dan tunggu
+          sinkronisasi selesai. Penanda penghapusan tetap di server. Minta
+          pengelola server membersihkan cadangan.
+        </p>
+        <a
+          href="https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/blob/v1.13.0/release/Privacy.md"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Kebijakan privasi di GitHub
+        </a>
+        <p>
           Kamera diproses di perangkat. Rekaman sementara hilang saat halaman
           ditutup. Riwayat dan ukuran tersimpan terenkripsi. Hapus melalui
           Riwayat atau Progres. Saat disambungkan, koordinat pose dan data sesi

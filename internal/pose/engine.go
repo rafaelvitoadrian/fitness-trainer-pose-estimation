@@ -62,6 +62,7 @@ type Rep struct {
 	Parts                   map[string]int
 }
 type Reading struct {
+	anchor                   Point
 	Confidence               int
 	Angle3D                  *float64 `json:",omitempty"`
 	Fault                    string   `json:",omitempty"`
@@ -219,6 +220,9 @@ func measure(f Frame, ratio float64, r Rule, i int) (sample, Reading) {
 	read.Valid = value >= 0
 	if read.Valid {
 		observe(f, ratio, r, i, &read)
+		if s != nil && h != nil {
+			read.anchor = Point{s[0], s[1], h[0], h[1]}
+		}
 	}
 	if read.Valid {
 		read.Fault = technique(f, ratio, r, i, read, post)
@@ -329,16 +333,16 @@ func (s *Session) step(f Frame) error {
 		mask |= 2
 	}
 	if r.Mode == "hold" || r.Mode == "both" {
-		if mask&s.mask == 0 && s.mask != 0 {
+		if mask&s.mask == 0 && s.mask != 0 && (mask != 0 || r.Mode == "hold") {
 			s.hold = -1
 			if r.Mode == "both" && mask != 0 {
-				s.cycles[0].step(sample{}, f.T, Reading{}, r, "Tubuh", &out.Skipped, &s.history[0])
+				s.cycles[0].interrupt(f.T, "Tubuh", &out.Skipped, &s.history[0])
 			}
 			s.mask = 0
 		}
 		if s.mask == 0 || (r.Mode == "both" && !s.cycles[0].active && s.cycles[0].ext == 0) || (r.Mode == "hold" && s.hold < 0) {
 			s.mask = mask
-		} else {
+		} else if mask != 0 {
 			s.mask &= mask
 		}
 		if mask == 3 {
@@ -487,6 +491,15 @@ func analyze(req Request, goal int) (Report, error) {
 	for _, f := range req.Frames {
 		if err := s.step(f); err != nil {
 			return Report{}, err
+		}
+	}
+	for i := range s.cycles {
+		if s.cycles[i].pending {
+			side := "Tubuh"
+			if s.rule.Mode != "both" {
+				side = []string{"Kiri", "Kanan"}[i]
+			}
+			s.cycles[i].interrupt(s.last, side, &s.out.Skipped, &s.history[i])
 		}
 	}
 	out := s.Result()

@@ -56,7 +56,7 @@ function summary(s) {
     kg,
     sets,
     goal,
-    scoring: 3,
+    scoring: 4,
     count: a.Reps.length,
     unit: a.Unit,
     grade: a.Grade,
@@ -122,7 +122,7 @@ export async function initJournal() {
   await lock(async () => {
     for (const [id, row] of await list()) {
       const head = await unseal("history:" + id, row);
-      if (row.bytes && (head.deleted || head.scoring === 3)) continue;
+      if (row.bytes && (head.deleted || head.scoring === 4)) continue;
       const record = await unseal("sessions:" + id, await get("sessions", id));
       if (record) await write(id, record, summary(record));
     }

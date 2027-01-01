@@ -17,9 +17,9 @@ cat > ../notes.md <<NOTES
 **Android 9 ke atas** pilih [APK utama](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Formlab-$version-release.apk).
 **Android 8.0 dan 8.1** pilih [APK Android 8](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Formlab-$version-Android8.apk).
 
-Pasang di atas versi 1.3.x hingga 1.11.0 tanpa menghapus aplikasi. Jika masih di 1.2, sinkronkan ke server pribadi dan cek riwayat melalui web **sebelum** memperbarui. Penyimpanan WebView lama tidak dapat dibaca langsung oleh aplikasi native.
+Pasang di atas versi 1.3.x hingga 1.12.0 tanpa menghapus aplikasi. Jika masih di 1.2, sinkronkan ke server pribadi dan cek riwayat melalui web **sebelum** memperbarui. Penyimpanan WebView lama tidak dapat dibaca langsung oleh aplikasi native.
 
-**Formlab 1.12.0 · Sprint 22** menambahkan pelacakan barbel offline dari penanda magenta atau titik pilihan pengguna. Periksa jejak sebelum memakai estimasi laju. Uji lapangan dan verifikasi Play Console belum selesai. [Cara kerja dan batasan](https://github.com/$GITHUB_REPOSITORY/blob/$tag/README.md) · [Uji lapangan](https://github.com/$GITHUB_REPOSITORY/blob/$tag/release/play/README.md).
+**Formlab 1.13.0 · Sprint 23** memulihkan repetisi yang memiliki bukti titik balik dan posisi kembali setelah sinyal hilang. Periksa penanda tinjauan. Validasi dua pelatih dan konfirmasi penerbit masih diperlukan. [Cara kerja dan batasan](https://github.com/$GITHUB_REPOSITORY/blob/$tag/README.md) · [Uji lapangan](https://github.com/$GITHUB_REPOSITORY/blob/$tag/release/play/README.md).
 
 Laporan sesi lama dihitung dari titik pose yang tersimpan. Contoh tetap 19 rep dan sekarang bernilai 91 (A). Buat cadangan sebelum memperbarui. [Pengamanan dan batasan](https://github.com/$GITHUB_REPOSITORY/blob/$tag/release/Security.md). Tutup tab versi lama sebelum membuka pembaruan. Lihat [privasi](https://github.com/$GITHUB_REPOSITORY/blob/$tag/release/Privacy.md). [AAB](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Formlab-$version-play.aab) untuk uji internal Google Play. Gunakan APK untuk instalasi langsung. [Status dan validasi](https://github.com/$GITHUB_REPOSITORY/blob/$tag/release/Play.md).
 
