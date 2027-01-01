@@ -1,7 +1,6 @@
 package id.formlab.app
 
-import android.graphics.Bitmap
-import android.media.MediaMetadataRetriever
+import android.media.*
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -9,43 +8,99 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 import kotlin.math.*
 
-private fun MediaMetadataRetriever.grid(t:Double,marker:Boolean):ByteArray {
-    val frame=checkNotNull(frameAt((t*1e6).roundToLong(),384,288))
-    val scaled=Bitmap.createScaledBitmap(frame,192,144,true)
-    val rgb=IntArray(192*144)
-    try { scaled.getPixels(rgb,0,192,0,0,192,144) }
-    finally { scaled.recycle(); if(scaled!==frame) frame.recycle() }
-    return ByteArray(rgb.size) {
-        val c=rgb[it]
-        val r=(c shr 16) and 255
-        val g=(c shr 8) and 255
-        val b=c and 255
-        (if(!marker) (r+2*g+b)/4 else if(min(r,b)>max(110,g+55)) 1 else 0).toByte()
+// Read monotonically increasing presentation timestamps. Random seeks with
+// MediaMetadataRetriever can skip frames near the end of short H.264 clips.
+private fun Image.grid(rotation:Int,marker:Boolean):ByteArray {
+    val channels=planes
+    val crop=cropRect
+    val buffers=channels.map {it.buffer}
+    fun value(c:Int,x:Int,y:Int):Int {
+        val p=channels[c]
+        val b=buffers[c]
+        return b.get(b.position()+y*p.rowStride+x*p.pixelStride).toInt() and 255
+    }
+    return ByteArray(192*144) {
+        val u=(it%192+.5)/192
+        val v=(it/192+.5)/144
+        val x=crop.left+((when(rotation){90->v;180->1-u;270->1-v;else->u})*crop.width()).toInt()
+        val y=crop.top+((when(rotation){90->1-u;180->1-v;270->u;else->v})*crop.height()).toInt()
+        val l=value(0,x,y)
+        if(!marker) l.toByte() else {
+            val cb=value(1,x/2,y/2)-128
+            val cr=value(2,x/2,y/2)-128
+            val base=1.164*(l-16)
+            val red=base+1.596*cr
+            val green=base-.392*cb-.813*cr
+            val blue=base+2.017*cb
+            (if(min(red,blue)>max(110.0,green+55)) 1 else 0).toByte()
+        }
     }
 }
 
 internal suspend fun trackVideo(a:android.content.Context,w:Workout,marks:List<JSONObject>,start:Double):List<JSONObject> {
-    val video=MediaMetadataRetriever()
+    val video=MediaExtractor()
     val result=mutableListOf<JSONObject>()
+    val marker=marks.size==2
+    val seed=marks.last()
+    fun x(p:JSONObject)=(p.n("x")*192).toInt().toByte()
+    fun y(p:JSONObject)=(p.n("y")*144).toInt().toByte()
     try {
-        if(w.video!=null) video.setDataSource(a,w.video)
+        if(w.video!=null) video.setDataSource(a,w.video,null)
         else a.assets.openFd("sample.mp4").use { video.setDataSource(it.fileDescriptor,it.startOffset,it.length) }
-        val marker=marks.size==2
-        val seed=marks.last()
-        val reference=if(marker) ByteArray(0) else video.grid(start,false)
-        fun x(p:JSONObject)=(p.n("x")*192).toInt().toByte()
-        fun y(p:JSONObject)=(p.n("y")*144).toInt().toByte()
-        for(i in (if(marker) 0 else 1)..(34-marks.size-(if(marker) 1 else 0))) {
-            currentCoroutineContext().ensureActive()
-            val t=start+i*.1
-            if(t>=w.duration) break
-            val last=result.lastOrNull() ?: seed
-            val mode=if(!marker) 2 else if(i==0) 0 else 1
-            val packet=byteArrayOf(mode.toByte(),x(seed),y(seed),x(last),y(last))+reference+video.grid(t,marker)
-            val hit=Scorer.track(packet)
-            if(!hit.optBoolean("Found")) break
-            result.add(json("x" to hit.n("X"),"y" to hit.n("Y"),"t" to t))
-        }
+        val track=(0 until video.trackCount).first {video.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/")==true}
+        val format=video.getTrackFormat(track)
+        val rotation=if(format.containsKey(MediaFormat.KEY_ROTATION)) format.getInteger(MediaFormat.KEY_ROTATION) else 0
+        format.setInteger(MediaFormat.KEY_ROTATION,0)
+        format.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+        video.selectTrack(track)
+        val first=(start*1e6).roundToLong()
+        video.seekTo(first,MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        val codec=MediaCodec.createDecoderByType(checkNotNull(format.getString(MediaFormat.KEY_MIME)))
+        try {
+            codec.configure(format,null,null,0)
+            codec.start()
+            val info=MediaCodec.BufferInfo()
+            var ended=false
+            var next=first
+            var ref=ByteArray(0)
+            var stalls=0
+            while(result.size+marks.size<34 && stalls<100) {
+                currentCoroutineContext().ensureActive()
+                if(!ended) {
+                    val index=codec.dequeueInputBuffer(10000)
+                    if(index>=0) {
+                        val size=video.readSampleData(checkNotNull(codec.getInputBuffer(index)),0)
+                        if(size<0){
+                            codec.queueInputBuffer(index,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            ended=true
+                        }else{
+                            codec.queueInputBuffer(index,0,size,video.sampleTime,0)
+                            video.advance()
+                        }
+                    }
+                }
+                val output=codec.dequeueOutputBuffer(info,10000)
+                if(output<0){stalls++;continue}
+                stalls=0
+                try {
+                    val time=info.presentationTimeUs
+                    if(info.size>0 && time>=next-1000) {
+                        if(time>next+100000 || time>=w.duration*1e6) break
+                        val grid=checkNotNull(codec.getOutputImage(output)).use {it.grid(rotation,marker)}
+                        if(!marker && ref.isEmpty()) ref=grid
+                        else {
+                            val last=result.lastOrNull() ?: seed
+                            val mode=if(!marker) 2 else if(result.isEmpty()) 0 else 1
+                            val hit=Scorer.track(byteArrayOf(mode.toByte(),x(seed),y(seed),x(last),y(last))+ref+grid)
+                            if(!hit.optBoolean("Found")) break
+                            result.add(json("x" to hit.n("X"),"y" to hit.n("Y"),"t" to time/1e6))
+                        }
+                        next=max(next+100000,time+30000)
+                    }
+                    if(info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM!=0) break
+                } finally { codec.releaseOutputBuffer(output,false) }
+            }
+        } finally { codec.release() }
     } finally { video.release() }
     return result
 }

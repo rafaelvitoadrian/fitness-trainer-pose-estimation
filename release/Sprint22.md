@@ -7,7 +7,7 @@ Pada video asli, buka pengukuran barbel. Gunakan kamera diam, satu bidang gerak 
 - Mode penanda mendeteksi satu stiker magenta kontras di ujung barbel. Gunakan penanda yang jelas dan singkirkan objek magenta lain dari bingkai. Pada kisi 192 × 144, komponen harus memiliki minimal 9 piksel dan panjang sisi maksimal 30 piksel.
 - Tanpa stiker, ketuk detail kontras pada ujung barbel dan pilih Lacak dari titik terakhir. Mesin membandingkan tekstur 13 × 13 dengan korelasi ternormalisasi minimal 0,84 dalam jarak 20 piksel per sumbu. Kandidat berbeda dengan selisih skor kurang dari 0,07 memutus pelacakan.
 - Kedua metode berjalan lokal melalui Go, JNI atau WebAssembly. Tidak perlu mengunduh bobot baru. Titik dicari setiap 0,1 detik sampai batas 32 posisi. Untuk melanjutkan, periksa titik terakhir, urungkan posisi keliru, geser waktu dan ketuk posisi benar. Ulangi untuk memulai pengukuran terpisah setelah oklusi. Riwayat tanpa video hanya mendukung penanda manual.
-- Penanda mengikuti warna atau pola pilihan. Objek serupa dapat tertukar dan kamera bergerak mengubah laju. Angka merupakan estimasi proyeksi 2D yang memakai waktu sampel yang diminta, bukan alat ukur kecepatan bersertifikat. Periksa lintasan sebelum menggunakan hasil. Jangan menyambungkan posisi dari objek yang berbeda.
+- Penanda mengikuti warna atau pola pilihan. Objek serupa dapat tertukar dan kamera bergerak mengubah laju. Angka merupakan estimasi proyeksi 2D yang memakai waktu presentasi bingkai di Android dan waktu sampel yang diminta di web, bukan alat ukur kecepatan bersertifikat. Periksa lintasan sebelum menggunakan hasil. Jangan menyambungkan posisi dari objek yang berbeda.
 
 ### Acuan yang dapat diulang
 
