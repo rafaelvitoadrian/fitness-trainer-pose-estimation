@@ -27,6 +27,13 @@ assert.deepEqual(
 for (const { input, count, score, grade, unit } of cases) {
   const result = JSON.parse(gerakAnalyze(JSON.stringify(input)));
   assert.ok(count > 0);
+  assert.equal(result.Confidence, 100, input.exercise);
+  assert.ok(
+    result.Reps.every(
+      (r) => r.Confidence === 100 && (unit === "dtk" || r.Target > 0),
+    ),
+    input.exercise,
+  );
   assert.deepEqual(
     [result.Reps.length, result.Score, result.Grade, result.Unit],
     [count, score, grade, unit],
@@ -36,6 +43,22 @@ for (const { input, count, score, grade, unit } of cases) {
 console.log("Android and web scoring fixtures checked on web:", cases.length);
 const sample = JSON.parse(
   readFileSync(new URL("./src/sample.json", import.meta.url)),
+);
+const curl = JSON.parse(
+  gerakAnalyze(
+    JSON.stringify({
+      exercise: "bicep_curl",
+      ratio: 920 / 556,
+      frames: sample,
+    }),
+  ),
+);
+assert.deepEqual(
+  [curl.Reps.length, curl.Score, curl.Grade, curl.Confidence],
+  [19, 91, "A", 98],
+);
+assert.ok(
+  curl.Reps.some((r) => r.Personal && r.Target >= 36 && r.Target <= 48),
 );
 const review = JSON.parse(
   gerakAnalyze(

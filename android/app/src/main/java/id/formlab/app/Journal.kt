@@ -26,7 +26,7 @@ internal class Journal(context:Context) {
             val encrypted=line.startsWith("v1.")
             val row=JSONObject(if(encrypted) DeviceVault.decrypt("history:$id",line.drop(3)) else line)
             require(row.s("id")==id)
-            if(encrypted && (row.optBoolean("deleted") || row.i("scoring")==2)) return row
+            if(encrypted && (row.optBoolean("deleted") || row.i("scoring")==3)) return row
             if(!row.optBoolean("deleted")) {
                 val body=requireNotNull(it.readLine())
                 legacy=JSONObject(if(encrypted) DeviceVault.decrypt("sessions:$id",body) else body)

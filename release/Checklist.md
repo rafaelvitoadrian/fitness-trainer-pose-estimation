@@ -1,17 +1,20 @@
-# Formlab Android 1.8.1 · Uji di HP
+# Formlab Android 1.9.0 · Uji di HP
 
 ## Sebelum memasang
 
 Uji tombol Batal pada dialog Sebelum analisis. Kamera atau pemrosesan video tidak boleh dimulai. Tekan Setuju dan lanjut hanya bila menyetujui penjelasan metrik MediaPipe. Buka Profil → Privasi dan data untuk membacanya kembali.
 
-- Android 9 ke atas menggunakan Formlab-1.8.1-release.apk. Android 8.0 dan 8.1 menggunakan Formlab-1.8.1-Android8.apk. Gunakan hanya satu APK sesuai versi Android. Sediakan ruang untuk berkas sekitar 127 MiB dan proses pemasangan.
-- Jika memakai 1.2 dan perlu menjaga riwayat, lakukan sinkronisasi dari 1.2 ke server pribadi, cek sesi di web, lalu pasang 1.8.1. Buka **Riwayat → Sinkronisasi** dan hubungkan lagi. Model pilihan dan profil perlu diatur ulang. Jika belum dapat mencadangkan riwayat penting, tunda pembaruan di HP itu.
+- Android 9 ke atas menggunakan Formlab-1.9.0-release.apk. Android 8.0 dan 8.1 menggunakan Formlab-1.9.0-Android8.apk. Gunakan hanya satu APK sesuai versi Android. Sediakan ruang untuk berkas sekitar 127 MiB dan proses pemasangan.
+- Jika memakai 1.2 dan perlu menjaga riwayat, lakukan sinkronisasi dari 1.2 ke server pribadi, cek sesi di web, lalu pasang 1.9.0. Buka **Riwayat → Sinkronisasi** dan hubungkan lagi. Model pilihan dan profil perlu diatur ulang. Jika belum dapat mencadangkan riwayat penting, tunda pembaruan di HP itu.
 - Setelah memasang, nonaktifkan lagi izin pemasangan dari sumber luar. Formlab tidak membutuhkan izin mikrofon. Berikan izin kamera hanya saat diperlukan.
 
 ## Uji penerimaan
 
 | Langkah | Hasil yang diharapkan |
 | --- | --- |
+| Pilih rep ke-9 pada contoh. | Sisi kanan menampilkan target pribadi dan sinyal pose. CSV mencantumkan target. Sudut 3D boleh kosong. |
+| Tutup sendi yang wajib terlihat pada kedua sisi di tengah rep. | Tidak ada skor untuk siklus yang terputus. Mulai ulang dari posisi awal. |
+| Lakukan plank, lalu tinggalkan posisi. | Durasi utuh bertambah per detik. Hitungan aktif kembali ke nol saat posisi lepas. |
 | Buka pertama kali dalam mode pesawat. | Studio memuat video contoh. Bicep Curl menunjukkan 19 rep, skor 91 dan A. |
 | Perbarui 1.6.0 dengan sesi dan profil yang sudah diisi, lalu buka tanpa jaringan. | Riwayat lama, nilai dan ukuran tetap terbaca setelah migrasi dan buka ulang. |
 | Aktifkan mode gelap, TalkBack atau pembaca layar serta ukuran teks besar. | Judul, fokus, isian, status kamera dan tombol dapat dijangkau. Coba lebar 320 dp dan mode lanskap. |

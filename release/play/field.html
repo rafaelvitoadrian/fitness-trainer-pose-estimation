@@ -169,7 +169,7 @@
           fill="#162217"
           d="M8 30 17 12H36L33 18H21L15 30ZM20 30L24.5 21H32L27.5 30Z"
         /></svg
-      >Formlab <small>Uji lapangan · 1.8.1</small>
+      >Formlab <small>Uji lapangan · 1.9.0</small>
     </header>
     <nav aria-label="Mode">
       <button id="tabPhone" aria-pressed="true">Uji HP</button
@@ -600,7 +600,7 @@
           body =
             mode === "coach"
               ? results.coach
-              : { version: "1.8.1", tests: results.phone };
+              : { version: "1.9.0", tests: results.phone };
         a.href = URL.createObjectURL(
           new Blob([JSON.stringify(body, null, 2)], {
             type: "application/json",

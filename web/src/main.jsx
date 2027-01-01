@@ -1069,7 +1069,13 @@ function App({ rules }) {
                       </div>
                     )}
                     {!session.remaining && report.Coach && (
-                      <div>Visibilitas sendi · {report.Coach.Visibility}%</div>
+                      <div>
+                        Sinyal pose ·{" "}
+                        {report.Coach.Ready
+                          ? (report.Readings.at(-1)?.Confidence ?? 0)
+                          : report.Coach.Visibility}
+                        %
+                      </div>
                     )}
                     {report.Coach?.Detected && (
                       <div>
@@ -1375,7 +1381,16 @@ function App({ rules }) {
                         <br />
                       </>
                     )}
-                    {active.Cue} Pada titik puncak, sudut lutut{" "}
+                    {active.Cue}
+                    <br />
+                    Sinyal pose {active.Confidence}%
+                    {!held &&
+                      ` · Target ${active.Personal ? "pribadi" : "awal"} ${degree(active.Target)}`}
+                    {active.Angle3D == null
+                      ? " · 2D"
+                      : ` · Estimasi 3D ${degree(active.Angle3D)}`}
+                    <br />
+                    Pada titik puncak, sudut lutut{" "}
                     {degree(jointAt(active)?.Knee)} dan kemiringan punggung{" "}
                     {degree(jointAt(active)?.Back)}.
                   </p>
@@ -1652,7 +1667,8 @@ function App({ rules }) {
                 </div>
               </div>
               <p>
-                {report.Visible} dari {frames.length} sampel terdeteksi.{" "}
+                {report.Visible} dari {frames.length} sampel terdeteksi. Sinyal
+                pose {report.Confidence}%.{" "}
                 {held
                   ? "Pertahankan posisi."
                   : "Target tempo " + rule.Min + "–" + rule.Max + " dtk."}

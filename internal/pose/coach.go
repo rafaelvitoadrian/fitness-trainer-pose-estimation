@@ -200,6 +200,11 @@ func (c *Coach) guide(s *Session, f Frame, delta Report, fb Feedback) Feedback {
 	if t, _ := proportions(f, c.aspect); c.torso > 0 && t > 0 && (t > c.torso*1.8 || t < c.torso*.45) {
 		return cue("frame", "Kembali ke jarak awal dan periksa arah kamera.", "frame")
 	}
+	if read := delta.Readings[0]; read.Fault != "" {
+		if s.held.sustained == read.Fault || s.cycles[0].signal.sustained == read.Fault || s.cycles[1].signal.sustained == read.Fault {
+			return cue("warn", read.Fault, s.rule.ID)
+		}
+	}
 	if max(l.post, r.post) > 12 || hold && s.hold < 0 {
 		return cue("warn", s.rule.Cue, s.rule.ID)
 	}

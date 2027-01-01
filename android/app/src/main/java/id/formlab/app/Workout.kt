@@ -90,7 +90,7 @@ internal class LiveWorkout(private val config:JSONObject): AutoCloseable {
             if(reading.optBoolean("Valid")) reading.n("Angle").degree() else "—",
             fb.s("Text"), frame.getJSONArray("p"),fb.s("Level"),fb.s("Voice"),
             fb.s("Detected").takeIf{it.isNotEmpty()}?.let { Scorer.rule(it).s("Name") } ?: "",
-            visibility=fb.i("Visibility"),remaining=if(pause)ceil(end-now).toInt().coerceAtLeast(1) else 0,resumed=resumed)
+            visibility=if(ready) reading.i("Confidence") else fb.i("Visibility"),remaining=if(pause)ceil(end-now).toInt().coerceAtLeast(1) else 0,resumed=resumed)
     }
     val done get() = completed>=config.i("sets")
     override fun close() { if(handle!=0L) { Scorer.close(handle); handle=0 } }
@@ -106,7 +106,7 @@ internal class Workout(val data:JSONObject, val video:Uri?=null) {
     val ratio=data.n("ratio")
     val sample=data.s("id")=="sample"
     val hold=report.s("Unit")=="dtk"
-    val summary=json("scoring" to 2,"id" to data.s("id"),"updated" to data.optLong("updated"),
+    val summary=json("scoring" to 3,"id" to data.s("id"),"updated" to data.optLong("updated"),
         "date" to data.optLong("date"),"exercise" to data.s("exercise"),
         "kg" to data.n("kg"),"sets" to data.i("sets"),"goal" to data.i("goal"),
         "model" to data.s("model"),"unit" to report.s("Unit"),"count" to reps.size,

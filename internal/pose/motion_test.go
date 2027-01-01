@@ -27,7 +27,7 @@ func TestGradedAndSkippedCycles(t *testing.T) {
 				if j == 2 {
 					back = tc.back
 				}
-				got = c.step(sample{a: v, valid: !tc.lost || j != 3}, float64(j)*tc.dt, back, Rules[0], "Kiri", &skipped, &history)
+				got = c.step(sample{a: v, valid: !tc.lost || j != 3}, float64(j)*tc.dt, Reading{Back: back}, Rules[0], "Kiri", &skipped, &history)
 			}
 			if tc.kind == "perfect" || tc.kind == "assisted" {
 				if got == nil || got.Kind != tc.kind || history.n != 1 || len(skipped) > 0 {
@@ -56,7 +56,7 @@ func TestConsistencyAndRest(t *testing.T) {
 	for i, start := range []float64{0, 2, 10} {
 		var rep *Rep
 		for j, v := range []float64{172, 130, 90, 130, 172} {
-			rep = c.step(sample{a: v, valid: true}, start+float64(j)*.4, 0, Rules[1], "Tubuh", &a, &h)
+			rep = c.step(sample{a: v, valid: true}, start+float64(j)*.4, Reading{}, Rules[1], "Tubuh", &a, &h)
 		}
 		if rep == nil {
 			t.Fatal(i, a)

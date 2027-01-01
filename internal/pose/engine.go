@@ -45,8 +45,12 @@ type Request struct {
 	Frames   []Frame `json:"frames"`
 }
 type Rep struct {
-	Kind                    string `json:",omitempty"`
-	Decline                 bool   `json:",omitempty"`
+	Confidence              int
+	Target                  float64  `json:",omitempty"`
+	Personal                bool     `json:",omitempty"`
+	Angle3D                 *float64 `json:",omitempty"`
+	Kind                    string   `json:",omitempty"`
+	Decline                 bool     `json:",omitempty"`
 	Inbound, Pause, Return  float64
 	Start, End, Peak, Angle float64
 	Side, Grade, Cue        string
@@ -54,11 +58,15 @@ type Rep struct {
 	Parts                   map[string]int
 }
 type Reading struct {
+	Confidence               int
+	Angle3D                  *float64 `json:",omitempty"`
+	Fault                    string   `json:",omitempty"`
 	Angle, Knee, Back, Elbow float64
 	Right                    bool
 	Valid                    bool
 }
 type Report struct {
+	Confidence        int
 	Skipped           []Attempt      `json:",omitempty"`
 	Parts             map[string]int `json:",omitempty"`
 	Completed         int            `json:",omitempty"`
@@ -203,6 +211,12 @@ func measure(f Frame, ratio float64, r Rule, i int) (sample, Reading) {
 	}
 	read.Angle = round(value)
 	read.Valid = value >= 0
+	if read.Valid {
+		observe(f, ratio, r, i, &read)
+	}
+	if read.Valid {
+		read.Fault = technique(f, ratio, r, i, read, post)
+	}
 	return sample{value, post, 0, read.Valid}, read
 }
 
@@ -239,7 +253,9 @@ type Session struct {
 	ratio, last, hold, prev float64
 	cycles                  [2]cycle
 	history                 [2]series
-	sum, n                  int
+	sum, frames, signal     int
+	mask                    int
+	held                    evidence
 	accum                   [5]float64
 	out                     Report
 }
@@ -273,8 +289,9 @@ func (s *Session) step(f Frame) error {
 	if f.T < 0 || f.T <= s.last || len(f.P) > 33 {
 		return errors.New("urutan frame tidak valid")
 	}
-	if s.last >= 0 && f.T-s.last > .75 {
-
+	dt := f.T - s.last
+	if s.last >= 0 && dt > .75 {
+		s.mask = 0
 		s.hold = -1
 	}
 	s.last = f.T
@@ -295,6 +312,47 @@ func (s *Session) step(f Frame) error {
 	if !l.valid || !b.valid {
 		p.sym = -1
 	}
+	mask := 0
+	if l.valid {
+		mask |= 1
+	}
+	if b.valid {
+		mask |= 2
+	}
+	if r.Mode == "hold" || r.Mode == "both" {
+		if mask&s.mask == 0 && s.mask != 0 {
+			s.hold = -1
+			if r.Mode == "both" && mask != 0 {
+				s.cycles[0].step(sample{}, f.T, Reading{}, r, "Tubuh", &out.Skipped, &s.history[0])
+			}
+			s.mask = 0
+		}
+		if s.mask == 0 || (r.Mode == "both" && !s.cycles[0].active && s.cycles[0].ext == 0) || (r.Mode == "hold" && s.hold < 0) {
+			s.mask = mask
+		} else {
+			s.mask &= mask
+		}
+		if mask == 3 {
+			read.Confidence = min(lr.Confidence, br.Confidence)
+			read.Angle3D = nil
+			if lr.Angle3D != nil && br.Angle3D != nil {
+				deg := round((*lr.Angle3D + *br.Angle3D) / 2)
+				read.Angle3D = &deg
+			}
+			if lr.Fault != "" {
+				read.Fault = lr.Fault
+			}
+			if br.Fault != "" && (lr.Fault == "" || b.post > l.post) {
+				read.Fault = br.Fault
+			}
+			if p.sym > 22 && r.Mode == "both" {
+				read.Fault = "Seimbangkan rentang gerak kiri dan kanan."
+			}
+		}
+	}
+	s.frames++
+	s.signal += read.Confidence
+	out.Confidence = int(math.Round(float64(s.signal) / float64(s.frames)))
 	if p.valid {
 		out.Visible++
 		if len(out.Reps) == 0 {
@@ -303,14 +361,14 @@ func (s *Session) step(f Frame) error {
 	} else {
 		out.Hint = "Posisikan tubuh agar sendi terlihat."
 	}
-	if r.Joint == "press" || r.Joint == "bridge" || r.Joint == "raise" || r.Joint == "ankle" {
+	if reflected(r) {
 		read.Angle = 180 - read.Angle
 	}
 	out.Readings = append(out.Readings, read)
 	switch r.Mode {
 	case "single", "arms":
-		add(s.cycles[0].step(l, f.T, lr.Back, r, "Kiri", &out.Skipped, &s.history[0]))
-		add(s.cycles[1].step(b, f.T, br.Back, r, "Kanan", &out.Skipped, &s.history[1]))
+		add(s.cycles[0].step(l, f.T, lr, r, "Kiri", &out.Skipped, &s.history[0]))
+		add(s.cycles[1].step(b, f.T, br, r, "Kanan", &out.Skipped, &s.history[1]))
 	case "hold":
 		if !p.valid || p.a < r.Ready || p.a > r.Bottom || p.post > 35 {
 			s.hold = -1
@@ -323,33 +381,45 @@ func (s *Session) step(f Frame) error {
 			out.Current = 0
 			s.prev = p.a
 			s.accum = [5]float64{}
-			s.n = 0
+			s.held = evidence{}
+			return nil
 		}
-		s.n++
-		s.accum[0] += quality(p.a-r.Ideal, 5, 25)
-		s.accum[1] += quality(p.post, 0, 32)
-		s.accum[2] += quality(p.a-s.prev, 2, 12)
-		if p.sym < 0 || s.accum[4] < 0 {
-			s.accum[4] = -1
-		} else {
-			s.accum[4] += quality(p.sym, 5, 20)
-		}
+		// Integrate actual time, splitting intervals at second boundaries.
+		stability := quality((p.a-s.prev)*.1/dt, 2, 12)
 		s.prev = p.a
-		if f.T-s.hold >= float64(out.Current+1)-.00001 {
-			out.Current++
-			for j := range s.accum {
-				s.accum[j] /= float64(s.n)
+		for left := f.T - dt; left < f.T-1e-9; {
+			end := s.hold + float64(out.Current+1)
+			part := min(f.T, end) - left
+			s.held.add(read, part)
+			s.accum[0] += part * quality(p.a-r.Ideal, 5, 25)
+			s.accum[1] += part * quality(p.post, 0, 32)
+			s.accum[2] += part * stability
+			if p.sym < 0 || s.accum[4] < 0 {
+				s.accum[4] = -1
+			} else {
+				s.accum[4] += part * quality(p.sym, 5, 20)
 			}
+			left += part
+			if left < end-1e-9 {
+				break
+			}
+			out.Current++
 			sw := 10
 			if s.accum[4] < 0 {
 				sw = 0
 			}
-			add(result(r, "Tahan", s.hold+float64(out.Current-1), f.T, f.T, p.a, s.accum[:], []int{45, 25, 20, 0, sw}))
-			s.n = 0
+			rep := result(r, "Tahan", end-1, end, end, p.a, s.accum[:], []int{45, 25, 20, 0, sw})
+			rep.Angle3D = read.Angle3D
+			s.held.apply(rep)
+			add(rep)
+			s.held = evidence{}
 			s.accum = [5]float64{}
 		}
 	default:
-		add(s.cycles[0].step(p, f.T, read.Back, r, "Tubuh", &out.Skipped, &s.history[0]))
+		add(s.cycles[0].step(p, f.T, read, r, "Tubuh", &out.Skipped, &s.history[0]))
+		if !s.cycles[0].active && p.a >= r.Ready {
+			s.mask = mask
+		}
 	}
 	return nil
 }

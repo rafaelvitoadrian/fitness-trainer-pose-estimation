@@ -213,6 +213,9 @@ private val night=darkColorScheme(primary=Lime,onPrimary=Ink,onSurface=Color(0xf
                             Note("Menuju titik balik "+r.n("Inbound").fmt()+" · Jeda "+r.n("Pause").fmt()+" · Kembali "+r.n("Return").fmt()+" dtk")
                         }
                         Text(r.s("Cue"))
+                        val target=if(w.hold) "" else (if(r.optBoolean("Personal")) " · Target pribadi " else " · Target awal ")+r.n("Target").degree()
+                        val depth=if(r.isNull("Angle3D")) " · 2D" else " · Estimasi 3D "+r.n("Angle3D").degree()
+                        Note("Sinyal pose "+r.i("Confidence")+"%"+target+depth)
                         Note("Lutut "+w.peak(r).n("Knee").degree()+" · Badan "+w.peak(r).n("Back").degree())
                         val parts=r.getJSONObject("Parts")
                         Note(parts.keys().asSequence().joinToString("   "){ it+" "+parts.s(it) })

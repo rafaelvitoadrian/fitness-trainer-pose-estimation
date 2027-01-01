@@ -1,4 +1,4 @@
-# Privasi Formlab 1.8.1
+# Privasi Formlab 1.9.0
 
 Dokumen kandidat untuk pengujian. Sebelum publikasi, operator harus menyediakan identitas pengelola, kontak dukungan, tanggal berlaku, URL publik dan kebijakan penyimpanan server yang sebenarnya.
 

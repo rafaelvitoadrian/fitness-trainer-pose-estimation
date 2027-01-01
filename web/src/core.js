@@ -56,7 +56,7 @@ function summary(s) {
     kg,
     sets,
     goal,
-    scoring: 2,
+    scoring: 3,
     count: a.Reps.length,
     unit: a.Unit,
     grade: a.Grade,
@@ -122,7 +122,7 @@ export async function initJournal() {
   await lock(async () => {
     for (const [id, row] of await list()) {
       const head = await unseal("history:" + id, row);
-      if (row.bytes && (head.deleted || head.scoring === 2)) continue;
+      if (row.bytes && (head.deleted || head.scoring === 3)) continue;
       const record = await unseal("sessions:" + id, await get("sessions", id));
       if (record) await write(id, record, summary(record));
     }
@@ -189,6 +189,10 @@ export function csv(report, frames) {
       "Skor",
       "Grade",
       "Saran",
+      "Sinyal pose (%)",
+      "Target",
+      "Pribadi",
+      "Estimasi 3D",
     ],
     ...report.Reps.map((r, i) => [
       i + 1,
@@ -204,6 +208,10 @@ export function csv(report, frames) {
       r.Score,
       r.Grade,
       r.Cue,
+      r.Confidence,
+      r.Target ?? "",
+      r.Target == null ? "" : r.Personal ? "Ya" : "Tidak",
+      r.Angle3D ?? "",
     ]),
   ];
   download(

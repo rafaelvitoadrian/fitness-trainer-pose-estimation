@@ -186,7 +186,7 @@ import kotlinx.coroutines.launch
 @Composable private fun Report(a:MainActivity,w:Workout) {
     Text(w.rule.s("Name")+"  ·  "+a.profile,fontWeight=FontWeight.Bold)
     Score(w)
-    Note(w.report.s("Visible")+" dari ${w.frames.size} sampel terdeteksi. "+
+    Note(w.report.s("Visible")+" dari ${w.frames.size} sampel terdeteksi. Sinyal pose ${w.report.i("Confidence")}%. "+
         if(w.hold) "Pertahankan posisi." else "Target tempo ${w.rule.s("Min")}–${w.rule.s("Max")} detik.")
     if(!w.hold) {
         Note(w.reps.groupingBy { it.qualityLabel() }.eachCount().entries.joinToString("  ·  ") { "${it.key} ${it.value}" })

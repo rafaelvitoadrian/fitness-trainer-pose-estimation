@@ -71,7 +71,7 @@ func TestCycles(t *testing.T) {
 					if kind == "gap" && j >= 3 {
 						stamp += 2
 					}
-					if x := c.step(sample{v, 0, 0, kind != "missing" || j != 3}, stamp, 0, r, "body", &[]Attempt{}, &series{}); x != nil {
+					if x := c.step(sample{v, 0, 0, kind != "missing" || j != 3}, stamp, Reading{}, r, "body", &[]Attempt{}, &series{}); x != nil {
 						count++
 						if x.Score < 0 || x.Score > 100 || x.Grade != Grade(x.Score) {
 							t.Fatal(x)
