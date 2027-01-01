@@ -160,7 +160,7 @@ class OfflineTest {
             val w=Workout(sample.data,Uri.fromFile(clip))
             val calibration=listOf(json("x" to 0,"y" to 0,"t" to 0),json("x" to 0.5,"y" to 0,"t" to 0))
             val points=kotlinx.coroutines.runBlocking { trackVideo(context,w,calibration,0.0) }
-            assertTrue("Tracked "+points.size,points.size in 11..13)
+            assertTrue("Tracked "+points.size+" "+points,points.size in 11..13)
             assertEquals(33.0/144,points.last().n("y")-points.first().n("y"),.035)
         } finally {clip.delete()}
         val mask=ByteArray(5+192*144)

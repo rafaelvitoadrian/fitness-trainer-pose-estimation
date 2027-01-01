@@ -37,13 +37,73 @@ private fun Image.grid(rotation:Int,marker:Boolean):ByteArray {
     }
 }
 
+// Oreo decoders can drop consecutive IDR frames. For an intra-only
+// interval we can request each sync frame by its exact extractor timestamp.
+// Do not use this shortcut on inter-coded video: it would repeat keyframes.
+private suspend fun trackIntra(
+    a:android.content.Context,w:Workout,marks:List<JSONObject>,start:Double,extractor:MediaExtractor
+):List<JSONObject>? {
+    val first=(start*1e6).roundToLong()
+    val times=mutableListOf<Long>()
+    var next=first
+    while(extractor.sampleTime>=0 && times.size<32) {
+        currentCoroutineContext().ensureActive()
+        val t=extractor.sampleTime
+        if(extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC==0) return null
+        if(t>=next-1000) {
+            if(t>next+100000 || t>=w.duration*1e6) break
+            times.add(t)
+            next=max(next+100000,t+30000)
+        }
+        if(!extractor.advance()) break
+    }
+    if(times.isEmpty()) return null
+    val reader=MediaMetadataRetriever()
+    val output=mutableListOf<JSONObject>()
+    val marker=marks.size==2
+    var ref=ByteArray(0)
+    try {
+        if(w.video!=null) reader.setDataSource(a,w.video)
+        else a.assets.openFd("sample.mp4").use { reader.setDataSource(it.fileDescriptor,it.startOffset,it.length) }
+        for(time in times) {
+            currentCoroutineContext().ensureActive()
+            if(output.size+marks.size>=34) break
+            val bitmap=reader.getFrameAtTime(time,MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: return null
+            val small=android.graphics.Bitmap.createScaledBitmap(bitmap,192,144,true)
+            val colors=IntArray(192*144)
+            small.getPixels(colors,0,192,0,0,192,144)
+            if(small!==bitmap) small.recycle()
+            bitmap.recycle()
+            val grid=ByteArray(colors.size){
+                val c=colors[it]
+                val r=(c shr 16) and 255
+                val g=(c shr 8) and 255
+                val b=c and 255
+                (if(!marker) (r+2*g+b)/4 else if(min(r,b)>max(110,g+55)) 1 else 0).toByte()
+            }
+            if(!marker && ref.isEmpty()) ref=grid
+            else if(!appendHit(marks,output,grid,ref,time)) break
+        }
+    } finally { reader.release() }
+    return output
+}
+
+private fun appendHit(marks:List<JSONObject>,result:MutableList<JSONObject>,grid:ByteArray,ref:ByteArray,time:Long):Boolean {
+    val seed=marks.last()
+    fun x(p:JSONObject)=(p.n("x")*192).toInt().toByte()
+    fun y(p:JSONObject)=(p.n("y")*144).toInt().toByte()
+    val last=result.lastOrNull() ?: seed
+    val mode=if(marks.size>2) 2 else if(result.isEmpty()) 0 else 1
+    val hit=Scorer.track(byteArrayOf(mode.toByte(),x(seed),y(seed),x(last),y(last))+ref+grid)
+    if(!hit.optBoolean("Found")) return false
+    result.add(json("x" to hit.n("X"),"y" to hit.n("Y"),"t" to time/1e6))
+    return true
+}
+
 internal suspend fun trackVideo(a:android.content.Context,w:Workout,marks:List<JSONObject>,start:Double):List<JSONObject> {
     val video=MediaExtractor()
     val result=mutableListOf<JSONObject>()
     val marker=marks.size==2
-    val seed=marks.last()
-    fun x(p:JSONObject)=(p.n("x")*192).toInt().toByte()
-    fun y(p:JSONObject)=(p.n("y")*144).toInt().toByte()
     try {
         if(w.video!=null) video.setDataSource(a,w.video,null)
         else a.assets.openFd("sample.mp4").use { video.setDataSource(it.fileDescriptor,it.startOffset,it.length) }
@@ -55,6 +115,10 @@ internal suspend fun trackVideo(a:android.content.Context,w:Workout,marks:List<J
         video.selectTrack(track)
         val first=(start*1e6).roundToLong()
         video.seekTo(first,MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        if(android.os.Build.VERSION.SDK_INT<=27) {
+            trackIntra(a,w,marks,start,video)?.let { return it }
+            video.seekTo(first,MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        }
         val codec=MediaCodec.createDecoderByType(checkNotNull(format.getString(MediaFormat.KEY_MIME)))
         try {
             codec.configure(format,null,null,0)
@@ -88,13 +152,7 @@ internal suspend fun trackVideo(a:android.content.Context,w:Workout,marks:List<J
                         if(time>next+100000 || time>=w.duration*1e6) break
                         val grid=checkNotNull(codec.getOutputImage(output)).use {it.grid(rotation,marker)}
                         if(!marker && ref.isEmpty()) ref=grid
-                        else {
-                            val last=result.lastOrNull() ?: seed
-                            val mode=if(!marker) 2 else if(result.isEmpty()) 0 else 1
-                            val hit=Scorer.track(byteArrayOf(mode.toByte(),x(seed),y(seed),x(last),y(last))+ref+grid)
-                            if(!hit.optBoolean("Found")) break
-                            result.add(json("x" to hit.n("X"),"y" to hit.n("Y"),"t" to time/1e6))
-                        }
+                        else if(!appendHit(marks,result,grid,ref,time)) break
                         next=max(next+100000,time+30000)
                     }
                     if(info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM!=0) break
