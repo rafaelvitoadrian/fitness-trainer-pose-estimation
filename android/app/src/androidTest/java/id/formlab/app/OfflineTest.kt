@@ -154,6 +154,21 @@ class OfflineTest {
     @Test fun nativeScoringAndLiveMatch() {
         val sample=Workout.sample(context)
         assertEquals(18,Scorer.rules.size)
+        val clip=File(context.cacheDir,"bar-test.mp4")
+        try {
+            device.context.assets.open("bar.mp4").use { input -> clip.outputStream().use { input.copyTo(it) } }
+            val w=Workout(sample.data,Uri.fromFile(clip))
+            val calibration=listOf(json("x" to 0,"y" to 0,"t" to 0),json("x" to 0.5,"y" to 0,"t" to 0))
+            val points=kotlinx.coroutines.runBlocking { trackVideo(context,w,calibration,0.0) }
+            assertTrue("Tracked "+points.size,points.size in 11..13)
+            assertEquals(33.0/144,points.last().n("y")-points.first().n("y"),.035)
+        } finally {clip.delete()}
+        val mask=ByteArray(5+192*144)
+        assertFalse(Scorer.track(mask).getBoolean("Found"))
+        for(y in 50..56) for(x in 20..26) mask[5+y*192+x]=1
+        val detected=Scorer.track(mask)
+        assertTrue(detected.getBoolean("Found"))
+        assertEquals(23.5/192,detected.n("X"),.00001)
         assertEquals(19,sample.reps.size)
         assertEquals(91,sample.report.i("Score"))
         val block=sample.report.getJSONArray("Sequence").getJSONObject(0)

@@ -177,6 +177,7 @@ private val night=darkColorScheme(primary=Lime,onPrimary=Ink,onSurface=Color(0xf
                 Text(listOf("Tandai ujung pertama acuan.","Tandai ujung kedua acuan.","Tandai posisi awal barbel.",
                     "Geser waktu maju, lalu tandai barbel.").getOrNull(a.marks.size) ?: trace.pathText())
                 if(trace.optBoolean("Valid")) Note("Lintasan 2D · ${trace.i("Points")}/32 titik. Geser waktu untuk menambah titik.")
+                BarTracker(a,w)
                 if(a.marks.isNotEmpty()) TextButton(onClick={a.marks=a.marks.dropLast(1)}){Text("Urungkan titik")}
             }
         }

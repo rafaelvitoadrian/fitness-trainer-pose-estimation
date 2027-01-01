@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -91,6 +92,30 @@ try {
     .getByRole("button", { name: "Jeda", exact: true })
     .first()
     .waitFor();
+  // Replace the sample only in this disposable offline browser context.
+  const videoBytes = await readFile(
+    new URL("../android/app/src/androidTest/assets/bar.mp4", import.meta.url),
+  );
+  await page.evaluate(async (bytes) => {
+    const id = (await caches.keys()).find((k) => k.startsWith("formlab-"));
+    await (
+      await caches.open(id)
+    ).put(
+      "/sample.mp4",
+      new Response(new Uint8Array(bytes), {
+        headers: { "Content-Type": "video/mp4" },
+      }),
+    );
+  }, Array.from(videoBytes));
+  await page.reload();
+  await click("Ukur kecepatan barbel");
+  await slider.press("Home");
+  await point(20, 25);
+  await point(120, 25);
+  await click("Lacak penanda magenta");
+  await page.getByText(/1[123]\/32 titik/).waitFor({ timeout: 10000 });
+  await click("Urungkan titik");
+  await page.getByText(/1[012]\/32 titik/).waitFor();
   assert.deepEqual(errors, []);
   console.log("Offline set report, same-side playback and CSV passed");
 } finally {

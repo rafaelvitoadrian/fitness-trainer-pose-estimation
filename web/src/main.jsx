@@ -1,3 +1,4 @@
+import { BarTracker } from "./BarTracker";
 import { SetAnalysis } from "./SetAnalysis";
 import { vault } from "./vault.js";
 import { cameraLimit } from "./coach";
@@ -1339,6 +1340,18 @@ function App({ rules }) {
                     menambah titik.
                   </p>
                 )}
+                <BarTracker
+                  src={src}
+                  marks={marks}
+                  t={t}
+                  duration={duration}
+                  pause={pause}
+                  onResult={(points) => {
+                    pause();
+                    mark(points);
+                    seek(points.at(-1).t);
+                  }}
+                />
                 {marks.length > 0 && (
                   <button
                     className="white"
