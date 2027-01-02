@@ -31,6 +31,12 @@ func main() {
 		}
 		return pose.Model(times)
 	}))
+	js.Global().Set("gerakBenchmark", js.FuncOf(func(_ js.Value, a []js.Value) any {
+		if len(a) != 1 {
+			return ""
+		}
+		return pose.BenchmarkJSON([]byte(a[0].String()))
+	}))
 	js.Global().Set("gerakReference", js.FuncOf(func(_ js.Value, a []js.Value) any {
 		if len(a) != 1 {
 			return "null"
@@ -63,13 +69,16 @@ func main() {
 	}))
 	var live *pose.Session
 	js.Global().Set("gerakStart", js.FuncOf(func(_ js.Value, a []js.Value) any {
-		if len(a) != 2 && len(a) != 4 {
+		if len(a) != 2 && len(a) != 4 && len(a) != 6 {
 			return false
 		}
 		var err error
 		live, err = pose.NewSession(pose.Request{Exercise: a[0].String(), Ratio: a[1].Float()})
-		if err == nil && len(a) == 4 {
+		if err == nil && len(a) >= 4 {
 			live.Configure(a[2].Bool(), a[3].Int())
+			if len(a) == 6 {
+				live.TrendOptions(a[4].Bool(), a[5].Bool())
+			}
 		}
 		return err == nil
 	}))

@@ -58,6 +58,7 @@ private fun Skeleton(points: JSONArray, mirror: Boolean, tint:Color) {
 
 @Composable
 internal fun CameraScreen(camera: CameraSession) {
+    var dismissed by remember(camera){mutableStateOf(0)}
     var show by remember { mutableStateOf(true) }
     LaunchedEffect(camera) { camera.start() }
     MaterialTheme(colorScheme=gym) {
@@ -79,7 +80,10 @@ internal fun CameraScreen(camera: CameraSession) {
                     Spacer(Modifier.height(8.dp))
                     if(stats.remaining>0){
                         Text("Istirahat · "+stats.remaining+" dtk",color=gym.primary,fontSize=20.sp,fontWeight=FontWeight.Bold)
-                    } else Text(stats.hint,Modifier.semantics { liveRegion=LiveRegionMode.Polite },color=tint)
+                    } else if(stats.trendSet>0 && dismissed==stats.trendSet) Text("Lanjutkan sesuai kemampuan.")
+                    else Text(stats.hint,Modifier.semantics { liveRegion=LiveRegionMode.Polite },color=tint)
+                    if(stats.remaining==0 && stats.trendSet>0 && dismissed!=stats.trendSet)
+                        TextButton(onClick={dismissed=stats.trendSet}){Text("Lewati saran")}
                     if(stats.remaining==0)Text("Sinyal pose · "+stats.visibility+"%",color=gym.onSurfaceVariant,fontSize=13.sp)
                     if(stats.detected.isNotEmpty())Text("Terdeteksi · "+stats.detected)
                     if(stats.metrics.isNotEmpty())Text(stats.metrics,fontSize=12.sp,color=gym.onSurfaceVariant)

@@ -34,12 +34,34 @@ internal class Voice(private val context:Context):AutoCloseable {
 }
 
 internal class Performance(private val context:Context) {
+    private var last=0L
+    private var intervals=0
+    private var active=0L
+    private val samples=JSONArray()
+    private fun battery()=context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf{it in 0..100}?.let{"$it%"} ?: "—"
+    private fun temperature():String{
+        val data=context.registerReceiver(null,android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+        val raw=data?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,Int.MIN_VALUE) ?: Int.MIN_VALUE
+        return if(raw==Int.MIN_VALUE)"—" else (raw/10.0).fmt()+" °C"
+    }
+    private val initial=battery()
+    private val heatStart=temperature()
+    fun pause(){last=0;start=0;n=0;latency=0.0}
+    fun report(requested:String,actual:String,width:Int,height:Long):String{
+        val mode=if(requested==actual)actual else "auto → $actual"
+        val summary=Scorer.benchmark(json("Latency" to samples,"Intervals" to intervals,"ActiveMS" to active))
+        val rt=Runtime.getRuntime()
+        return "$mode · Android ${Build.VERSION.RELEASE} · CPU · ${width}×$height · $summary · Heap JVM akhir ${(rt.totalMemory()-rt.freeMemory())/1048576} MiB · Baterai $initial → ${battery()} · Suhu baterai $heatStart → ${temperature()}"
+    }
     private var start=0L
     private var n=0
     private var latency=0.0
     private var label=""
     fun update(ms:Double):String {
         val now=SystemClock.elapsedRealtime()
+        samples.put(ms)
+        if(last>0){intervals++;active+=now-last}
+        last=now
         if(start==0L)start=now
         n++; latency+=ms
         if(now-start>=1200){

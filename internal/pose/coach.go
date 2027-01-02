@@ -7,6 +7,7 @@ import (
 
 // Feedback uses bundled voice IDs. Only Ready frames enter the counter and history.
 type Feedback struct {
+	TrendSet                     int `json:",omitempty"`
 	Ready                        bool
 	Visibility                   int
 	Level, Text, Voice, Detected string
@@ -16,6 +17,8 @@ type Advice struct {
 	Text, Voice string
 }
 type Coach struct {
+	planned, muted            bool
+	alerted                   int
 	ready                     bool
 	aspect, legRatio, torso   float64
 	since, last, cx, cy, span float64
@@ -32,6 +35,22 @@ type Coach struct {
 func (s *Session) Configure(check bool, goal int) {
 	s.tracker.goal = goal
 	s.coach = &Coach{aspect: s.ratio, ready: !check, since: -1, last: -1, goal: goal}
+}
+
+func (s *Session) TrendOptions(planned, muted bool) {
+	if s.coach != nil {
+		s.coach.planned = planned
+		s.coach.muted = muted
+	}
+}
+
+// One live reminder per set, regardless of side. Keep reviewing both sides.
+func (c *Coach) reminder(rep Rep) bool {
+	if c.muted || rep.Set <= c.alerted || rep.Confidence < 80 || (!rep.Decline && (!rep.Slowdown || c.planned)) {
+		return false
+	}
+	c.alerted = rep.Set
+	return true
 }
 
 func point(f Frame, i int) Point {
@@ -169,9 +188,15 @@ func (c *Coach) guide(s *Session, f Frame, delta Report, fb Feedback) Feedback {
 		if hold && c.goal > 0 && delta.Current >= c.goal {
 			break
 		}
-		if rep.Decline || rep.Slowdown || rep.Kind == "assisted" {
+		trend := len(delta.Readings) > 0 && delta.Readings[0].Valid && delta.Readings[0].Confidence >= 80 && c.reminder(rep)
+		if trend || rep.Kind == "assisted" {
 			c.lastCue = cue("warn", rep.Cue, "steady")
 			c.cueUntil = f.T + 2
+			if trend {
+				c.lastCue.TrendSet = rep.Set
+				c.lastCue.Text = rep.Cue + " Pertimbangkan jeda."
+				c.cueUntil = f.T + 5
+			}
 			if !hold && c.goal > 0 && len(reps)/c.goal > c.lastSet {
 				c.lastSet = len(reps) / c.goal
 				c.lastCue.Level = "set"
@@ -192,6 +217,16 @@ func (c *Coach) guide(s *Session, f Frame, delta Report, fb Feedback) Feedback {
 			a := advice(s.rule, reps[end-c.goal:end], c.lastSet)
 			c.lastCue = cue("set", "Set selesai. "+a.Text, a.Voice)
 			c.cueUntil = f.T + 3
+		}
+	}
+	if c.lastCue.TrendSet != 0 {
+		if len(delta.Readings) == 0 || !delta.Readings[0].Valid || delta.Readings[0].Confidence < 80 {
+			c.cueUntil = 0
+		}
+		if c.cueUntil > f.T {
+			once := c.lastCue
+			once.Voice = ""
+			return once
 		}
 	}
 	if c.cueUntil > f.T && c.lastCue.Level == "set" {
@@ -428,9 +463,10 @@ func Model(times []float64) string {
 // Configuration is local to the camera. Keep it out of the journal schema.
 type Input struct {
 	Request
-	Goal      int  `json:"goal"`
-	Calibrate bool `json:"calibrate"`
-	Coach     bool `json:"coach"`
+	Planned, MuteTrend bool
+	Goal               int  `json:"goal"`
+	Calibrate          bool `json:"calibrate"`
+	Coach              bool `json:"coach"`
 }
 
 func (i Input) Analyze() (Report, error) {

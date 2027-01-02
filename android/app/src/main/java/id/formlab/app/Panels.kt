@@ -155,6 +155,8 @@ import kotlinx.coroutines.launch
         }
         option("calibrate","Kalibrasi seluruh tubuh",a.calibrate){a.calibrate=it}
         option("voice","Suara bahasa Indonesia",a.voice){a.voice=it}
+        option("planned","Tempo pelan terencana",a.planned){a.planned=it}
+        option("trends","Saran jeda saat teknik turun",a.trends){a.trends=it}
         option("stats","Tampilkan performa",a.stats){a.stats=it}
         Choices(listOf("Kamera depan","Belakang"),if(a.front) 0 else 1){a.front=it==0}
         Note((if(rule.s("Mode")=="arms") "Tiap lengan dihitung sendiri. " else "")+"Sesi berhenti saat target tercapai atau setelah "+cameraLimit(a.sets.toIntOrNull()?:1,a.goal.toIntOrNull()?:1,rule.s("Mode")=="hold",a.restSeconds)/60+" menit termasuk jeda.")
@@ -313,6 +315,16 @@ import kotlinx.coroutines.launch
     HorizontalDivider()
     option("Mode gelap",a.dark){a.dark=it;a.prefs.edit().putBoolean("dark",it).apply()}
     RangeManager(a)
+    var reports by remember{mutableStateOf(JSONObject(a.prefs.getString("bench","{}")!!))}
+    var showReports by remember{mutableStateOf(false)}
+    if(reports.length()>0){
+        Action(if(showReports)"Tutup performa" else "Performa kamera"){showReports=!showReports}
+        if(showReports){
+            Note("Sesi terakhir tiap mode di perangkat ini. Tanda — berarti data tidak tersedia.")
+            for(key in reports.keys())Text(reports.s(key))
+            TextButton(onClick={a.prefs.edit().remove("bench").apply();reports=JSONObject()}){Text("Hapus ringkasan performa")}
+        }
+    }
     Title("Cadangan terenkripsi")
     Note("Pindahkan sesi, program dan ukuran tubuh ke Android atau web. Tanpa video dan kunci server. Maksimal 16 MiB per cadangan.")
     OutlinedTextField(pass,{pass=it.take(128)},Modifier.fillMaxWidth(),singleLine=true,
@@ -336,7 +348,7 @@ import kotlinx.coroutines.launch
     if(details) {
         Note("Untuk menghapus sesi tersinkron, hapus saat terhubung dan tunggu sinkronisasi selesai. Penanda penghapusan tetap di server. Minta pengelola server membersihkan cadangan.")
         TextButton(onClick={
-            runCatching { a.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/blob/v1.15.0/release/Privacy.md"))) }
+            runCatching { a.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/blob/v1.16.0/release/Privacy.md"))) }
                 .onFailure { a.toast("Buka kebijakan di peramban saat terhubung.") }
         }) { Text("Kebijakan privasi di GitHub") }
         Note("Gambar dan video diproses di perangkat. MediaPipe dapat mengirim metrik penggunaan dan performa ke Google untuk mengukur dan meningkatkan layanan. Google tidak menerima gambar atau video melalui MediaPipe. Anda dapat membatalkan dan tetap memakai fitur tanpa analisis kamera atau video. Kebijakan Google tersedia di policies.google.com/privacy.")

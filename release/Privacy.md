@@ -1,8 +1,10 @@
-# Privasi Formlab 1.15.0
+# Privasi Formlab 1.16.0
 
 Dokumen kandidat untuk pengujian. Sebelum publikasi, operator harus menyediakan identitas pengelola, kontak dukungan, tanggal berlaku, URL publik dan kebijakan penyimpanan server yang sebenarnya.
 
 ## Data pada perangkat
+
+Jika tampilan performa diaktifkan, ringkasan kamera terbaru per mode disimpan terenkripsi di perangkat. Ringkasan mencakup versi sistem atau browser, model, backend, resolusi, kecepatan, latensi, memori dan jika tersedia baterai serta suhu baterai. Hapus lewat Profil. Ringkasan ini tidak memuat video dan tidak disinkronkan.
 
 Acuan pribadi bersifat opsional. Sudut dan rasio panjang segmen disimpan terenkripsi di perangkat. Panjang mentah hanya digunakan untuk menghitung rasio. Acuan tidak disertakan dalam sinkronisasi atau cadangan. Nonaktifkan untuk menghentikan perbandingan atau pilih Profil → Kelola acuan pribadi → Hapus acuan untuk menghapusnya.
 

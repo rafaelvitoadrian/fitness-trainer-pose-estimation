@@ -1,10 +1,10 @@
-# Uji HP dan validasi teknik Formlab 1.15.0
+# Uji HP dan validasi teknik Formlab 1.16.0
 
-Unduh [alat uji offline](https://raw.githubusercontent.com/rafaelvitoadrian/fitness-trainer-pose-estimation/v1.15.0/release/play/field.html) sebagai berkas HTML. Buka file dengan Chrome di laptop atau HP kedua. Simpan hasil sebelum menutup halaman. Jika browser menghalangi pembukaan berkas lokal, jalankan `python3 -m http.server 8765 --bind 127.0.0.1 --directory release/play` dari root proyek, lalu buka http://127.0.0.1:8765/field.html di komputer yang sama. Alat ini menyimpan data sementara dalam memori. Hasil JSON tidak berisi video.
+Unduh [alat uji offline](https://raw.githubusercontent.com/rafaelvitoadrian/fitness-trainer-pose-estimation/v1.16.0/release/play/field.html) sebagai berkas HTML. Buka file dengan Chrome di laptop atau HP kedua. Simpan hasil sebelum menutup halaman. Jika browser menghalangi pembukaan berkas lokal, jalankan `python3 -m http.server 8765 --bind 127.0.0.1 --directory release/play` dari root proyek, lalu buka http://127.0.0.1:8765/field.html di komputer yang sama. Alat ini menyimpan data sementara dalam memori. Hasil JSON tidak berisi video.
 
 ## Uji langsung dengan HP
 
-1. Cadangkan riwayat di Profil. Untuk Android 9 ke atas unduh [APK utama](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.15.0/Formlab-1.15.0-release.apk). Untuk Android 8.0 atau 8.1 gunakan [APK Android 8](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.15.0/Formlab-1.15.0-Android8.apk). Jangan memasang AAB secara langsung.
+1. Cadangkan riwayat di Profil. Untuk Android 9 ke atas unduh [APK utama](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.16.0/Formlab-1.16.0-release.apk). Untuk Android 8.0 atau 8.1 gunakan [APK Android 8](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.16.0/Formlab-1.16.0-Android8.apk). Jangan memasang AAB secara langsung.
 2. Buka APK, izinkan instalasi dari sumber tersebut hanya bila diperlukan, lalu matikan kembali izin itu. Jangan menghapus instalasi lama bila muncul masalah tanda tangan. Aplikasi yang ditandatangani ulang oleh Play dapat memerlukan HP terpisah.
 3. Aktifkan mode pesawat, matikan Wi-Fi, lalu buka aplikasi. Contoh seharusnya menunjukkan 19 rep dan 91 (A). Buka Profil → Privasi dan data.
 4. Pilih Mulai kamera → Bicep Curl → Lite. Aktifkan Tampilkan performa. Pilih Mulai latihan lalu Batal dan pastikan kamera belum berjalan. Hanya jika setuju, ulangi dan pilih Setuju dan lanjut. Uji penolakan izin kamera dan pemulihannya melalui Pengaturan → Aplikasi → Formlab → Izin.

@@ -60,12 +60,15 @@ try {
   if (offline) {
     await p.getByLabel("Suara bahasa Indonesia").check();
     await p.getByLabel("Tampilkan performa").check();
+    await p.getByLabel("Tempo pelan terencana").check();
+    await p.getByLabel("Saran jeda saat teknik turun").uncheck();
   }
   await p.waitForTimeout(220);
   await p.screenshot({ path: "/tmp/formlab-" + variant + ".png" });
   await click("Mulai latihan");
   await click("Setuju dan lanjut");
   await p.locator(".live").waitFor({ timeout: 30000 });
+  if (process.env.BENCH === "1") await p.waitForTimeout(15000);
   await p.waitForFunction(
     () => /[1-9] \/ 10 rep/.test(document.querySelector(".live")?.textContent),
     null,
@@ -80,6 +83,18 @@ try {
   await click("Selesai");
   await p.getByText("Video lokal", { exact: true }).waitFor();
   await p.locator(".coach-tips").waitFor({ timeout: 10000 });
+  if (offline) {
+    await click("Profil");
+    await p.getByText("Performa kamera", { exact: true }).click();
+    const bench = await p
+      .locator("dialog")
+      .getByText(/CPU WASM/)
+      .innerText();
+    assert.match(bench, /p95/);
+    console.log("Benchmark", bench);
+    await click("Hapus ringkasan performa");
+    await click("Tutup");
+  }
   await click("Riwayat");
   const row = p.locator(".item").first();
   await row.waitFor();

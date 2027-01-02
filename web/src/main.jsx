@@ -164,6 +164,7 @@ function App({ rules }) {
   const sync = useRef(),
     voice = useRef();
   const rest = useRef(null);
+  const [skippedTrend, skipTrend] = useState(0);
   const [restSeconds, setRest] = useState(() =>
     Number(localStorage.getItem("rest-seconds") ?? 15),
   );
@@ -174,6 +175,8 @@ function App({ rules }) {
   const [settings, setSettings] = useState(() => ({
     calibrate: localStorage.getItem("coach-calibrate") !== "false",
     voice: localStorage.getItem("coach-voice") === "true",
+    planned: localStorage.getItem("coach-planned") === "true",
+    trends: localStorage.getItem("coach-trends") !== "false",
     stats: localStorage.getItem("coach-stats") === "true",
   }));
   useEffect(() => {
@@ -556,6 +559,7 @@ function App({ rules }) {
         sets,
       };
       reset(base);
+      skipTrend(0);
       setLive(true);
       progress(null);
       const frames = [],
@@ -563,7 +567,16 @@ function App({ rules }) {
         chunks = [],
         readings = [],
         results = [];
-      if (!window.gerakStart(draft, base.ratio, settings.calibrate, goal))
+      if (
+        !window.gerakStart(
+          draft,
+          base.ratio,
+          settings.calibrate,
+          goal,
+          settings.planned,
+          !settings.trends,
+        )
+      )
         throw Error("Format video tidak didukung");
       let recorder;
       try {
@@ -579,6 +592,18 @@ function App({ rules }) {
       rec.current = () => {
         setLive(false);
         if (v) v.srcObject = null;
+        if (measurePerf && frames.length) {
+          const reports = JSON.parse(vault.getItem("formlab-bench") || "{}");
+          reports[variant] = measurePerf.summary(
+            variant,
+            chosen,
+            v.videoWidth || base.width,
+            Math.round(base.width / base.ratio),
+          );
+          vault
+            .setItem("formlab-bench", JSON.stringify(reports))
+            .catch(() => toastMsg("Ringkasan performa tidak tersimpan."));
+        }
         const final = { ...base, frames, duration: frames.at(-1)?.t || 0 };
         const finish = (blob) => {
           if (ready) {
@@ -611,7 +636,9 @@ function App({ rules }) {
           const frame = remaining
             ? { t: Math.round(n * 1000) / 1000, p: [] }
             : scan(v, n);
-          const perf = measurePerf?.(performance.now() - before);
+          const perf = measurePerf?.(
+            remaining ? null : performance.now() - before,
+          );
           const r = JSON.parse(window.gerakPush(JSON.stringify(frame)));
           ready = r.Coach.Ready;
           frames.push(ready ? frame : { t: frame.t, p: [] });
@@ -1078,7 +1105,18 @@ function App({ rules }) {
                       </div>
                     ) : (
                       <div role="status">
-                        {report.Coach?.Text || report.Hint}
+                        {report.Coach?.TrendSet &&
+                        skippedTrend === report.Coach.TrendSet
+                          ? "Lanjutkan sesuai kemampuan."
+                          : report.Coach?.Text || report.Hint}
+                        {!!report.Coach?.TrendSet &&
+                          skippedTrend !== report.Coach.TrendSet && (
+                            <button
+                              onClick={() => skipTrend(report.Coach.TrendSet)}
+                            >
+                              Lewati saran
+                            </button>
+                          )}
                       </div>
                     )}
                     {!session.remaining && report.Coach && (
@@ -1626,6 +1664,8 @@ function App({ rules }) {
                 {Object.entries({
                   calibrate: "Kalibrasi seluruh tubuh",
                   voice: "Suara bahasa Indonesia",
+                  planned: "Tempo pelan terencana",
+                  trends: "Saran jeda saat teknik turun",
                   stats: "Tampilkan performa",
                 }).map(([key, label]) => (
                   <label key={key}>

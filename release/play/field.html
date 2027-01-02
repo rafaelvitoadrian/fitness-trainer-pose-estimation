@@ -169,7 +169,7 @@
           fill="#162217"
           d="M8 30 17 12H36L33 18H21L15 30ZM20 30L24.5 21H32L27.5 30Z"
         /></svg
-      >Formlab <small>Uji lapangan · 1.15.0</small>
+      >Formlab <small>Uji lapangan · 1.16.0</small>
     </header>
     <nav aria-label="Mode">
       <button id="tabPhone" aria-pressed="true">Uji HP</button
@@ -217,6 +217,7 @@
                 <option>Lite</option>
                 <option>Full</option>
                 <option>Heavy</option>
+                <option>Auto</option>
               </select></label
             >
             <label>Latihan<select class="ex" name="exercise"></select></label>
@@ -251,20 +252,28 @@
                 placeholder="Jika tersedia"
             /></label>
             <label
-              >Latensi (ms)<input
+              >Latensi median (ms)<input
                 type="number"
                 min="0"
                 step="any"
                 name="latency"
                 placeholder="Jika tersedia"
             /></label>
+            <label>Kelas perangkat<select name="tier">
+              <option>Belum ditentukan</option><option>Bawah</option>
+              <option>Menengah</option><option>Atas</option></select></label>
+            <label>Model aktif saat Auto<input name="actual" maxlength="24" /></label>
+            <label>Backend inferensi<input name="backend" maxlength="48" /></label>
+            <label>Ukuran input (px)<input name="resolution" placeholder="1280×720" maxlength="20" /></label>
+            <label>Latensi p95 (ms)<input type="number" min="0" step="any" name="p95" /></label>
+            <label>Heap akhir (MiB)<input type="number" min="0" step="any" name="heap" /></label>
+            <label>Perubahan median (%)<input type="number" step="any" name="delta" /></label>
             <label
               >Baterai awal (%)<input
                 type="number"
                 min="0"
                 max="100"
                 name="startBattery"
-                required
             /></label>
             <label
               >Baterai akhir (%)<input
@@ -272,7 +281,6 @@
                 min="0"
                 max="100"
                 name="endBattery"
-                required
             /></label>
             <label
               >Suhu baterai awal (°C)<input
@@ -499,7 +507,7 @@
             ? "Full"
             : data.model === "Full"
               ? "Heavy"
-              : "Lite";
+              : data.model === "Heavy" ? "Auto" : "Lite";
         show("phone");
         $("caption").scrollIntoView();
       };
@@ -614,7 +622,7 @@
           body =
             mode === "coach"
               ? results.coach
-              : { version: "1.15.0", tests: results.phone };
+              : { version: "1.16.0", tests: results.phone };
         a.href = URL.createObjectURL(
           new Blob([JSON.stringify(body, null, 2)], {
             type: "application/json",

@@ -66,7 +66,7 @@ internal object DeviceVault {
 // Store under separate names so a legacy display name or bearer token can
 // never be confused with ciphertext. Migrate all personal fields in one edit.
 internal class PrivateSettings(private val raw:SharedPreferences): SharedPreferences by raw {
-    private val fields=setOf("key","name","server",rangeKey,bodyKey,planKey,linkKey)
+    private val fields=setOf("key","name","server","bench",rangeKey,bodyKey,planKey,linkKey)
     private fun path(k:String)=if(k in fields)"private.$k" else k
     init {
         val old=fields.filter { raw.contains(it) }

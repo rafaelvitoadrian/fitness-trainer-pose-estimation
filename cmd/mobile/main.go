@@ -33,6 +33,7 @@ func dispatch(op int, handle uintptr, data []byte) any {
 			if err == nil {
 				if q.Coach {
 					live.Configure(q.Calibrate, q.Goal)
+					live.TrendOptions(q.Planned, q.MuteTrend)
 				}
 				return uintptr(cgo.NewHandle(live))
 			}
@@ -46,6 +47,8 @@ func dispatch(op int, handle uintptr, data []byte) any {
 		if err == nil {
 			return delta
 		}
+	case 10:
+		return pose.BenchmarkJSON(data)
 	case 9:
 		return pose.ReferenceJSON(data)
 	case 8:

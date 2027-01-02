@@ -1,6 +1,6 @@
-# Formlab 1.15.0 · Materi Google Play Indonesia
+# Formlab 1.16.0 · Materi Google Play Indonesia
 
-**Status** Draf untuk pemeriksaan penerbit. Belum dikirim ke Play Console. Paket Android utama id.formlab.mobile, kode 34, min API 28 dan target API 36. APK Android 8 kode 33 hanya untuk distribusi terpisah.
+**Status** Draf untuk pemeriksaan penerbit. Belum dikirim ke Play Console. Paket Android utama id.formlab.mobile, kode 36, min API 28 dan target API 36. APK Android 8 kode 35 hanya untuk distribusi terpisah.
 
 ## Listing
 
@@ -28,6 +28,10 @@ Hasil kamera dipengaruhi posisi tubuh, pencahayaan, dan bagian tubuh yang tertut
 - Gunakan tangkapan Android dari pengujian APK bertanda tangan untuk tag ini. Pilih layar tanpa wajah pribadi, kunci, informasi pengguna atau dialog sistem. Urutan yang disarankan ialah studio, laporan, program dan panduan. Verifikasi izin distribusi semua konten sebelum unggah.
 - Konfirmasi kontak dukungan, identitas penerbit, operator server, kebijakan retensi dan URL privasi publik. Tinjau hak model, suara, video dan ilustrasi serta persyaratan Play yang berlaku sebelum publikasi.
 
+## Catatan pembaruan
+
+Sesuaikan saran jeda untuk tempo pelan terencana, lewati saran saat latihan dan bandingkan performa kamera tiap model secara lokal.
+
 ## Matriks Data safety
 
 Cocokkan jawaban akhir dengan [kebijakan privasi](../Privacy.md), manifest AAB gabungan, konfigurasi operator dan pengungkapan SDK. Bedakan pemrosesan setempat, pengiriman keluar perangkat dan pembagian kepada pihak lain. Jangan mengisi semua jawaban dengan “tidak” hanya karena analisis bekerja offline.
@@ -46,7 +50,7 @@ Izin utama CAMERA untuk analisis langsung dan INTERNET untuk jaringan opsional s
 
 ## Jalur internal
 
-1. Cocokkan aplikasi, kode 34, sertifikat unggah dan Play App Signing. Periksa hak distribusi dan pemilik akun. Simpan SHA-256 AAB untuk audit.
+1. Cocokkan aplikasi, kode 36, sertifikat unggah dan Play App Signing. Periksa hak distribusi dan pemilik akun. Simpan SHA-256 AAB untuk audit.
 2. Unggah AAB ke pengujian internal, tinjau peringatan SDK, ABI, library native, model dan kompatibilitas 16 KiB. Batasi akses pada penguji berizin. Jangan mempromosikan ke produksi.
 3. Uji instalasi baru dari tautan Play dan pembaruan dari build Play terdahulu dengan sertifikat yang sesuai. Verifikasi riwayat sebelum dan sesudah pembaruan. Pisahkan pengujian instalasi APK langsung.
 4. Jalankan [checklist](../Checklist.md) dalam mode pesawat. Periksa pembatalan izin dan persetujuan, kamera, ekspor, tiga model, serta acuan lokal setelah proses aplikasi dimulai ulang.

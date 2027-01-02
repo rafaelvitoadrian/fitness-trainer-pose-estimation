@@ -33,7 +33,7 @@ internal data class LiveStats(
     val detected:String="",
     val remaining:Int=0,
     val resumed:Boolean=false,
-    val metrics:String="",val visibility:Int=0
+    val trendSet:Int=0,val metrics:String="",val visibility:Int=0
 )
 
 internal fun cameraLimit(sets:Int,goal:Int,hold:Boolean,rest:Int):Int {
@@ -208,7 +208,8 @@ internal class CameraSession(
         }
         val frame = JSONObject().put("type","frame").put("id",config.getString("id"))
             .put("width",width).put("height",height).put("t",ms/1000.0).put("p",points)
-        val update=workout.push(frame).copy(metrics=meter?.update(latency) ?: "")
+        if(resting) meter?.pause()
+        val update=workout.push(frame).copy(metrics=if(resting) "" else meter?.update(latency) ?: "")
         main.execute {
             if (!stopping) {
                 stats=update
@@ -240,6 +241,10 @@ internal class CameraSession(
         handler.removeCallbacksAndMessages(null)
         provider?.unbindAll()
         if(!worker.isShutdown) worker.execute {
+            meter?.let {
+                val data=workout.session
+                if(data.n("ratio")>0 && failure==null) data.put("benchmark",it.report(config.s("model"),data.s("model"),data.i("width"),Math.round(data.i("width")/data.n("ratio"))))
+            }
             main.execute { if(!host.isDestroyed) end(video,failure) }
         }
     }

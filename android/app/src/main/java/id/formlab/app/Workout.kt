@@ -34,6 +34,7 @@ internal object Scorer {
     val rules by lazy { JSONArray(call(0)).rows() }
     fun rule(id:String)=rules.first { it.s("ID")==id }
     fun track(input:ByteArray)=JSONObject(dispatch(8,0L,input).decodeToString())
+    fun benchmark(input:JSONObject)=org.json.JSONTokener(call(10,input)).nextValue().toString()
     fun reference(input:JSONObject)=JSONObject(call(9,input))
     fun path(input:JSONObject)=JSONObject(call(7,input))
     fun training(input:JSONObject)=JSONObject(call(6,input))
@@ -93,7 +94,7 @@ internal class LiveWorkout(private val config:JSONObject): AutoCloseable {
             if(reading.optBoolean("Valid")) reading.n("Angle").degree() else "—",
             fb.s("Text"), frame.getJSONArray("p"),fb.s("Level"),fb.s("Voice"),
             fb.s("Detected").takeIf{it.isNotEmpty()}?.let { Scorer.rule(it).s("Name") } ?: "",
-            visibility=if(ready) reading.i("Confidence") else fb.i("Visibility"),remaining=if(pause)ceil(end-now).toInt().coerceAtLeast(1) else 0,resumed=resumed)
+            trendSet=fb.i("TrendSet"),visibility=if(ready) reading.i("Confidence") else fb.i("Visibility"),remaining=if(pause)ceil(end-now).toInt().coerceAtLeast(1) else 0,resumed=resumed)
     }
     val done get() = completed>=config.i("sets")
     override fun close() { if(handle!=0L) { Scorer.close(handle); handle=0 } }

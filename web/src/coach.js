@@ -57,7 +57,23 @@ export function meter() {
     .getBattery?.()
     .then((b) => (battery = b))
     .catch(() => {});
-  return (ms) => {
+  const samples = { Latency: [], ActiveMS: 0, Intervals: 0 };
+  let prev, initial;
+  function measure(ms) {
+    if (ms === null) {
+      prev = undefined;
+      start = performance.now();
+      latency = n = 0;
+      return "";
+    }
+    const now = performance.now();
+    if (prev != null) {
+      samples.ActiveMS += now - prev;
+      samples.Intervals++;
+    }
+    prev = now;
+    if (battery && initial == null) initial = Math.round(battery.level * 100);
+    samples.Latency.push(ms);
     n++;
     latency += ms;
     const elapsed = performance.now() - start;
@@ -80,7 +96,28 @@ export function meter() {
       n = 0;
     }
     return summary;
+  }
+  measure.summary = (requested, actual, w, h) => {
+    const heap = performance.memory?.usedJSHeapSize;
+    const bat =
+      initial == null
+        ? "—"
+        : initial + "% → " + Math.round(battery.level * 100) + "%";
+    const browser =
+      navigator.userAgent.match(/(?:Chrome|Firefox|Version)\/[0-9.]+/)?.[0] ||
+      "Web";
+    return [
+      requested === actual ? actual : "auto → " + actual,
+      browser,
+      "CPU WASM",
+      w + "×" + h,
+      window.gerakBenchmark(JSON.stringify(samples)),
+      "Heap JS akhir " + (heap ? Math.round(heap / 1048576) + " MiB" : "—"),
+      "Baterai " + bat,
+      "Suhu —",
+    ].join(" · ");
   };
+  return measure;
 }
 
 export function cameraLimit(sets, goal, hold, rest) {

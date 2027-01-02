@@ -359,6 +359,7 @@ class OfflineTest {
             activity.onActivity { it.active!!.stop() }
             until("Session saved") { a -> a.active==null && a.workout?.sample==false &&
                 a.history.any {it.s("id")==a.workout?.data?.s("id")} }
+            activity.onActivity { val result=JSONObject(it.prefs.getString("bench","{}")!!).getString("auto"); assertTrue(result.contains("p95") && result.contains("CPU")) }
             activity.onActivity { it.tab=3 }
             screenshot("history")
         }

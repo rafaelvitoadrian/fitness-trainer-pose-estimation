@@ -53,6 +53,7 @@ export async function unseal(name, row) {
   );
 }
 const names = [
+  "formlab-bench",
   "formlab-range-v1",
   "formlab-body-v1",
   "formlab-sync-v1",

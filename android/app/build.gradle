@@ -17,8 +17,8 @@ android {
         minSdk (oreo ? 26 : 28)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         targetSdk 36
-        versionCode (oreo ? 33 : 34)
-        versionName '1.15.0'
+        versionCode (oreo ? 35 : 36)
+        versionName '1.16.0'
     }
     buildTypes { debug { applicationIdSuffix '.debug' } }
     sourceSets.main.assets.srcDirs = ['build/generated/offline']

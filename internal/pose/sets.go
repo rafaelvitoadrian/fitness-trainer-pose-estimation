@@ -1,6 +1,7 @@
 package pose
 
 import (
+	"fmt"
 	"math"
 	"sort"
 )
@@ -28,8 +29,8 @@ type Change struct {
 }
 
 type observation struct {
-	score      int
-	arc, speed float64
+	score, form int
+	arc, speed  float64
 }
 type trend struct {
 	first, last [3]observation
@@ -65,7 +66,20 @@ func (t *trend) record(rep *Rep) bool {
 		return false
 	}
 	t.end = rep.End
-	v := observation{rep.Score, rep.Arc, rep.Speed}
+	// Do not treat deliberate slowing (Tempo, Konsistensi) as loss of form.
+	form, n := 0, 0
+	for _, key := range []string{"Postur", "Stabilitas", "Simetri"} {
+		if score, ok := rep.Parts[key]; ok {
+			form += score
+			n++
+		}
+	}
+	if n > 0 {
+		form = int(math.Round(float64(form) / float64(n)))
+	} else {
+		form = rep.Score
+	}
+	v := observation{rep.Score, form, rep.Arc, rep.Speed}
 	if t.n < 3 {
 		t.first[t.n] = v
 	}
@@ -74,9 +88,9 @@ func (t *trend) record(rep *Rep) bool {
 	if t.n < 6 {
 		return false
 	}
-	base := t.first[0].score + t.first[1].score + t.first[2].score
+	base := t.first[0].form + t.first[1].form + t.first[2].form
 	for _, recent := range t.last {
-		if base-3*recent.score < 36 {
+		if base-3*recent.form < 36 {
 			return false
 		}
 	}
@@ -105,10 +119,10 @@ func (s *setTracker) add(rep *Rep, hold bool) {
 	series := &s.sides[i]
 	rep.Decline = series.record(rep)
 	if rep.Decline {
-		rep.Cue = "Skor teknik turun tiga kali berturut-turut. Jeda dan periksa posisi."
+		rep.Cue = "Tiga nilai teknik terakhir turun minimal 12 poin dari acuan awal. Periksa posisi."
 	} else if d := series.change(); d != nil && !hold && d.Speed <= -20 && d.Arc <= -10 && rep.Kind != "assisted" {
 		rep.Slowdown = true
-		rep.Cue = "Gerak melambat dan rentang memendek. Jeda sebelum melanjutkan."
+		rep.Cue = fmt.Sprintf("Laju turun %.0f%% dan rentang berkurang %.0f° dibanding awal set.", -d.Speed, -d.Arc)
 	}
 }
 func median(values []float64) float64 {

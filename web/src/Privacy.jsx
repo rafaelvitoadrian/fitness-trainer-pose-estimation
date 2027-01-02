@@ -1,9 +1,36 @@
+import { vault } from "./vault.js";
 import { RangeManager } from "./Reference";
 import React, { useRef, useState } from "react";
 import { backup, restore } from "./backup";
 import { download } from "./core";
 import { settings } from "./sync";
 
+function Benchmarks() {
+  const [rows, update] = useState(() =>
+    JSON.parse(vault.getItem("formlab-bench") || "{}"),
+  );
+  if (!Object.keys(rows).length) return null;
+  return (
+    <details>
+      <summary>Performa kamera</summary>
+      <p>
+        Sesi terakhir tiap mode di perangkat ini. Tanda — berarti data tidak
+        tersedia.
+      </p>
+      {Object.entries(rows).map(([key, value]) => (
+        <p key={key}>{value}</p>
+      ))}
+      <button
+        onClick={async () => {
+          await vault.removeItem("formlab-bench");
+          update({});
+        }}
+      >
+        Hapus ringkasan performa
+      </button>
+    </details>
+  );
+}
 const root = document.documentElement;
 root.dataset.theme = localStorage.getItem("theme") || "light";
 const diagnostics = () => localStorage.getItem("diagnostics") === "yes";
@@ -47,6 +74,7 @@ export function Privacy() {
   }
   return (
     <section className="privacy">
+      <Benchmarks />
       <RangeManager rules={JSON.parse(window.gerakRules)} />
       <label>
         Mode gelap
@@ -152,7 +180,7 @@ export function Privacy() {
           pengelola server membersihkan cadangan.
         </p>
         <a
-          href="https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/blob/v1.15.0/release/Privacy.md"
+          href="https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/blob/v1.16.0/release/Privacy.md"
           target="_blank"
           rel="noopener noreferrer"
         >

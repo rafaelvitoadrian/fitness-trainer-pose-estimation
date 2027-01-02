@@ -43,6 +43,8 @@ class MainActivity : ComponentActivity() {
     internal var restSeconds by mutableIntStateOf(15)
     internal var restAudio by mutableStateOf(true)
     internal var voice by mutableStateOf(false)
+    internal var planned by mutableStateOf(false)
+    internal var trends by mutableStateOf(true)
     internal var stats by mutableStateOf(false)
     internal var front by mutableStateOf(true)
     internal var goal by mutableStateOf("10")
@@ -223,13 +225,19 @@ class MainActivity : ComponentActivity() {
         open("")
         val rule=Scorer.rule(exercise)
         val cfg=config().putAll("label" to rule.s("Name"),"hold" to (rule.s("Mode")=="hold"),
-            "rest" to restSeconds,"restAudio" to restAudio,"front" to front,"calibrate" to calibrate,"voice" to voice,"stats" to stats,"sets" to sets.toInt(),"goal" to goal.toInt())
+            "rest" to restSeconds,"restAudio" to restAudio,"front" to front,"calibrate" to calibrate,"voice" to voice,"stats" to stats,"planned" to planned,"muteTrend" to !trends,"sets" to sets.toInt(),"goal" to goal.toInt())
         val live=LiveWorkout(cfg)
         val file=File(recordings,cfg.s("id")+".mp4")
         requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_LOCKED
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         active=CameraSession(this,cfg,worker,file,live) { video,error ->
             active=null
+            live.session.optString("benchmark","").takeIf{it.isNotEmpty()}?.let {
+                val records=JSONObject(prefs.getString("bench","{}")!!)
+                records.put(cfg.s("model"),it)
+                prefs.edit().putString("bench",records.toString()).apply()
+                live.session.remove("benchmark")
+            }
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             if(error!=null || !live.ready || live.session.getJSONArray("frames").length()==0) {
@@ -360,6 +368,8 @@ class MainActivity : ComponentActivity() {
         restSeconds=prefs.getInt("restSeconds",15)
         restAudio=prefs.getBoolean("restAudio",true)
         voice=prefs.getBoolean("voice",false)
+        planned=prefs.getBoolean("planned",false)
+        trends=prefs.getBoolean("trends",true)
         stats=prefs.getBoolean("stats",false)
         model=prefs.getString("model","lite")!!
         setContent { App(this) }
