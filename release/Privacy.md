@@ -1,8 +1,10 @@
-# Privasi Formlab 1.14.0
+# Privasi Formlab 1.15.0
 
 Dokumen kandidat untuk pengujian. Sebelum publikasi, operator harus menyediakan identitas pengelola, kontak dukungan, tanggal berlaku, URL publik dan kebijakan penyimpanan server yang sebenarnya.
 
 ## Data pada perangkat
+
+Acuan pribadi bersifat opsional. Sudut dan rasio panjang segmen disimpan terenkripsi di perangkat. Panjang mentah hanya digunakan untuk menghitung rasio. Acuan tidak disertakan dalam sinkronisasi atau cadangan. Nonaktifkan untuk menghentikan perbandingan atau pilih Profil → Kelola acuan pribadi → Hapus acuan untuk menghapusnya.
 
 Formlab menganalisis gambar kamera atau video yang Anda pilih untuk memperkirakan pose dan menghitung latihan. Kamera tidak memerlukan mikrofon. Video tidak diunggah oleh aplikasi. File asli tetap berada di lokasi asal. Rekaman kamera sementara di Android dibersihkan saat aplikasi dibuka kembali. Di web, tutup halaman untuk melepaskan rekaman. Berkas yang Anda ekspor dapat berisi data pribadi. Hapus salinannya secara terpisah.
 

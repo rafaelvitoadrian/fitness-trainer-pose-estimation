@@ -239,6 +239,7 @@ private val night=darkColorScheme(primary=Lime,onPrimary=Ink,onSurface=Color(0xf
                         val depth=if(r.isNull("Angle3D")) " · 2D" else " · Estimasi 3D "+r.n("Angle3D").degree()
                         Note("Sinyal pose "+r.i("Confidence")+"%"+target+depth)
                         Note("Lutut "+w.peak(r).n("Knee").degree()+" · Badan "+w.peak(r).n("Back").degree())
+                        ReferencePanel(a,w,r)
                         r.optJSONArray("Joints")?.let { pairs ->
                             var expanded by remember { mutableStateOf(false) }
                             Action(if(expanded) "Tutup perbandingan" else "Bandingkan sisi tubuh"){ expanded=!expanded }

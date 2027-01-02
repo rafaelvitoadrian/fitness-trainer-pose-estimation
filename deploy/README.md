@@ -1,12 +1,12 @@
-# Sinkronisasi Formlab 1.14.0
+# Sinkronisasi Formlab 1.15.0
 
 Di web, buka melalui HTTPS atau localhost dan tunggu **Siap offline** di pilihan model. Jika memperbarui instalasi, tutup semua tab lama lalu buka kembali saat terhubung. Android memuat model sejak pemasangan. Aktifkan sinkronisasi sesi di Riwayat dan, bila diinginkan, aktifkan sinkronisasi program secara terpisah di Program pada tiap perangkat. Saat jadwal bentrok, pilih versi yang ingin dipakai. Pengukuran tubuh tetap lokal. Progres dihitung dari sesi lokal sesuai tanggal setempat.
 
 ## Pakai hanya di HP
 
-**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.14.0, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.x hingga 1.7.x, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
+**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.15.0, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.x hingga 1.7.x, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
 
-Pasang **Formlab-1.14.0-release.apk** di Android 9 atau yang lebih baru. Khusus Android 8.0 dan 8.1, pasang **Formlab-1.14.0-Android8.apk**. Pilih satu sesuai versi OS. Pilih **Mulai kamera**, gerakan, model (Lite, Full atau Heavy), beban tambahan (0 untuk latihan tanpa beban), set dan target. Izinkan kamera. Ketuk **Selesai** untuk menyimpan lebih awal. Gunakan **Unggah video** untuk menganalisis rekaman pribadi hingga tiga menit langsung di HP. Analisis tetap bekerja dalam mode pesawat. Riwayat memutar ulang kerangka. Simpan ekspor video sebelum meninggalkan sesi bila ingin menyimpan video beranotasi.
+Pasang **Formlab-1.15.0-release.apk** di Android 9 atau yang lebih baru. Khusus Android 8.0 dan 8.1, pasang **Formlab-1.15.0-Android8.apk**. Pilih satu sesuai versi OS. Pilih **Mulai kamera**, gerakan, model (Lite, Full atau Heavy), beban tambahan (0 untuk latihan tanpa beban), set dan target. Izinkan kamera. Ketuk **Selesai** untuk menyimpan lebih awal. Gunakan **Unggah video** untuk menganalisis rekaman pribadi hingga tiga menit langsung di HP. Analisis tetap bekerja dalam mode pesawat. Riwayat memutar ulang kerangka. Simpan ekspor video sebelum meninggalkan sesi bila ingin menyimpan video beranotasi.
 
 APK memuat seluruh model. Gunakan Lite dahulu dan coba Full atau Heavy jika HP tetap lancar. Perekaman kamera di Android memakai CameraX. Perangkat dengan batas aliran kamera dapat hanya menyimpan pose. APK release menggunakan ID terpisah dari debug 1.1. Untuk membawa sesi lama, hubungkan kedua aplikasi ke server versi 1.2 sebelum menghapus aplikasi lama.
 
@@ -23,7 +23,7 @@ docker compose up -d
 docker compose ps
 ```
 
-- Compose menarik image Linux AMD64 atau ARM64 dari GHCR. Untuk memperbarui dari arsip 1.2, hapus pengaturan lama `FORMLAB_IMAGE` dari `.env` agar Compose memakai v1.14.0. Pertahankan domain, kunci dan volume yang sudah ada. Caddy memerlukan internet untuk mengambil sertifikat.
+- Compose menarik image Linux AMD64 atau ARM64 dari GHCR. Untuk memperbarui dari arsip 1.2, hapus pengaturan lama `FORMLAB_IMAGE` dari `.env` agar Compose memakai v1.15.0. Pertahankan domain, kunci dan volume yang sudah ada. Caddy memerlukan internet untuk mengambil sertifikat.
 - Buka `https://gym.contoh.id/health` menggunakan domain Anda hingga muncul status ok. Jika gagal cek DNS, firewall dan `docker compose logs https`. Lalu buka alamat utama dari browser, pilih **Riwayat → Sinkronisasi**. Masukkan nilai setelah `FORMLAB_SYNC_KEY=` dari file `.env` di server pribadi. Pilih **Hubungkan dan gabungkan**.
 - Buka menu yang sama di APK. Isi alamat lengkap seperti `https://gym.contoh.id` dan kunci yang sama. Jangan gunakan localhost pada HP untuk menunjuk komputer. Periksa alamat sebelum menyetujui pengiriman. Kunci memberi akses baca dan hapus seluruh riwayat. Jangan bagikan atau masukkan kunci ke Git.
 - Mulai sesi pribadi di HP. Buka **Riwayat** di web dan cek jumlah, beban dan skor. Sesi contoh dikecualikan. Ketuk sesi untuk memutar pose. Ringkasan tujuh hari menghitung sesi pribadi, repetisi, detik tahan dan rerata skor sesi yang memiliki nilai.
@@ -47,9 +47,9 @@ Akses web dari komputer itu melalui `http://localhost:8080`. APK memerlukan HTTP
 
 ## Image gabungan atau terpisah
 
-Image `ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.14.0` memuat web dan server Go dalam satu container. Paket ini paling sederhana untuk pemakaian pribadi. Untuk pengguna 1.1, perbarui juga Caddyfile agar permintaan Full dan Heavy diizinkan.
+Image `ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.15.0` memuat web dan server Go dalam satu container. Paket ini paling sederhana untuk pemakaian pribadi. Untuk pengguna 1.1, perbarui juga Caddyfile agar permintaan Full dan Heavy diizinkan.
 
-Jika ingin memperbarui backend dan web secara terpisah, gunakan file tambahan `split.yaml` pada setiap perintah Compose. Caddy meneruskan `/api/sessions`, `/api/exercises` dan `/health` ke tag `server-v1.14.0` dan permintaan aset ke tag `web-v1.14.0`. Keduanya berada pada satu domain HTTPS. Volume sesi tetap sama.
+Jika ingin memperbarui backend dan web secara terpisah, gunakan file tambahan `split.yaml` pada setiap perintah Compose. Caddy meneruskan `/api/sessions`, `/api/exercises` dan `/health` ke tag `server-v1.15.0` dan permintaan aset ke tag `web-v1.15.0`. Keduanya berada pada satu domain HTTPS. Volume sesi tetap sama.
 
 ```sh
 docker compose -f compose.yaml -f split.yaml pull

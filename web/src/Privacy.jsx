@@ -1,3 +1,4 @@
+import { RangeManager } from "./Reference";
 import React, { useRef, useState } from "react";
 import { backup, restore } from "./backup";
 import { download } from "./core";
@@ -46,6 +47,7 @@ export function Privacy() {
   }
   return (
     <section className="privacy">
+      <RangeManager rules={JSON.parse(window.gerakRules)} />
       <label>
         Mode gelap
         <input
@@ -150,7 +152,7 @@ export function Privacy() {
           pengelola server membersihkan cadangan.
         </p>
         <a
-          href="https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/blob/v1.14.0/release/Privacy.md"
+          href="https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/blob/v1.15.0/release/Privacy.md"
           target="_blank"
           rel="noopener noreferrer"
         >

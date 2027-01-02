@@ -46,6 +46,8 @@ func dispatch(op int, handle uintptr, data []byte) any {
 		if err == nil {
 			return delta
 		}
+	case 9:
+		return pose.ReferenceJSON(data)
 	case 8:
 		return pose.TrackBar(data)
 	case 7:

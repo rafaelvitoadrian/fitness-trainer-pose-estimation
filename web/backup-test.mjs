@@ -165,6 +165,35 @@ try {
     .getByText(/Bicep Curl · 19 rep · A/)
     .first()
     .waitFor();
+  await other
+    .getByText(/Bicep Curl · 19 rep · A/)
+    .first()
+    .click();
+  const panel = other.locator(".personal-range");
+  await other.locator(".strip button").first().click();
+  await panel.locator("summary").click();
+  await panel.locator("input").first().fill("32");
+  assert.ok(await button(panel, "Simpan acuan").isDisabled());
+  await panel.locator("input").last().fill("40");
+  await button(panel, "Simpan acuan").click();
+  await panel.getByText(/Kecocokan 100%/).waitFor();
+  await panel.screenshot({ path: "/tmp/formlab-reference.png" });
+  assert.equal(
+    Object.values(await other.evaluate(readLocal, "formlab-range-v1"))[0].Ratio,
+    0.8,
+  );
+  await button(panel, "Nonaktifkan").click();
+  await button(panel, "Aktifkan").waitFor();
+  assert.equal(await panel.getByText(/Kecocokan/).count(), 0);
+  await other.reload();
+  await button(other, "Profil").click();
+  await other.getByText("Kelola acuan pribadi").click();
+  await button(other, "Aktifkan").click();
+  await button(other, "Nonaktifkan").waitFor();
+  await button(other, "Hapus acuan").click();
+  await other.getByText("Acuan dihapus.").waitFor();
+  assert.equal(await other.evaluate(readLocal, "formlab-range-v1"), null);
+  await button(other, "Tutup").click();
   const legacy = (n) =>
     readFileSync(
       new URL(

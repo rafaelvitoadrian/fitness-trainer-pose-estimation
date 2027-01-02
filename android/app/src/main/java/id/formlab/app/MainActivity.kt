@@ -23,6 +23,7 @@ import kotlin.math.ceil
 class MainActivity : ComponentActivity() {
     private val worker=Executors.newSingleThreadExecutor()
     internal val journal by lazy { Journal(this) }
+    internal var rangeRevision by mutableStateOf(0)
     internal val prefs by lazy { PrivateSettings(getSharedPreferences("studio",MODE_PRIVATE)) }
     internal var dark by mutableStateOf(false)
     internal var active by mutableStateOf<CameraSession?>(null)

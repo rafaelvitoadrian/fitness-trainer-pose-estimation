@@ -34,6 +34,7 @@ internal object Scorer {
     val rules by lazy { JSONArray(call(0)).rows() }
     fun rule(id:String)=rules.first { it.s("ID")==id }
     fun track(input:ByteArray)=JSONObject(dispatch(8,0L,input).decodeToString())
+    fun reference(input:JSONObject)=JSONObject(call(9,input))
     fun path(input:JSONObject)=JSONObject(call(7,input))
     fun training(input:JSONObject)=JSONObject(call(6,input))
     fun model(times:JSONArray)=call(5,json("times" to times)).trim('"')

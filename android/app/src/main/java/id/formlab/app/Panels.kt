@@ -312,6 +312,7 @@ import kotlinx.coroutines.launch
     }
     HorizontalDivider()
     option("Mode gelap",a.dark){a.dark=it;a.prefs.edit().putBoolean("dark",it).apply()}
+    RangeManager(a)
     Title("Cadangan terenkripsi")
     Note("Pindahkan sesi, program dan ukuran tubuh ke Android atau web. Tanpa video dan kunci server. Maksimal 16 MiB per cadangan.")
     OutlinedTextField(pass,{pass=it.take(128)},Modifier.fillMaxWidth(),singleLine=true,
@@ -335,7 +336,7 @@ import kotlinx.coroutines.launch
     if(details) {
         Note("Untuk menghapus sesi tersinkron, hapus saat terhubung dan tunggu sinkronisasi selesai. Penanda penghapusan tetap di server. Minta pengelola server membersihkan cadangan.")
         TextButton(onClick={
-            runCatching { a.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/blob/v1.14.0/release/Privacy.md"))) }
+            runCatching { a.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/blob/v1.15.0/release/Privacy.md"))) }
                 .onFailure { a.toast("Buka kebijakan di peramban saat terhubung.") }
         }) { Text("Kebijakan privasi di GitHub") }
         Note("Gambar dan video diproses di perangkat. MediaPipe dapat mengirim metrik penggunaan dan performa ke Google untuk mengukur dan meningkatkan layanan. Google tidak menerima gambar atau video melalui MediaPipe. Anda dapat membatalkan dan tetap memakai fitur tanpa analisis kamera atau video. Kebijakan Google tersedia di policies.google.com/privacy.")

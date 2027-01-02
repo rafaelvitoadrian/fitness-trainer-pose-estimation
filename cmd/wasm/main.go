@@ -31,6 +31,13 @@ func main() {
 		}
 		return pose.Model(times)
 	}))
+	js.Global().Set("gerakReference", js.FuncOf(func(_ js.Value, a []js.Value) any {
+		if len(a) != 1 {
+			return "null"
+		}
+		data, _ := json.Marshal(pose.ReferenceJSON([]byte(a[0].String())))
+		return string(data)
+	}))
 	js.Global().Set("gerakTraining", js.FuncOf(func(_ js.Value, a []js.Value) any {
 		if len(a) != 1 {
 			return "null"

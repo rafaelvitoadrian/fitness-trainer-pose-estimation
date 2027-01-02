@@ -1,3 +1,4 @@
+import { Reference } from "./Reference";
 import { BarTracker } from "./BarTracker";
 import { SetAnalysis } from "./SetAnalysis";
 import { vault } from "./vault.js";
@@ -1433,6 +1434,15 @@ function App({ rules }) {
                     {degree(jointAt(active)?.Knee)} dan kemiringan punggung{" "}
                     {degree(jointAt(active)?.Back)}.
                   </p>
+                  {!live && (
+                    <Reference
+                      key={session.id + ":" + exercise + ":" + current}
+                      exercise={exercise}
+                      rep={active}
+                      held={held}
+                      example={example}
+                    />
+                  )}
                   {active.Joints && (
                     <details className="joint-pairs">
                       <summary>Bandingkan sisi tubuh</summary>

@@ -18,6 +18,18 @@ const { instance } = await WebAssembly.instantiate(
   go.importObject,
 );
 go.run(instance);
+const ref = (q) => JSON.parse(gerakReference(JSON.stringify(q)));
+const q = {
+  Exercise: "squat",
+  Rep: { Angle: 90, Arc: 75, Side: "Tubuh", Confidence: 90 },
+  First: 32,
+  Second: 40,
+};
+const saved = ref(q).Candidate;
+assert.deepEqual([saved.Ready, saved.Ratio, saved.Version], [165, 0.8, 1]);
+assert.match(ref({ ...q, Saved: saved }).Detail, /100%/);
+assert.equal(ref({ ...q, Saved: { ...saved, Disabled: true } }).Detail, "");
+
 assert.deepEqual(
   cases.map(({ input }) => input.exercise).sort(),
   JSON.parse(gerakRules)

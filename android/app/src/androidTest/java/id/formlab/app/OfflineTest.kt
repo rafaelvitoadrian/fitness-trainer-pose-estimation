@@ -174,6 +174,27 @@ class OfflineTest {
         }
     }
 
+    @Test fun localReferenceIsOptional() {
+        val raw=context.getSharedPreferences("range-test",0)
+        val prefs=PrivateSettings(raw)
+        val rep=json("Angle" to 90,"Arc" to 75,"Side" to "Tubuh","Confidence" to 90)
+        val q=json("Exercise" to "squat","Rep" to rep,"First" to 32,"Second" to 40)
+        val reference=Scorer.reference(q).getJSONObject("Candidate")
+        assertEquals(165,reference.i("Ready"))
+        assertEquals(.8,reference.n("Ratio"),.00001)
+        try {
+            assertTrue(prefs.edit().putString(rangeKey,reference.toString()).commit())
+            assertFalse(raw.all.values.any{it.toString().contains("squat")})
+            val saved=JSONObject(PrivateSettings(raw).getString(rangeKey,null)!!)
+            q.put("Saved",saved)
+            assertTrue(Scorer.reference(q).s("Detail").contains("100%"))
+            saved.put("Disabled",true)
+            assertEquals("",Scorer.reference(q).s("Detail"))
+            assertTrue(prefs.edit().remove(rangeKey).commit())
+            assertFalse(prefs.contains(rangeKey))
+        }finally{raw.edit().clear().commit()}
+    }
+
     @Test fun nativeScoringAndLiveMatch() {
         val sample=Workout.sample(context)
         assertEquals(18,Scorer.rules.size)

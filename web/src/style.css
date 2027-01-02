@@ -1326,3 +1326,43 @@ small.failure {
 .joint-pairs th:first-child {
   text-align: left;
 }
+.personal-range {
+  margin: 0.8rem 0;
+  padding-block: 0.4rem;
+  border-block: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+.personal-range summary,
+.privacy details summary {
+  font-weight: 700;
+  cursor: pointer;
+  padding-block: 0.8rem;
+}
+.personal-range label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block: 0.5rem;
+}
+.personal-range label input {
+  width: 6rem;
+  min-height: 44px;
+}
+.personal-range button:not(.green),
+.privacy details button {
+  padding: 0.55rem 0.8rem;
+  border: 1px solid currentColor;
+  border-radius: 0.7rem;
+}
+.personal-range label input {
+  border: 1px solid currentColor;
+  color: inherit;
+  background: transparent;
+  padding: 0.5rem;
+  border-radius: 0.6rem;
+}
+.personal-range button,
+.privacy details button {
+  min-height: 44px;
+  margin: 0 0.25rem 0.3rem 0;
+}
