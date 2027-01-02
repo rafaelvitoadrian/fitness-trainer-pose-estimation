@@ -13,13 +13,11 @@ const button = (p, name) =>
   p.getByRole("button", { name, exact: true }).first();
 const pass = (p) => p.getByLabel(/Kata sandi/).fill("uji-lintas-perangkat");
 const upload = (p, buffer) =>
-  p
-    .locator("dialog input[type=file]")
-    .setInputFiles({
-      name: "uji.flb",
-      mimeType: "application/octet-stream",
-      buffer,
-    });
+  p.locator("dialog input[type=file]").setInputFiles({
+    name: "uji.flb",
+    mimeType: "application/octet-stream",
+    buffer,
+  });
 async function prepare() {
   const p = await browser.newPage({
     viewport: { width: 360, height: 800 },
@@ -41,6 +39,17 @@ try {
   const sample = JSON.parse(
     readFileSync(new URL("./src/sample.json", import.meta.url)),
   );
+  await p.locator(".strip button").first().click();
+  await p.getByText("Bandingkan sisi tubuh").click();
+  assert.equal(await p.locator(".joint-pairs tbody tr").count(), 4);
+  assert.ok(
+    await p
+      .locator(".joint-pairs")
+      .evaluate((d) => d.scrollWidth <= d.clientWidth + 1),
+  );
+  await p
+    .locator(".joint-pairs")
+    .screenshot({ path: "/tmp/formlab-joints.png" });
   await p.evaluate(
     (frames) =>
       new Promise((resolve, reject) => {
@@ -67,6 +76,11 @@ try {
               ratio: 920 / 556,
               duration: 39.52,
               frames,
+              marks: Array.from({ length: 34 }, (_, t) => ({
+                x: 0.3,
+                y: 0.4,
+                t,
+              })),
               name: "private.mp4",
             },
             id,
@@ -126,6 +140,7 @@ try {
     await button(other, "Profil").waitFor();
   };
   await restore(archive);
+  assert.equal((await other.evaluate(readLocal, 1)).marks.length, 34);
   assert.equal(
     (await other.evaluate(readLocal, 1)).frames.length,
     sample.length,
@@ -150,6 +165,29 @@ try {
     .getByText(/Bicep Curl · 19 rep · A/)
     .first()
     .waitFor();
+  const legacy = (n) =>
+    readFileSync(
+      new URL(
+        "../android/app/src/androidTest/assets/markers-" + n + ".flb",
+        import.meta.url,
+      ),
+    );
+  let count = 1;
+  for (const n of [4, 5, 34, 34, 35]) {
+    await button(other, "Profil").click();
+    await pass(other);
+    if (n === 35) {
+      await upload(other, legacy(n));
+      await other.getByText(/Periksa kata sandi/).waitFor();
+    } else {
+      await restore(legacy(n));
+      count = Math.min(4, count + 1);
+    }
+    assert.equal(
+      (await other.evaluate(readLocal, count)).marks.length,
+      Math.min(n, 34),
+    );
+  }
   assert.deepEqual(errors, []);
   console.log(
     "OK: legacy migration, offline encrypted session + body + program restore, wrong password, privacy, dark mode",

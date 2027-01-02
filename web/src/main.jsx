@@ -1433,6 +1433,43 @@ function App({ rules }) {
                     {degree(jointAt(active)?.Knee)} dan kemiringan punggung{" "}
                     {degree(jointAt(active)?.Back)}.
                   </p>
+                  {active.Joints && (
+                    <details className="joint-pairs">
+                      <summary>Bandingkan sisi tubuh</summary>
+                      <p>
+                        Sudut pada titik puncak, dari sisi tubuh Anda. 3D
+                        memakai estimasi kedalaman kamera. 2D memakai proyeksi
+                        gambar.
+                      </p>
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Sendi</th>
+                            <th>Kiri</th>
+                            <th>Kanan</th>
+                            <th>Selisih</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {active.Joints.map((j) => (
+                            <tr key={j.Joint}>
+                              <th scope="row">
+                                {j.Joint} <small>{j.Mode}</small>
+                              </th>
+                              {[j.Left, j.Right, j.Difference].map((v, i) => (
+                                <td key={i}>{v == null ? "—" : degree(v)}</td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <p>
+                        — berarti data kurang. Selisih wajar saat bergerak
+                        bergantian. Angka ini tidak mengubah skor dan bukan
+                        diagnosis.
+                      </p>
+                    </details>
+                  )}
                   <div className="actions">
                     {Object.entries(active.Parts).map(([k, v]) => (
                       <span key={k}>

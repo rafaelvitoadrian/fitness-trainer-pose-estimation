@@ -120,7 +120,11 @@ class OfflineTest {
                 var seen = 0
                 readGallery(context, Uri.fromFile(clip), name, 4, {false}) { frames ->
                     for(i in 0 until frames.length()) {
-                        if(frames.getJSONObject(i).getJSONArray("p").length()==33) seen++
+                        val points=frames.getJSONObject(i).getJSONArray("p")
+                        if(points.length()==33 && (11..28).all { j ->
+                            val p=points.getJSONArray(j)
+                            p.length()==4 && p.getDouble(3).isFinite()
+                        } && (11..28).any { points.getJSONArray(it).getDouble(3)!=0.0 }) seen++
                     }
                 }
                 assertTrue("Missing landmarks from $name", seen>0)
@@ -155,6 +159,8 @@ class OfflineTest {
             val id=data.s("exercise")
             val report=Scorer.analyze(data)
             assertEquals(id,100,report.i("Confidence"))
+            val joints=report.getJSONArray("Reps").getJSONObject(0).getJSONArray("Joints")
+            assertEquals(listOf("Bahu","Siku","Pinggul","Lutut"),joints.rows().map{it.s("Joint")})
             val analysis=report.getJSONArray("Sets").getJSONObject(0)
             assertEquals(id,test.i("count"),analysis.i("Reliable"))
             assertEquals(id,test.i("score"),analysis.i("Score"))
@@ -374,12 +380,48 @@ class OfflineTest {
             damaged[90]=(damaged[90].toInt() xor 1).toByte()
             assertTrue(runCatching {DeviceVault.decrypt("sessions:$id",
                 android.util.Base64.encodeToString(damaged,android.util.Base64.NO_WRAP))}.isFailure)
+            for(n in listOf(4,5,34,35)){
+                val marks=JSONArray()
+                repeat(n){marks.put(json("x" to .5,"y" to .3,"t" to it.toDouble()))}
+                j.save(Workout(j.get(id)).copyWith("marks" to marks))
+                val archive=Backup.create("kata-sandi-uji",j,prefs)
+                j.delete(id,false)
+                if(n>34){
+                    assertTrue(runCatching{Backup.restore(archive.inputStream(),"kata-sandi-uji",j,prefs)}.isFailure)
+                    assertTrue(runCatching{j.get(id)}.isFailure)
+                    j.save(Workout.sample(context).copyWith("id" to id))
+                }else{
+                    assertTrue(Backup.restore(archive.inputStream(),"kata-sandi-uji",j,prefs)>=1)
+                    assertEquals(n,j.get(id).getJSONArray("marks").length())
+                    assertEquals(0,Backup.restore(archive.inputStream(),"kata-sandi-uji",j,prefs))
+                }
+            }
             val bytes=Backup.create("kata-sandi-uji",j,prefs)
             j.delete(id,false)
             assertTrue(Backup.restore(bytes.inputStream(),"kata-sandi-uji",j,prefs)>=1)
             assertEquals(19,Workout(j.get(id)).reps.size)
             assertEquals(0,Backup.restore(bytes.inputStream(),"kata-sandi-uji",j,prefs))
         }finally{j.delete(id,false);raw.edit().clear().commit()}
+    }
+
+    @Test fun restoreMarkerArchivesAcrossVersions(){
+        val prefs=context.getSharedPreferences("marker-test",0)
+        val journal=Journal(context)
+        for(n in listOf(4,5,34,35)){
+            val id="9-1-1-$n"
+            val archive=device.context.assets.open("markers-$n.flb").use { it.readBytes() }
+            fun restore()=Backup.restore(archive.inputStream(),"uji-lintas-perangkat",journal,PrivateSettings(prefs))
+            try {
+                if(n==35){
+                    assertTrue(runCatching{restore()}.isFailure)
+                    assertTrue(runCatching{journal.get(id)}.isFailure)
+                }else{
+                    assertEquals(1,restore())
+                    assertEquals(0,restore())
+                    assertEquals(n,journal.get(id).getJSONArray("marks").length())
+                }
+            } finally {journal.delete(id,false);prefs.edit().clear().commit()}
+        }
     }
 
     @Test fun restoreWebCryptoAndRejectModifiedBackup(){

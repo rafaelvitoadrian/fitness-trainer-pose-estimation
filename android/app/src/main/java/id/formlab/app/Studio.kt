@@ -239,6 +239,19 @@ private val night=darkColorScheme(primary=Lime,onPrimary=Ink,onSurface=Color(0xf
                         val depth=if(r.isNull("Angle3D")) " · 2D" else " · Estimasi 3D "+r.n("Angle3D").degree()
                         Note("Sinyal pose "+r.i("Confidence")+"%"+target+depth)
                         Note("Lutut "+w.peak(r).n("Knee").degree()+" · Badan "+w.peak(r).n("Back").degree())
+                        r.optJSONArray("Joints")?.let { pairs ->
+                            var expanded by remember { mutableStateOf(false) }
+                            Action(if(expanded) "Tutup perbandingan" else "Bandingkan sisi tubuh"){ expanded=!expanded }
+                            if(expanded){
+                                Note("Sudut pada titik puncak, dari sisi tubuh Anda. 3D memakai estimasi kedalaman kamera. 2D memakai proyeksi gambar.")
+                                for(pair in pairs.rows()){
+                                    fun value(key:String)=if(pair.isNull(key)) "—" else pair.n(key).degree()
+                                    Text(pair.s("Joint")+" · "+pair.s("Mode"),fontWeight=FontWeight.Bold)
+                                    Note("Kiri "+value("Left")+" · Kanan "+value("Right")+" · Selisih "+value("Difference"))
+                                }
+                                Note("— berarti data kurang. Selisih wajar saat bergerak bergantian. Angka ini tidak mengubah skor dan bukan diagnosis.")
+                            }
+                        }
                         val parts=r.getJSONObject("Parts")
                         Note(parts.keys().asSequence().joinToString("   "){ it+" "+parts.s(it) })
                         Line {

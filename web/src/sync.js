@@ -69,7 +69,7 @@ export function payload({
   };
 }
 
-async function request(cfg, signal, suffix = "", method = "GET", data) {
+async function request(cfg, signal, suffix = "", method = "GET", data, base) {
   const abort = new AbortController();
   const stop = () => abort.abort();
   signal.throwIfAborted();
@@ -84,6 +84,7 @@ async function request(cfg, signal, suffix = "", method = "GET", data) {
       referrerPolicy: "no-referrer",
       headers: {
         Authorization: "Bearer " + cfg.key,
+        ...(base == null ? {} : { "X-Formlab-Base": String(base) }),
         ...(data ? { "Content-Type": "application/json" } : {}),
       },
       body: data ? JSON.stringify(data) : undefined,
@@ -92,6 +93,14 @@ async function request(cfg, signal, suffix = "", method = "GET", data) {
     if (response.status === 401) throw Error("Kunci pribadi ditolak.");
     if (response.status === 503)
       throw Error("Sinkronisasi belum aktif di server.");
+    if (response.status === 409 && base != null)
+      throw Error(
+        "Sesi berubah (409). Buat cadangan lokal sebelum menyinkronkan ulang.",
+      );
+    if (response.status === 400 && data?.marks?.length > 4)
+      throw Error(
+        "Penanda ditolak (400). Simpan cadangan lokal, perbarui server lalu sinkronkan ulang.",
+      );
     if (!response.ok)
       throw Error("Sinkronisasi gagal (" + response.status + "). Coba lagi.");
     return method === "GET" ? await response.json() : null;
@@ -143,7 +152,14 @@ async function reconcile(cfg, signal, connected) {
       } else if (!there || (here?.updated || here?.date) > there.updated) {
         const session = await store("get", id);
         if (session && !session.deleted)
-          await request(cfg, signal, "/" + id, "PUT", payload(session));
+          await request(
+            cfg,
+            signal,
+            "/" + id,
+            "PUT",
+            payload(session),
+            there?.updated ?? 0,
+          );
       } else if (!here || (here.updated || here.date) < there.updated) {
         const s = payload(await request(cfg, signal, "/" + id));
         if (

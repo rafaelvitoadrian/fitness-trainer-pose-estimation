@@ -41,11 +41,11 @@ export async function readLocal(option) {
         ),
       );
       const id = entries.sort((a, b) => b.date - a.date)[0].id;
-      const { ratio, frames, exercise, model } = await open(
+      const { ratio, frames, exercise, model, marks } = await open(
         "sessions:" + id,
         await get(d, "sessions", id),
       );
-      return { ratio, frames, exercise, model };
+      return { ratio, frames, exercise, model, marks };
     } finally {
       d.close();
     }

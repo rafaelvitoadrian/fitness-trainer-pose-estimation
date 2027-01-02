@@ -150,7 +150,7 @@ export function Privacy() {
           pengelola server membersihkan cadangan.
         </p>
         <a
-          href="https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/blob/v1.13.0/release/Privacy.md"
+          href="https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/blob/v1.14.0/release/Privacy.md"
           target="_blank"
           rel="noopener noreferrer"
         >

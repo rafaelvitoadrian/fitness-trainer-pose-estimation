@@ -1,8 +1,17 @@
-# Formlab 1.13.0 · Rilis stabil GitHub
+# Formlab 1.14.0 · Rilis stabil GitHub
 
 [**Unduh APK stabil**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/latest) · [Status pengujian](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/actions/workflows/docker-publish.yml) · [CI/CD dan rilis Android](release/README.md) · [Uji di HP](release/Checklist.md)
 
 Studio analisis gerakan berbahasa Indonesia. Server dan mesin penilaian ditulis dalam Go. Android memakai Jetpack Compose dan memanggil mesin Go melalui JNI. Web memakai React 19 dan menjalankan mesin Go sebagai WebAssembly. MediaPipe Pose Landmarker Lite, Full atau Heavy membaca 33 titik tubuh. Model dan aset tersedia lokal. Aplikasi tidak mengirim video pengguna ke server.
+
+## Sprint 24 · Bandingkan sisi tubuh
+
+Pilih satu repetisi atau detik tahan lalu buka **Bandingkan sisi tubuh**. Sisi kiri dan kanan mengikuti tubuh pengguna, termasuk saat pratinjau dicerminkan. Laporan memakai sudut dalam antara pinggul–bahu–siku, bahu–siku–pergelangan tangan, bahu–pinggul–lutut dan pinggul–lutut–pergelangan kaki. Selisih absolut dihitung dalam derajat pada sampel puncak yang sama, atau sampel penutup untuk tiap detik tahan.
+
+Estimasi 3D memakai kedalaman relatif MediaPipe dan skala lebar gambar. Jika satu sisi tidak memiliki kedalaman, komponen kedalaman melebihi dua kali panjang proyeksi, atau estimasi menyimpang lebih dari 30° dari proyeksi, kedua sisi memakai 2D. Visibilitas di bawah 65%, titik di luar layar atau segmen proyeksi di bawah 1% tinggi gambar menghasilkan tanda —. Posisi kamera memengaruhi hasil. Selisih saat gerakan bergantian wajar. Hasil ini tidak mengubah grade dan tidak digunakan untuk diagnosis.
+
+Perbarui server lebih dulu. Data v1.10 mendukung 4 penanda, mulai v1.11 hingga 34. Server v1.14 menolak penulisan klien lama yang mengurangi lintasan panjang serta perubahan dari versi dasar yang kedaluwarsa pada klien baru. Jika terjadi konflik, putuskan sinkronisasi, pilih Profil → Buat cadangan pada kedua perangkat, perbarui aplikasi dan server, lalu sinkronkan ulang. Sesi terbaru berlaku dan penghapusan tetap diutamakan. Untuk melihat salinan lama, pulihkan berkas di profil peramban kosong yang belum terhubung. Pemulihan tidak menimpa ID yang sudah ada. Jangan hapus aplikasi sebelum memeriksa cadangan.
+
 ## Sprint 23 · Pemulihan pose dan pengujian lintas platform
 
 Jika titik balik sudah tampak pada setidaknya dua sampel, mesin dapat memulihkan satu jeda pada fase kembali. Sinyal harus memadai, posisi bahu dan pinggul harus konsisten dan sisi harus sama. Untuk curl, jeda di atas 0,75 hingga 1,2 detik hanya diterima setelah setidaknya lima sampel aktif dan saat lengan kembali ke posisi siap. Tanpa bukti cukup, ulangi dari posisi siap. Durasi tahan tidak diisi selama kehilangan sinyal.
@@ -52,7 +61,7 @@ Seluruh analisis berjalan offline di mesin Go yang sama, melalui JNI Android ata
 
 ## Sprint 10 dan 11 · Kamera dan privasi
 
-[Unduh 1.13.0](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/tag/v1.13.0) · [Privasi](release/Privacy.md) · [Validasi gerakan dan rencana uji Play](release/Play.md)
+[Unduh 1.14.0](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/tag/v1.14.0) · [Privasi](release/Privacy.md) · [Validasi gerakan dan rencana uji Play](release/Play.md)
 
 - Di Android dan web, **Visibilitas sendi** menunjukkan rata-rata visibilitas MediaPipe terbaik dari kedua sisi pada enam pasang sendi. Sendi hilang dihitung nol. Nilai ini membantu pembingkaian dan tidak mengukur peluang repetisi benar. Kalibrasi memeriksa perubahan rasio proyeksi kaki terhadap batang tubuh. Perubahan jarak besar setelah kalibrasi memicu pengingat. Tidak ada asumsi tinggi badan standar atau perubahan ambang grade.
 - Kamera memperkirakan batas sesi **3–10 menit** dari jumlah set, target, dan jeda. Tiap set mendapat 15 detik persiapan dan 4 detik per repetisi atau 1 detik per detik tahan. Durasi dibulatkan ke atas per menit. Saat jeda, inferensi berhenti dan frekuensi pembaruan berkurang. Android 10+ mengurangi frekuensi analisis saat status termal mencapai tingkat sedang. Rekaman tetap berjalan, perhatikan ruang penyimpanan.
@@ -63,7 +72,7 @@ Seluruh analisis berjalan offline di mesin Go yang sama, melalui JNI Android ata
 
 - **Progres → Pelatih pribadi** mempelajari 3–8 sesi valid terakhir per gerakan dan komponen melalui regresi linier berbobot. Model memprioritaskan komponen yang diperkirakan paling perlu perhatian. Nilai yang ditampilkan adalah rerata berbobot hasil observasi, disertai selisih nilai terbaru dan terlama. Dengan data terbatas, aplikasi menampilkan panduan dasar. Model tidak mengubah grade atau beban.
 - **Progres → Ukuran tubuh** mencatat berat, lingkar pinggang, dada, lengan dan paha secara manual. Buka tanggal yang sama untuk memperbarui. Delta tiap ukuran memakai dua entri terakhir yang memuat nilai itu. Data hanya tersimpan lokal dan dapat dihapus per tanggal.
-- **Program → Sinkronkan program** tersedia sesudah menghubungkan server di Riwayat. Aktifkan pada setiap perangkat. Salinan lokal tetap berfungsi saat offline. Jika dua versi berubah, pilih versi perangkat atau server. API `/api/sessions/plan` memeriksa nomor revisi agar perubahan bersamaan tidak tertimpa tanpa konfirmasi. Gunakan server 1.13.0 di kedua sisi.
+- **Program → Sinkronkan program** tersedia sesudah menghubungkan server di Riwayat. Aktifkan pada setiap perangkat. Salinan lokal tetap berfungsi saat offline. Jika dua versi berubah, pilih versi perangkat atau server. API `/api/sessions/plan` memeriksa nomor revisi agar perubahan bersamaan tidak tertimpa tanpa konfirmasi. Gunakan server 1.14.0 di kedua sisi.
 - **Kamera** untuk dua set atau lebih menyediakan jeda 15, 30, 45 atau 60 detik dan pilihan tanpa jeda. Waktu awal 15 detik. Jeda menghentikan penghitungan. Kamera tetap merekam. Pilih **Lewati jeda** untuk melanjutkan lebih awal. Suara saat jeda selesai dapat dimatikan. Batas kamera adaptif mencakup jeda.
 - **Distribusi** meliputi dua APK dan AAB untuk pengujian internal. [Kesiapan Play Store dan validasi pelatih](release/Play.md). Versi ini belum diverifikasi pada HP fisik atau terhadap data pelatih independen.
 
@@ -92,9 +101,9 @@ Android dan web memakai mesin Go yang sama untuk mengolah ringkasan sesi di pera
 
 ## Pasang di Android
 
-**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.13.0, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.x, 1.4.x, 1.5.x atau 1.6.x, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
+**Sebelum memperbarui dari 1.2**, buka **Riwayat → Sinkronisasi** pada aplikasi lama. Sambungkan ke server pribadi Formlab versi 1.2 atau lebih baru dan pastikan sesi muncul di web. Setelah memasang 1.14.0, sambungkan kembali ke server yang sama. Jika sudah menggunakan 1.3.x, 1.4.x, 1.5.x atau 1.6.x, cukup perbarui APK tanpa menghapus aplikasi. Aplikasi native tidak dapat membaca IndexedDB milik versi lama secara langsung. Tanpa sinkronisasi, riwayat 1.2 tidak akan muncul di aplikasi native. Nama profil dan pilihan model perlu diatur ulang. Instalasi baru bisa langsung dipakai offline.
 
-1. Gunakan [**Formlab-1.13.0-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.13.0/Formlab-1.13.0-release.apk) untuk Android 9 ke atas. **Khusus Android 8.0 atau 8.1**, gunakan [Formlab-1.13.0-Android8.apk](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.13.0/Formlab-1.13.0-Android8.apk). Kandidat uji ini tersedia langsung dari GitHub. Distribusi Play Store belum tersedia. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
+1. Gunakan [**Formlab-1.14.0-release.apk**](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.14.0/Formlab-1.14.0-release.apk) untuk Android 9 ke atas. **Khusus Android 8.0 atau 8.1**, gunakan [Formlab-1.14.0-Android8.apk](https://github.com/rafaelvitoadrian/fitness-trainer-pose-estimation/releases/download/v1.14.0/Formlab-1.14.0-Android8.apk). Kandidat uji ini tersedia langsung dari GitHub. Distribusi Play Store belum tersedia. Cocokkan hash SHA-256 dengan daftar dalam paket rilis.
 2. Buka APK dan izinkan pemasangan dari aplikasi pengunduh bila diminta. Matikan lagi izin pemasangan setelah selesai.
 3. Buka Formlab. Putar contoh, tekan salah satu repetisi, dan buka laporan. Izinkan kamera hanya ketika memakai kamera langsung. Menu unggah menggunakan pemilih berkas Android.
 4. Uji kamera depan dan belakang, video pribadi, simpan CSV, cetak PDF, lalu buka Riwayat. Nonaktifkan koneksi data untuk mengecek aset lokal. Ekspor WebM atau MP4 memerlukan codec perangkat yang kompatibel. Jika kamera ditolak, aktifkan di Setelan → Aplikasi → Formlab → Izin.
@@ -120,7 +129,7 @@ Kamera Android membatasi analisis hingga sekitar sepuluh sampel per detik. Kamer
 Untuk Linux AMD64 dan ARM64 gunakan image yang sama. Docker memilih arsitektur saat mengunduh.
 
 ```sh
-docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.13.0
+docker run --name formlab --restart unless-stopped --read-only --cap-drop ALL -d -p 127.0.0.1:8080:8080 ghcr.io/rafaelvitoadrian/fitness-trainer-pose-estimation:v1.14.0
 ```
 
 Buka **http://localhost:8080**. Cek `http://localhost:8080/health`. Jalankan hanya satu varian. Kamera browser memerlukan localhost atau HTTPS tepercaya. IP LAN melalui HTTP biasanya tidak bisa memakai kamera. Perintah ini menjalankan mode lokal. Untuk akses HP gunakan [konfigurasi HTTPS](deploy/README.md). Docker tidak perlu akses ke kamera host.

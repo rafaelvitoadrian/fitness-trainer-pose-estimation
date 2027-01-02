@@ -1303,3 +1303,26 @@ small.failure {
 .inner .coach-settings {
   margin: 16px 0;
 }
+
+.joint-pairs {
+  margin-block: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.joint-pairs summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding-block: 0.8rem;
+}
+.joint-pairs table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.joint-pairs :is(th, td) {
+  padding: 0.55rem 0.1rem;
+  text-align: right;
+  border-bottom: 1px solid currentColor;
+}
+.joint-pairs th:first-child {
+  text-align: left;
+}

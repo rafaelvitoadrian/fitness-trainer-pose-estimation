@@ -31,6 +31,7 @@ func (h *series) record(rep *Rep) {
 }
 
 type cycle struct {
+	peakFrame                                                   Frame
 	pending, recovered                                          bool
 	anchor                                                      Point
 	bottomSamples                                               int
@@ -116,6 +117,7 @@ func (c *cycle) step(p sample, t float64, read Reading, r Rule, side string, ski
 		c.active = true
 		c.start = previous
 		c.depth = read.Angle3D
+		c.peakFrame = read.frame
 		c.low = p.a
 		c.peak = t
 		c.pauseEnd = t
@@ -127,6 +129,7 @@ func (c *cycle) step(p sample, t float64, read Reading, r Rule, side string, ski
 	c.maxBack = max(c.maxBack, back)
 	if p.a < c.low {
 		c.depth = read.Angle3D
+		c.peakFrame = read.frame
 		c.low = p.a
 		c.peak = t
 	}
@@ -227,6 +230,7 @@ func (c *cycle) step(p sample, t float64, read Reading, r Rule, side string, ski
 		rep.Kind = "review"
 	}
 	rep.Target, rep.Personal, rep.Angle3D = round(anatomical(r, target)), personal, c.depth
+	rep.Joints = bilateral(c.peakFrame, read.ratio)
 	c.signal.apply(rep)
 	if r.Mode == "arms" {
 		if after < .32*r.Min {

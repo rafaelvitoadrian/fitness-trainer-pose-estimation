@@ -135,6 +135,7 @@ internal class Connection(server:String,private val token:String) {
             origin.userInfo==null && origin.fragment==null && origin.query==null && token.length>=32 &&
             token.none { it.isISOControl() })
     }
+    private var revisions=JSONObject()
     @Volatile var cancelled=false
     @Volatile private var active:HttpsURLConnection?=null
     fun disconnect() { cancelled=true; active?.disconnect() }
@@ -149,6 +150,10 @@ internal class Connection(server:String,private val token:String) {
             c.connectTimeout=15000
             c.readTimeout=30000
             c.setRequestProperty("Authorization","Bearer $token")
+            if(method=="PUT" && sessionIdPattern.matches(suffix.removePrefix("/"))) {
+                val base=revisions.optJSONObject(suffix.removePrefix("/"))?.optLong("updated") ?: 0L
+                c.setRequestProperty("X-Formlab-Base",base.toString())
+            }
             if(body!=null) {
                 c.doOutput=true
                 c.setRequestProperty("Content-Type","application/json")
@@ -170,7 +175,7 @@ internal class Connection(server:String,private val token:String) {
                     buf.write(block,0,n)
                 }
             }
-            return JSONObject(buf.toString("UTF-8"))
+            return JSONObject(buf.toString("UTF-8")).also { if(suffix.isEmpty()) revisions=it }
         } finally { c.disconnect(); active=null }
     }
 }

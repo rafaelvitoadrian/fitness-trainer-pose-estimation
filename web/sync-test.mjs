@@ -32,9 +32,16 @@ execFileSync(
   ],
   { stdio: "ignore" },
 );
+let legacy = true;
 const proxy = https.createServer(
   { key: readFileSync(dir + "/key"), cert: readFileSync(dir + "/crt") },
   (req, res) => {
+    if (legacy && req.method === "PUT") {
+      req.resume();
+      res.writeHead(400, { "Access-Control-Allow-Origin": app });
+      res.end("invalid session");
+      return;
+    }
     const upstream = http.request(
       new URL(req.url, url),
       { method: req.method, headers: req.headers },
@@ -95,6 +102,14 @@ async function connect(p, mobile) {
   if (mobile) await p.getByLabel("Alamat server").fill(server);
   await p.getByLabel("Kunci pribadi").fill(key);
   await click(p, "Hubungkan dan gabungkan");
+  if (mobile) {
+    await p
+      .locator("dialog")
+      .getByText(/Penanda ditolak/)
+      .waitFor();
+    legacy = false;
+    await click(p, "Sinkronkan sekarang");
+  }
   await p
     .locator("dialog")
     .getByText(/Tersinkron/)
@@ -117,6 +132,11 @@ async function seed(p) {
               blob: new Blob(["secret"]),
               exercise: "bicep_curl",
               kg: 12.5,
+              marks: Array.from({ length: 34 }, (_, t) => ({
+                t,
+                x: 0.4,
+                y: 0.2,
+              })),
               goal: 10,
               sets: 2,
               frames,
@@ -143,7 +163,9 @@ try {
 
   assert.equal(put.length, 0);
   await connect(phone, true);
-  assert.equal(put.length, 1);
+  assert.equal(put.length, 2);
+  assert.deepEqual(put[0], put[1]);
+  assert.equal(put[0].marks.length, 34);
   assert.ok(!("name" in put[0] || "blob" in put[0]));
   await connect(web, false);
   for (const p of [phone, web]) {
@@ -173,7 +195,7 @@ try {
     .waitFor();
   await click(web, "Riwayat");
   await web.locator(".item").waitFor({ state: "detached" });
-  assert.equal(put.length, 1);
+  assert.equal(put.length, 2);
   assert.deepEqual(errors, []);
   console.log(
     "OK: Android origin via HTTPS, web, 19 reps / 91 / A, offline delete, media excluded",

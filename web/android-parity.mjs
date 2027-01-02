@@ -27,6 +27,10 @@ assert.deepEqual(
 for (const { input, count, score, grade, unit } of cases) {
   const result = JSON.parse(gerakAnalyze(JSON.stringify(input)));
   assert.ok(count > 0);
+  assert.deepEqual(
+    result.Reps[0].Joints.map((j) => j.Joint),
+    ["Bahu", "Siku", "Pinggul", "Lutut"],
+  );
   const set = result.Sets[0];
   assert.equal(set.Reliable, count);
   assert.equal(set.Score, score);

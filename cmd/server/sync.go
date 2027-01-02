@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -142,7 +143,7 @@ func (j *journal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("Origin") == "https://appassets.androidplatform.net" {
 		h.Set("Access-Control-Allow-Origin", "https://appassets.androidplatform.net")
 		h.Set("Access-Control-Allow-Methods", "GET, PUT, DELETE, OPTIONS")
-		h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+		h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Formlab-Base")
 	}
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(204)
@@ -208,6 +209,25 @@ func (j *journal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		w.WriteHeader(204)
 	case id != "" && r.Method == http.MethodPut:
+		// Compare under the journal lock. A legacy writer cannot represent
+		// trajectories with more than four markers.
+		base := r.Header.Get("X-Formlab-Base")
+		if base != "" && base != strconv.FormatInt(old.Updated, 10) {
+			w.WriteHeader(409)
+			return
+		}
+		if exists && !old.Deleted && base == "" && old.Updated < s.Updated {
+			b, err := os.ReadFile(filepath.Join(j.dir, id+".json"))
+			var prior struct{ Marks []marker }
+			if err != nil || json.Unmarshal(b, &prior) != nil {
+				fail()
+				return
+			}
+			if len(prior.Marks) > 4 && len(s.Marks) < len(prior.Marks) {
+				w.WriteHeader(409)
+				return
+			}
+		}
 		if old.Deleted || old.Updated > s.Updated {
 			w.WriteHeader(409)
 			return

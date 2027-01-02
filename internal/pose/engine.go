@@ -45,6 +45,7 @@ type Request struct {
 	Frames   []Frame `json:"frames"`
 }
 type Rep struct {
+	Joints                  []JointPair `json:",omitempty"`
 	Set                     int
 	Arc, Speed              float64
 	Gap                     *float64 `json:",omitempty"`
@@ -62,6 +63,8 @@ type Rep struct {
 	Parts                   map[string]int
 }
 type Reading struct {
+	frame                    Frame
+	ratio                    float64
 	anchor                   Point
 	Confidence               int
 	Angle3D                  *float64 `json:",omitempty"`
@@ -378,6 +381,8 @@ func (s *Session) step(f Frame) error {
 		read.Angle = 180 - read.Angle
 	}
 	out.Readings = append(out.Readings, read)
+	read.frame, lr.frame, br.frame = f, f, f
+	read.ratio, lr.ratio, br.ratio = s.ratio, s.ratio, s.ratio
 	switch r.Mode {
 	case "single", "arms":
 		add(s.cycles[0].step(l, f.T, lr, r, "Kiri", &out.Skipped, &s.history[0]))
@@ -429,6 +434,7 @@ func (s *Session) step(f Frame) error {
 				rep.Gap = &gap
 			}
 			rep.Angle3D = read.Angle3D
+			rep.Joints = bilateral(f, s.ratio)
 			s.held.apply(rep)
 			add(rep)
 			s.held = evidence{}

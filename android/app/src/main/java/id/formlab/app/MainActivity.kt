@@ -202,7 +202,8 @@ class MainActivity : ComponentActivity() {
                         if(!conn.cancelled) syncStatus=when((e as? SyncHttpError)?.code) {
                             401 -> "Kunci ditolak. Periksa kunci pribadi."
                             503 -> "Sinkronisasi belum aktif di server."
-                            409 -> "Data berubah di server. Sinkronkan lagi."
+                            400 -> "Data ditolak. Simpan cadangan lokal, periksa versi server dan sinkronkan ulang."
+                            409 -> "Data berubah di server. Buat cadangan lokal sebelum menyinkronkan ulang."
                             else -> "Belum tersinkron. Periksa koneksi dan alamat server."
                         }
                     }
